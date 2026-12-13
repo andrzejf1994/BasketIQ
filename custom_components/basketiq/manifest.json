@@ -1,6 +1,7 @@
 {
   "domain": "basketiq",
   "name": "BasketIQ",
+  "after_dependencies": ["hassio"],
   "categories": ["productivity_information.shopping_groceries"],
   "codeowners": [
     "@andrzejf1994"
