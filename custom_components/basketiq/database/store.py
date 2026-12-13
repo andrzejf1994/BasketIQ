@@ -354,7 +354,10 @@ class Store:
                 for row in await rows(
                     conn,
                     sa.select(
-                        receipt.external, receipt.complete, receipt.fingerprint
+                        receipt.external,
+                        receipt.complete,
+                        receipt.fingerprint,
+                        receipt.total,
                     ).where(receipt.account == account, receipt.external.in_(keys)),
                 )
             }

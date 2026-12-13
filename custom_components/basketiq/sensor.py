@@ -30,7 +30,18 @@ class Item(Entity, SensorEntity):
             self._attr_device_class = "timestamp"
         if key == "status":
             self._attr_device_class = "enum"
-            self._attr_options = ["ready", "pending", "paused", "error"]
+            self._attr_options = [
+                "ready",
+                "pending",
+                "paused",
+                "error",
+                "partial",
+                "authentication_failure",
+                "api_failure",
+                "parsing_failure",
+                "database_failure",
+                "rate_limited",
+            ]
 
     @property
     def native_value(self):

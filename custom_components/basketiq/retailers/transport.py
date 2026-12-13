@@ -3,12 +3,15 @@ from email.utils import parsedate_to_datetime
 
 
 class RateLimited(Exception):
-    def __init__(self, wait):
+    def __init__(self, wait, status=429):
         self.wait = wait
+        self.status = status
 
 
 def check_rate(response):
-    if response.status not in (429, 503):
+    if response.status != 429 and (
+        response.status != 503 or not response.headers.get("Retry-After")
+    ):
         return
     value = response.headers.get("Retry-After", "60")
     try:
@@ -21,4 +24,4 @@ def check_rate(response):
             )
         except TypeError, ValueError:
             wait = 60
-    raise RateLimited(max(1, wait))
+    raise RateLimited(max(1, wait), response.status)

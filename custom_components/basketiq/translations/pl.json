@@ -96,6 +96,44 @@
       "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
     }
   },
+  "exceptions": {
+    "sync_partial": {
+      "message": "Synchronizacja zakończyła się częściowo — {details}"
+    },
+    "sync_authentication_failure": {
+      "message": "Wymagane logowanie do sieci — {details}"
+    },
+    "sync_database_failure": {
+      "message": "Błąd bazy danych podczas synchronizacji — {details}"
+    },
+    "sync_parsing_failure": {
+      "message": "Nie udało się odczytać odpowiedzi sieci — {details}"
+    },
+    "sync_rate_limited": {
+      "message": "Limit zapytań sieci — {details}"
+    },
+    "sync_api_failure": {
+      "message": "Synchronizacja z siecią nie powiodła się — {details}"
+    },
+    "sync_rate_limited_wait": {
+      "message": "Limit zapytań sieci. Spróbuj ponownie za {seconds} s."
+    },
+    "sync_backoff_wait": {
+      "message": "Przerwa po błędzie synchronizacji. Spróbuj ponownie za {seconds} s."
+    },
+    "sync_busy": {
+      "message": "Synchronizacja już trwa."
+    },
+    "sync_unloaded": {
+      "message": "Konto jest niedostępne."
+    },
+    "sync_paused": {
+      "message": "Konto jest wstrzymane."
+    },
+    "sync_household_partial": {
+      "message": "Nie ukończono odświeżania {count} kont. Sprawdź stan poszczególnych kont."
+    }
+  },
   "entity": {
     "sensor": {
       "forecast_spending": {
@@ -149,6 +187,12 @@
           "ready": "Gotowe",
           "paused": "Wstrzymano",
           "pending": "Oczekiwanie",
+          "partial": "Częściowy sukces",
+          "authentication_failure": "Wymagane logowanie",
+          "api_failure": "Błąd API sieci",
+          "parsing_failure": "Błąd odczytu odpowiedzi",
+          "database_failure": "Błąd bazy danych",
+          "rate_limited": "Limit zapytań sieci",
           "error": "Błąd"
         }
       },

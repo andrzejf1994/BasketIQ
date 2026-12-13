@@ -24,6 +24,7 @@ async def query_product(sync, operation, **params):
             raise HomeAssistantError("Retailer authentication required") from None
         except RateLimited as exc:
             sync.retry = now + timedelta(seconds=max(60, exc.wait))
+            sync.retry_reason = "rate_limited"
             raise HomeAssistantError("Retailer rate limit reached") from None
         except Exception:
             raise HomeAssistantError("Retailer price lookup failed") from None

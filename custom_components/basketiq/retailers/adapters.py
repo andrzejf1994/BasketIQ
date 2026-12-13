@@ -101,6 +101,9 @@ class Adapter:
     async def profile(self) -> Profile:
         raise NotImplementedError
 
+    async def loyalty(self, profile):
+        """Fill optional loyalty fields after verifying identity."""
+
     async def page(self, cursor: int) -> tuple[list[dict], int | None]:
         raise NotImplementedError
 
@@ -177,12 +180,12 @@ class Rossmann(Adapter):
 
     async def profile(self):
         user = await self.api.get_user()
-        card = await self.api.get_loyalty_card(int(user["id"]))
-        return Profile(
-            str(user["id"]),
-            string(card.get("Number")),
-            string(card.get("LoyaltyPointsAmount")),
-        )
+        return Profile(str(user["id"]))
+
+    async def loyalty(self, profile):
+        card = await self.api.get_loyalty_card(int(profile.user_id))
+        profile.card = string(card.get("Number"))
+        profile.balance = string(card.get("LoyaltyPointsAmount"))
 
     def key(self, row):
         field = "orderId" if int(row["orderType"]) == 5 else "transactionId"
@@ -383,24 +386,30 @@ class Biedronka(Adapter):
         return Profile(card, card)
 
     async def loyalty(self, profile):
-        balances = bm.wallet_balances(await self.api.wallets())
+        wallets = await self.api.wallets()
+        actions = await self.api.loyalty_actions()
+        if not isinstance(wallets, list) or not isinstance(actions, list):
+            raise ValueError("invalid_response")
+        if any(not isinstance(row, dict) for row in [*wallets, *actions]):
+            raise ValueError("invalid_response")
+        balances = bm.wallet_balances(wallets)
         campaigns = []
         moves = []
-        for row in await self.api.loyalty_actions():
+        for row in actions:
             action = bm.LoyaltyAction.from_payload(row, balances)
             if not action:
                 continue
             campaigns.append(asdict(action))
-            if action.wallet_id and action.unit != "naklejki":
-                try:
-                    data = await self.api.wallet_history(
-                        action.wallet_id,
-                        datetime.now(self.zone).isoformat(timespec="seconds"),
-                    )
-                except BiedronkaAuthError:
-                    raise
-                except BiedronkaError:
-                    continue
+            # Upstream only requests history for active, non-sticker wallets.
+            if action.wallet_id and action.unit != "naklejki" and action.active:
+                data = await self.api.wallet_history(
+                    action.wallet_id,
+                    datetime.now(self.zone).isoformat(timespec="seconds"),
+                )
+                if not isinstance(data, dict) or not isinstance(
+                    data.get("transactions"), list
+                ):
+                    raise ValueError("invalid_response")
                 moves.extend(
                     asdict(m) for m in bm.wallet_moves(data, action.wallet_id, action)
                 )
@@ -408,12 +417,18 @@ class Biedronka(Adapter):
         profile.transactions = tuple(moves)
 
     async def page(self, cursor):
-        page = cursor + 1
+        page = cursor or 1
         data = await self.api.transactions(page)
-        rows = data["transactions"]
-        return rows, page if data.get("next_page") or int(
-            data.get("page_count") or 1
-        ) > page else None
+        if not isinstance(data, dict) or not isinstance(data.get("transactions"), list):
+            raise ValueError("invalid_response")
+        next_page = data.get("next_page")
+        if (
+            not next_page
+            and "next_page" not in data
+            and int(data.get("page_count") or 1) > page
+        ):
+            next_page = page + 1
+        return data["transactions"], int(next_page) if next_page else None
 
     async def detail(self, row):
         key = self.key(row)
@@ -423,23 +438,34 @@ class Biedronka(Adapter):
                 data = await self.api.e_receipt(key)
             except BiedronkaAuthError:
                 raise
-            except BiedronkaError:
-                pass
+            except BiedronkaError as exc:
+                # The fiscal document may be absent. Other HTTP failures must be visible.
+                if exc.status not in (404, 410):
+                    raise
         lines = bm.slim_receipt_lines(data)
         fiscal = any("sellLine" in line for line in lines)
+        details = {}
         raw = {"summary": row, "fiscal": data}
+        fiscal_total = next(
+            (line["sumInCurrency"] for line in lines if "sumInCurrency" in line), {}
+        )
         if not fiscal:
-            raw["detail"] = await self.api.transaction_details(key)
-            lines = bm.slim_receipt_lines(raw["detail"])
+            details = await self.api.transaction_details(key)
+            if not isinstance(details, dict):
+                raise ValueError("invalid_response")
+            raw["detail"] = details
+            lines = bm.slim_receipt_lines(details)
         items = []
         adjustments = []
+        summary_discount = None
+        has_percentage = False
         for line in lines:
             if p := line.get("sellLine"):
                 items.append(
                     Product(
                         p.get("name"),
                         string(p.get("quantity")),
-                        None,
+                        string(p.get("unit")),
                         money(p.get("price"), fiscal),
                         money(p.get("total"), fiscal),
                         gtin=gtin(p.get("ean")),
@@ -447,54 +473,127 @@ class Biedronka(Adapter):
                     )
                 )
             if d := line.get("discountLine"):
-                adjustments.append(("discount", None, money(d.get("value"), fiscal)))
+                if d.get("isPercent"):
+                    has_percentage = True
+                else:
+                    amount = money(d.get("value"), fiscal)
+                    if d.get("isDiscount") is False or d.get("isStorno"):
+                        adjustments.append(
+                            (
+                                "correction",
+                                None,
+                                abs(amount) if amount is not None else None,
+                            )
+                        )
+                    else:
+                        adjustments.append(("discount", None, amount))
+            if d := line.get("discountSummary"):
+                summary_discount = money(d.get("discounts"), fiscal)
+        if summary_discount is not None and (has_percentage or not adjustments):
+            # A fiscal percentage is a rate. Prefer the receipt's monetary summary.
+            adjustments = [entry for entry in adjustments if entry[0] != "discount"]
+            adjustments.append(("discount", None, summary_discount))
+        elif has_percentage:
+            adjustments.append(("discount", None, None))
+        paid = row.get("total_price")
+        if paid is None:
+            paid = details.get("total_price")
+        total = money(paid)
+        if total is None and fiscal_total:
+            with_packs = fiscal_total.get("totalWithPacks")
+            total = money(
+                with_packs
+                if with_packs is not None
+                else fiscal_total.get("fiscalTotal"),
+                True,
+            )
         return Receipt(
             key,
-            row.get("date"),
-            "PLN",
-            money(row.get("total_price")),
+            row.get("date") or details.get("date"),
+            "PLN"
+            if paid is not None
+            else string(fiscal_total.get("currency")) or "PLN",
+            total,
             items,
             raw,
-            store=row.get("store_name"),
+            savings=summary_discount,
+            store=row.get("store_name") or details.get("store_name"),
             adjustments=adjustments,
         )
 
     async def offers(self):
-        offers = []
-        for row in (await self.api.coupons())["coupons"]:
+        offers = {}
+        payload = await self.api.coupons()
+        if not isinstance(payload, dict) or not isinstance(
+            payload.get("coupons"), list
+        ):
+            raise ValueError("invalid_response")
+        for row in payload["coupons"]:
+            if not isinstance(row, dict):
+                raise ValueError("invalid_response")
             v = bm.Voucher.from_payload(row)
             if v.number:
-                offers.append(
-                    Coupon(
-                        v.key,
-                        v.discount,
-                        {
-                            "READY_TO_USE": "active",
-                            "PENDING": "upcoming",
-                            "BURNED": "used",
-                        }.get(v.status, "unknown"),
-                        v.status,
-                        v.valid_from,
-                        v.valid_to,
-                        kind="voucher",
-                    )
+                offers[v.key] = Coupon(
+                    v.key,
+                    v.discount,
+                    {
+                        "READY_TO_USE": "active",
+                        "PENDING": "upcoming",
+                        "BURNED": "used",
+                    }.get(v.status, "unknown"),
+                    v.status,
+                    v.valid_from,
+                    v.valid_to,
+                    kind="voucher",
                 )
         dashboard = await self.api.dashboard()
-        for section in (
-            dashboard if isinstance(dashboard, list) else dashboard["sections"]
-        ):
-            if section.get("type") != "CAROUSELS" or not section.get("param"):
+        sections = (
+            dashboard.get("sections") if isinstance(dashboard, dict) else dashboard
+        )
+        if not isinstance(sections, list):
+            raise ValueError("invalid_response")
+        for section in sections:
+            if not isinstance(section, dict):
+                continue
+            if str(section.get("type") or "").upper() != "CAROUSELS" or not section.get(
+                "param"
+            ):
                 continue
             carousel = await self.api.carousel(str(section["param"]))
-            for item in carousel.get("items", []):
-                kind = item.get("type")
+            if not isinstance(carousel, dict) or not isinstance(
+                carousel.get("items"), list
+            ):
+                raise ValueError("invalid_response")
+            for item in carousel["items"]:
+                if not isinstance(item, dict):
+                    continue
+                kind = str(item.get("type") or "").upper()
                 key = item.get("offer_id") or item.get("id")
                 if not key:
                     continue
-                if kind in ("SHAKEOMAT", "SHAKEOMAT_2", "SHAKEOMARKA"):
-                    offers.append(
+                if item.get("from_shakeomat") is True or (
+                    str(carousel.get("type") or "").lower() == "j4u"
+                    and kind in ("SINGLE_PRODUCT_PROMOTION", "ACTION")
+                ):
+                    external = "personal_" + str(key)
+                    offers.setdefault(
+                        external,
                         Coupon(
-                            "shake_" + str(key),
+                            external,
+                            kind,
+                            "active",
+                            kind,
+                            item.get("available_from"),
+                            item.get("available_to"),
+                            kind="personal",
+                        ),
+                    )
+                elif kind in ("SHAKEOMAT", "SHAKEOMAT_2", "SHAKEOMARKA"):
+                    external = "shake_" + str(key)
+                    offers.setdefault(
+                        external,
+                        Coupon(
+                            external,
                             kind,
                             "available",
                             kind,
@@ -502,24 +601,9 @@ class Biedronka(Adapter):
                             item.get("available_to"),
                             not cost_signal(item),
                             "shake",
-                        )
+                        ),
                     )
-                elif (
-                    item.get("from_shakeomat")
-                    or str(carousel.get("type")).lower() == "j4u"
-                ):
-                    offers.append(
-                        Coupon(
-                            "personal_" + str(key),
-                            kind,
-                            "active",
-                            kind,
-                            item.get("available_from"),
-                            item.get("available_to"),
-                            kind="personal",
-                        )
-                    )
-        return offers
+        return list(offers.values())
 
     async def activate(self, offer):
         if offer.kind != "shake":

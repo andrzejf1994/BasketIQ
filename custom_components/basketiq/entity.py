@@ -27,7 +27,12 @@ class Entity(CoordinatorEntity):
     @property
     def extra_state_attributes(self):
         if self.key == "status":
-            return {"account": self.coordinator.key}
+            return {
+                "account": self.coordinator.key,
+                "feature_status": self.coordinator.data.get("sync_features", {}),
+                "last_error": self.coordinator.sync.report.get("last_error"),
+                "retry_deadline": self.coordinator.sync.report.get("retry_deadline"),
+            }
         return None
 
 

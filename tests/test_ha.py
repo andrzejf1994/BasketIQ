@@ -9,6 +9,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.basketiq.assist import BasketTool
 from custom_components.basketiq.database import schema as s
@@ -18,6 +19,7 @@ from custom_components.basketiq.external_todo import items
 from custom_components.basketiq.panel import edit, query
 from custom_components.basketiq.retailers.rossmann.api import RossmannApi
 from custom_components.basketiq.retailers.rossmann.auth import RossmannAuth
+from custom_components.basketiq.retailers.transport import RateLimited
 from custom_components.basketiq.todo import ShoppingList
 
 
@@ -154,6 +156,7 @@ async def test_lifecycle(tmp_path):
             account = result["result"]
             assert "password" not in account.data
             assert account.state == ConfigEntryState.LOADED
+            await hass.async_block_till_done(wait_background_tasks=True)
             await account.runtime_data.refresh()
             assert account.runtime_data.data["balance"] == "7"
             response = await hass.services.async_call(
@@ -164,6 +167,18 @@ async def test_lifecycle(tmp_path):
                 return_response=True,
             )
             assert response == {"receipts": []}
+            refresh_id = er.async_get(hass).async_get_entity_id(
+                "button", "basketiq", f"{account.unique_id}_refresh"
+            )
+            with patch.object(
+                RossmannApi, "get_orders", AsyncMock(side_effect=RateLimited(120))
+            ) as orders:
+                for message in ("Retailer rate limit", "Retry in .* seconds"):
+                    with pytest.raises(HomeAssistantError, match=message):
+                        await hass.services.async_call(
+                            "button", "press", {"entity_id": refresh_id}, blocking=True
+                        )
+                orders.assert_awaited_once()
             with patch.object(
                 RossmannApi, "get_user", AsyncMock(return_value={"id": 456})
             ):

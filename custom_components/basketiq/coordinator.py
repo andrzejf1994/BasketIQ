@@ -4,24 +4,62 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 import sqlalchemy as sa
-from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .core.sync_errors import SyncBlocked, describe_error
 from .database import schema as s
 from .database.catalog import line_source
 from .database.finance import Finance
 from .repairs import database_issue
-from .retailers.adapters import AUTH_ERRORS
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def sync_message(message, key, **placeholders):
+    return HomeAssistantError(
+        message,
+        translation_domain=DOMAIN,
+        translation_key=key,
+        translation_placeholders={
+            key: str(value) for key, value in placeholders.items()
+        },
+    )
+
+
+def blocked_message(error):
+    if error.reason in ("backoff", "rate_limited"):
+        return sync_message(
+            str(error), f"sync_{error.reason}_wait", seconds=error.seconds
+        )
+    return sync_message(str(error), f"sync_{error.reason}")
 
 
 class Coordinator(DataUpdateCoordinator[dict]):
     def __init__(self, hass, entry, db, sync=None):
+        name = "BasketIQ household"
+        if sync:
+            retailer = entry.data["retailer"]
+            peers = [
+                item
+                for item in hass.config_entries.async_entries(DOMAIN)
+                if item.data.get("retailer") == retailer
+            ]
+            ordinal = next(
+                (
+                    index
+                    for index, item in enumerate(peers, 1)
+                    if item.entry_id == entry.entry_id
+                ),
+                1,
+            )
+            name = f"BasketIQ {retailer} #{ordinal}"
         super().__init__(
             hass,
-            logging.getLogger(__name__),
-            name=DOMAIN,
+            _LOGGER,
+            name=name,
             config_entry=entry,
             update_interval=timedelta(minutes=entry.data.get("minutes", 5)),
         )
@@ -32,7 +70,6 @@ class Coordinator(DataUpdateCoordinator[dict]):
         self.events = {}
         self.refresh_lock = asyncio.Lock()
         self.data = {}
-        self.backfill = False
 
     @property
     def enabled(self):
@@ -63,8 +100,17 @@ class Coordinator(DataUpdateCoordinator[dict]):
 
     async def read(self):
         try:
+            if self.sync:
+                await self.sync.load_report()
             data = await self.summary()
-        except Exception:
+        except Exception as exc:
+            detail = describe_error(exc, "database", 0)
+            _LOGGER.warning(
+                "%s database read failed exception=%s code=%s",
+                self.name,
+                detail["exception"],
+                detail["code"],
+            )
             database_issue(self.hass, True)
             raise UpdateFailed("Database unavailable") from None
         database_issue(self.hass, False)
@@ -82,6 +128,19 @@ class Coordinator(DataUpdateCoordinator[dict]):
         data = await self.hass.async_add_executor_job(
             self.calculate, receipts, states, coupons, loyalty
         )
+        if self.sync:
+            report = self.sync.report
+            features = report.get("features", {})
+            data["sync_features"] = features
+            if self.enabled and report:
+                data["status"] = (
+                    "ready" if report["status"] == "success" else report["status"]
+                )
+                data["problems"] = data["status"] not in ("ready", "pending")
+                data["connected"] = data["status"] == "ready" or (
+                    data["status"] == "partial"
+                    and features.get("receipts", {}).get("status") == "success"
+                )
         if not self.sync:
             today = dt_util.now().date()
             async with self.db.transaction() as conn:
@@ -202,51 +261,117 @@ class Coordinator(DataUpdateCoordinator[dict]):
             else "pending",
             "balance": loyalty[0]["balance"] if loyalty else None,
             **{
-                status: sum(r["status"] == status for r in coupons) if last else None
+                status: sum(r["status"] == status for r in coupons)
+                if last
+                or coupons
+                or (
+                    self.sync
+                    and self.sync.report.get("features", {})
+                    .get("coupons", {})
+                    .get("last_success")
+                )
+                else None
                 for status in ("active", "available")
             },
         }
 
+    async def _sync_account(self, *, historical=False, target=None):
+        result = await self.sync.sync(
+            historical=historical,
+            automatic=target is None and self.automatic,
+            activate=target,
+        )
+        if result and any(
+            error["category"] == "authentication_failure"
+            for error in result["errors"].values()
+        ):
+            self.entry.async_start_reauth(self.hass)
+        if home := self.hass.data[DOMAIN].get("home"):
+            try:
+                home.async_set_updated_data(await home.read())
+            except UpdateFailed:
+                # A household statistics read is separate from the account's result.
+                _LOGGER.debug("BasketIQ household statistics could not be refreshed")
+        return result
+
     async def _async_update_data(self):
         if self.sync and self.enabled:
             try:
-                await self.sync.sync(historical=self.backfill, automatic=self.automatic)
-            except AUTH_ERRORS:
-                raise ConfigEntryAuthFailed("Login required") from None
-            except Exception:
-                raise UpdateFailed("Account update failed") from None
-            finally:
-                self.backfill = False
-                home = self.hass.data[DOMAIN].get("home")
-                if home:
-                    home.async_set_updated_data(await home.read())
+                await self._sync_account()
+            except SyncBlocked:
+                # The last completed synchronization and cached data remain visible.
+                pass
         return await self.read()
+
+    @staticmethod
+    def _require_success(result):
+        if result and result["status"] != "success":
+            details = ", ".join(
+                f"{error['stage']} ({error['code']})"
+                for error in result["errors"].values()
+            )
+            heading = {
+                "partial": "Synchronization partially completed",
+                "authentication_failure": "Retailer login required",
+                "database_failure": "Synchronization database error",
+                "parsing_failure": "Retailer response could not be parsed",
+                "rate_limited": "Retailer rate limit",
+            }.get(result["status"], "Retailer synchronization failed")
+            key = (
+                result["status"]
+                if result["status"]
+                in (
+                    "partial",
+                    "authentication_failure",
+                    "database_failure",
+                    "parsing_failure",
+                    "rate_limited",
+                )
+                else "api_failure"
+            )
+            raise sync_message(f"{heading} — {details}", f"sync_{key}", details=details)
 
     async def refresh(self, historical=False):
         if not self.sync:
-            await asyncio.gather(
-                *(
-                    a.refresh(historical)
-                    for a in list(self.hass.data[DOMAIN]["accounts"].values())
-                ),
+            accounts = tuple(self.hass.data[DOMAIN]["accounts"].values())
+            results = await asyncio.gather(
+                *(a.refresh(historical) for a in accounts if a.enabled),
                 return_exceptions=True,
             )
+            failures = sum(isinstance(result, Exception) for result in results)
+            if failures:
+                raise sync_message(
+                    f"{failures} account refreshes were incomplete. Check individual account status.",
+                    "sync_household_partial",
+                    count=failures,
+                )
+            return
+        if not self.enabled:
+            raise sync_message("Account is paused", "sync_paused")
+        if self.refresh_lock.locked():
+            raise blocked_message(SyncBlocked("busy"))
         async with self.refresh_lock:
-            self.backfill = historical
-            await self.async_refresh()
-        if not self.last_update_success:
-            raise HomeAssistantError("Synchronization failed")
+            try:
+                result = await self._sync_account(historical=historical)
+                self.async_set_updated_data(await self.read())
+            except SyncBlocked as exc:
+                raise blocked_message(exc) from None
+            except UpdateFailed as exc:
+                raise sync_message(
+                    str(exc), "sync_database_failure", details="database"
+                ) from None
+        self._require_success(result)
 
     async def activate(self, target):
         if not self.enabled:
-            raise HomeAssistantError("Paused")
+            raise sync_message("Account is paused", "sync_paused")
         try:
-            await self.sync.sync(activate=target)
-        except AUTH_ERRORS:
-            self.entry.async_start_reauth(self.hass)
-            raise HomeAssistantError("Login required") from None
-        except Exception:
-            raise HomeAssistantError("Activation failed or not confirmed") from None
-        self.async_set_updated_data(await self.read())
-        home = self.hass.data[DOMAIN]["home"]
-        home.async_set_updated_data(await home.read())
+            result = await self._sync_account(target=target)
+            self.async_set_updated_data(await self.read())
+        except SyncBlocked as exc:
+            raise blocked_message(exc) from None
+        except UpdateFailed as exc:
+            raise sync_message(
+                str(exc), "sync_database_failure", details="database"
+            ) from None
+        self._require_success(result)

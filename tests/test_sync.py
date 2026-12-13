@@ -5,6 +5,7 @@ import pytest
 
 from custom_components.basketiq.core.models import Coupon, Receipt, money
 from custom_components.basketiq.core.sync import Sync
+from custom_components.basketiq.core.sync_errors import SyncBlocked
 from custom_components.basketiq.database import schema as s
 from custom_components.basketiq.database.store import Store, uid
 from custom_components.basketiq.retailers.adapters import (
@@ -129,8 +130,9 @@ async def test_history_and_activation(tmp_path):
         sync = Sync(
             db, key, "rossmann", Rossmann(api), lambda *args: events.append(args)
         )
-        with pytest.raises(TimeoutError):
-            await sync.sync()
+        report = await sync.sync()
+        assert report["status"] == "partial"
+        assert report["errors"]["receipts"]["code"] == "timeout"
         assert (await db.list_rows(s.state, key))[0]["cursor"] == 15
         sync.retry = None
         await sync.sync()
@@ -278,6 +280,8 @@ async def test_committed_event_and_cancel(tmp_path):
         api.page.side_effect = hold
         task = asyncio.create_task(sync.sync())
         await asyncio.wait_for(entered.wait(), 3)
+        with pytest.raises(SyncBlocked, match="already in progress"):
+            await sync.sync()
         await sync.stop()
         assert task.cancelled()
         assert (await db.detail(key, "n"))["total"] == 49

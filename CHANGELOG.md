@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.3 development pre-release
+
+- Track receipt, coupon and loyalty synchronization independently. Preserve the last successful data and expose sanitized stage failures, HTTP status, timings and retry deadlines.
+- Distinguish retailer Retry-After from internal cooldowns on manual refresh and prevent overlapping synchronization.
+- Fix Biedronka response parsing, explicit next-page handling and receipt amount fallbacks. Verify optional wallet-history and carousel responses before committing their data.
+
+The exact reported live Biedronka failure remains unconfirmed. This release adds diagnostics for the next authorized live check.
+
 ## v0.2.2 development pre-release
 
 - Fix Home Assistant HTTP serialization for account setup and reconfiguration. Trim account names on submission and report invalid lengths in the form.

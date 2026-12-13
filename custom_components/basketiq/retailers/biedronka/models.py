@@ -15,7 +15,16 @@ LOYALTY_ACTIVE_STATUSES = frozenset({"ongoing", "active"})
 _LOYALTY_UNITS = {"CARRIER": "naklejki", "DOTS": "punkty"}
 _MAX_NUMBERED_AWARDS = 9
 _LOCALIZED_KEYS = ("pl", "en", "sk")
-_SELL_LINE_KEYS = ("name", "ean", "vatId", "price", "total", "quantity", "isStorno")
+_SELL_LINE_KEYS = (
+    "name",
+    "ean",
+    "unit",
+    "vatId",
+    "price",
+    "total",
+    "quantity",
+    "isStorno",
+)
 _DISCOUNT_LINE_KEYS = ("base", "value", "isDiscount", "isPercent", "isStorno", "vatId")
 _DISCOUNT_SUMMARY_KEYS = ("discounts",)
 _VAT_RATE_KEYS = ("vatId", "vatRate", "vatSale", "vatAmount")
@@ -254,7 +263,7 @@ class LoyaltyAction:
 
     @classmethod
     def from_payload(
-        cls, item: dict[str, Any], balances: dict[str, float]
+        cls, item: dict[str, Any], balances: dict[str, Decimal]
     ) -> LoyaltyAction | None:
         action_id = item.get("id")
         if action_id in (None, ""):
@@ -344,11 +353,13 @@ def wallet_moves(
     moves: list[WalletMove] = []
     for item in items or []:
         if not isinstance(item, dict):
-            continue
+            raise ValueError("invalid_response")
         try:
             delta = Decimal(str(item["balance_delta"]))
         except KeyError, InvalidOperation, TypeError, ValueError:
-            continue
+            raise ValueError("invalid_response") from None
+        if not delta.is_finite():
+            raise ValueError("invalid_response")
         if not delta:
             continue
         moves.append(
@@ -369,16 +380,21 @@ def wallet_moves(
     return moves
 
 
-def wallet_balances(payload: Any) -> dict[str, float]:
+def wallet_balances(payload: Any) -> dict[str, Decimal]:
     """users/me/wallets/ -> {perspectiv_id: balance}."""
-    balances: dict[str, float] = {}
+    balances: dict[str, Decimal] = {}
     for wallet in payload if isinstance(payload, list) else []:
         if not isinstance(wallet, dict) or wallet.get("perspectiv_id") in (None, ""):
             continue
-        try:
-            balances[str(wallet["perspectiv_id"])] = Decimal(str(wallet["balance"]))
-        except KeyError, InvalidOperation, TypeError, ValueError:
+        if wallet.get("balance") is None:
             continue
+        try:
+            balance = Decimal(str(wallet["balance"]))
+        except InvalidOperation, TypeError, ValueError:
+            raise ValueError("invalid_response") from None
+        if not balance.is_finite():
+            raise ValueError("invalid_response")
+        balances[str(wallet["perspectiv_id"])] = balance
     return balances
 
 

@@ -96,6 +96,44 @@
       "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
     }
   },
+  "exceptions": {
+    "sync_partial": {
+      "message": "Synchronization partially completed — {details}"
+    },
+    "sync_authentication_failure": {
+      "message": "Retailer login required — {details}"
+    },
+    "sync_database_failure": {
+      "message": "Synchronization database error — {details}"
+    },
+    "sync_parsing_failure": {
+      "message": "Retailer response could not be parsed — {details}"
+    },
+    "sync_rate_limited": {
+      "message": "Retailer rate limit — {details}"
+    },
+    "sync_api_failure": {
+      "message": "Retailer synchronization failed — {details}"
+    },
+    "sync_rate_limited_wait": {
+      "message": "Retailer rate limit. Retry in {seconds} seconds."
+    },
+    "sync_backoff_wait": {
+      "message": "Synchronization cooldown after an error. Retry in {seconds} seconds."
+    },
+    "sync_busy": {
+      "message": "Synchronization is already in progress."
+    },
+    "sync_unloaded": {
+      "message": "Account is unavailable."
+    },
+    "sync_paused": {
+      "message": "Account is paused."
+    },
+    "sync_household_partial": {
+      "message": "{count} account refreshes were incomplete. Check individual account status."
+    }
+  },
   "entity": {
     "sensor": {
       "forecast_spending": {
@@ -149,6 +187,12 @@
           "ready": "Ready",
           "paused": "Paused",
           "pending": "Pending",
+          "partial": "Partial success",
+          "authentication_failure": "Sign-in required",
+          "api_failure": "Retailer API error",
+          "parsing_failure": "Response parsing error",
+          "database_failure": "Database error",
+          "rate_limited": "Retailer rate limit",
           "error": "Error"
         }
       },

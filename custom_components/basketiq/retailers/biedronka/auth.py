@@ -147,15 +147,17 @@ async def refresh_tokens(
             },
         ) as resp:
             check_rate(resp)
-            payload = await resp.json(content_type=None)
             if resp.status >= 500:
-                raise BiedronkaCannotConnect("server error")
+                raise BiedronkaCannotConnect(f"http_{resp.status}", status=resp.status)
             if resp.status >= 400:
-                raise BiedronkaAuthError("token_rejected")
+                raise BiedronkaAuthError("token_rejected", status=resp.status)
+            payload = await resp.json(content_type=None)
     except TimeoutError as err:
         raise BiedronkaCannotConnect("timeout") from err
     except aiohttp.ClientError as err:
         raise BiedronkaCannotConnect("connection failed") from err
+    if not isinstance(payload, dict):
+        raise ValueError("invalid_token_response")
     access = payload.get("access_token")
     refresh = payload.get("refresh_token") or refresh_token
     if not access:

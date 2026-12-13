@@ -183,7 +183,7 @@ class BiedronkaApi:
                         retry=False,
                     )
                 if response.status == 401:
-                    raise BiedronkaAuthError("unauthorized")
+                    raise BiedronkaAuthError("unauthorized", status=401)
                 if response.status == 426:
                     body = await response.text()
                     if await self._upgrade_app_version(
@@ -198,20 +198,14 @@ class BiedronkaApi:
                             force_json=force_json,
                             retry=retry,
                         )
-                    raise BiedronkaError("upgrade_required")
+                    raise BiedronkaError("upgrade_required", status=426)
                 if response.status == 204:
                     return None
                 if response.status >= 400:
-                    body = await response.text()
-                    raise BiedronkaError(f"http_{response.status}")
-                if force_json:
-                    return _loads_json(await response.text())
-                if response.content_type and "json" not in response.content_type:
-                    return await response.text()
-                return await response.json(
-                    content_type=None,
-                    loads=lambda s: json_lib.loads(s, parse_float=str),
-                )
+                    raise BiedronkaError(
+                        f"http_{response.status}", status=response.status
+                    )
+                return _loads_json(await response.text())
         except TimeoutError as err:
             raise BiedronkaCannotConnect("timeout") from err
         except aiohttp.ClientError as err:

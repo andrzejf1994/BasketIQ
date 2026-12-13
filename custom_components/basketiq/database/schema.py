@@ -258,4 +258,6 @@ ai_queue = table(
     stamp=ShortText,
 )
 MIGRATIONS[11] = (product_splits, external_todo, package_successors, ai_queue)
+sync_reports = table("sync_reports", account="accounts", payload=text)
+MIGRATIONS[12] = (sync_reports,)
 REVISION = max(MIGRATIONS)
