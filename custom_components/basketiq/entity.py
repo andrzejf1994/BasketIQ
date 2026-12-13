@@ -1,7 +1,7 @@
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, HOUSE
+from .const import DOMAIN
 
 
 class Entity(CoordinatorEntity):
@@ -17,7 +17,7 @@ class Entity(CoordinatorEntity):
             name=coordinator.entry.title,
             manufacturer="BasketIQ",
             model=coordinator.entry.data.get("retailer", "Household"),
-            via_device=(DOMAIN, HOUSE) if coordinator.sync else None,
+            via_device_id=coordinator.household_device_id if coordinator.sync else None,
         )
 
     @property

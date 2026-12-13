@@ -44,9 +44,7 @@ ports = {"postgresql": 5432, "mysql": 3306, "mariadb": 3306}
 
 def settings(data):
     return {
-        required("name", default=data["name"]): vol.All(
-            str, str.strip, vol.Length(min=1, max=120)
-        ),
+        required("name", default=data["name"]): selector.TextSelector(),
         optional(
             "person", **({"default": data["person"]} if data.get("person") else {})
         ): selector.EntitySelector(selector.EntitySelectorConfig(domain="person")),
@@ -106,12 +104,16 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         return name
 
     async def async_step_account(self, user_input=None):
-        if user_input is None:
+        name = user_input["name"].strip() if user_input else ""
+        if not 1 <= len(name) <= 120:
             return self.async_show_form(
                 step_id="account",
-                data_schema=vol.Schema(settings({"name": self.default_account_name()})),
+                data_schema=vol.Schema(
+                    settings(user_input or {"name": self.default_account_name()})
+                ),
+                errors={"name": "invalid_name"} if user_input else None,
             )
-        self.data.update(user_input)
+        self.data.update({**user_input, "name": name})
         if self.data["retailer"] in ("lidl_plus", "kaufland"):
             return await self.async_step_region()
         return await self.authenticate()
@@ -422,15 +424,16 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             ):
                 return self.async_abort(reason="accounts_loaded")
             return await self.async_step_database()
-        if user_input is None:
+        name = user_input["name"].strip() if user_input else ""
+        if not 1 <= len(name) <= 120:
+            defaults = user_input or {**self.existing.data, "name": self.existing.title}
             return self.async_show_form(
                 step_id="reconfigure",
-                data_schema=vol.Schema(
-                    settings({**self.existing.data, "name": self.existing.title})
-                ),
+                data_schema=vol.Schema(settings(defaults)),
+                errors={"name": "invalid_name"} if user_input else None,
             )
         data = dict(self.existing.data)
         data.pop("person", None)
         return self.async_update_reload_and_abort(
-            self.existing, title=user_input["name"], data={**data, **user_input}
+            self.existing, title=name, data={**data, **user_input, "name": name}
         )

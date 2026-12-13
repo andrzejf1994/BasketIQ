@@ -88,6 +88,7 @@
       "accounts_loaded": "Disable account entries before changing databases."
     },
     "error": {
+      "invalid_name": "Enter an account name of 1–120 characters.",
       "cannot_connect": "Connection failed."
     },
     "progress": {

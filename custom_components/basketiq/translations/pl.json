@@ -88,6 +88,7 @@
       "accounts_loaded": "Przed zmianą bazy wyłącz wpisy kont."
     },
     "error": {
+      "invalid_name": "Wprowadź nazwę konta o długości od 1 do 120 znaków.",
       "cannot_connect": "Błąd połączenia."
     },
     "progress": {

@@ -6,24 +6,24 @@ A local-first Home Assistant custom integration for receipt history, shopping to
 
 ## Installation
 
-Use **Home Assistant Core 2026.12.2 or newer**. [v0.2.1](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.2.1) is a development pre-release for functional acceptance. Review the [known limitations](docs/KNOWN_LIMITATIONS.md) before connecting retailer accounts.
+Use **Home Assistant Core 2026.12.2 or newer**. [v0.2.2](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.2.2) is a development pre-release for functional acceptance. Review the [known limitations](docs/KNOWN_LIMITATIONS.md) before connecting retailer accounts.
 
 ### Home Assistant Marketplace
 
 1. Open **Marketplace → ⋮ → Custom repositories**. Connect GitHub from the Marketplace integration settings if prompted.
 2. Add `https://github.com/andrzejf1994/BasketIQ` and open **BasketIQ**.
-3. On the BasketIQ repository page, choose **⋮ → Include pre-releases** and confirm. Select **Install** and verify the version is `v0.2.1`.
+3. On the BasketIQ repository page, choose **⋮ → Include pre-releases** and confirm. Select **Install** and verify the version is `v0.2.2`.
 4. Restart Home Assistant when prompted.
 
 ### HACS
 
 1. Open **HACS → ⋮ → Custom repositories**. Enter `https://github.com/andrzejf1994/BasketIQ`, select **Integration**, and add it.
-2. Open **BasketIQ → Download → Need a different version?** and select `v0.2.1`. Use **Redownload** if BasketIQ is already downloaded. If your HACS version has a **Show beta versions** setting, enable it for BasketIQ first.
+2. Open **BasketIQ → Download → Need a different version?** and select `v0.2.2`. Use **Redownload** if BasketIQ is already downloaded. If your HACS version has a **Show beta versions** setting, enable it for BasketIQ first.
 3. Download and restart Home Assistant.
 
 ### Manual installation
 
-Download **Source code (zip)** from the [release](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.2.1). Extract the entire `custom_components/basketiq` directory into `/config/custom_components/`, including the compiled frontend, PDF worker, translations and brand files. Confirm the manifest is at `/config/custom_components/basketiq/manifest.json`, then restart Home Assistant.
+Download **Source code (zip)** from the [release](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.2.2). Extract the entire `custom_components/basketiq` directory into `/config/custom_components/`, including the compiled frontend, PDF worker, translations and brand files. Confirm the manifest is at `/config/custom_components/basketiq/manifest.json`, then restart Home Assistant.
 
 ### Setup
 

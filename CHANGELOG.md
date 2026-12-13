@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.2 development pre-release
+
+- Fix Home Assistant HTTP serialization for account setup and reconfiguration. Trim account names on submission and report invalid lengths in the form.
+- Preserve the household device links through the supported device registry ID API.
+- Load the household before retailer accounts at startup and preserve independent account reloads. The Supervisor discovery fix from v0.2.1 remains in place.
+
 ## v0.2.1 development pre-release
 
 - Discover Browser Companion through Home Assistant's supported Supervisor client. Report discovery, startup and browser session failures separately and clean up cancelled sessions.

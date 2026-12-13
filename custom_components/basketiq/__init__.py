@@ -1,9 +1,11 @@
 import asyncio
 from pathlib import Path
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.core import CoreState
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import llm
 from homeassistant.helpers.aiohttp_client import async_create_clientsession
 
@@ -28,23 +30,28 @@ async def async_setup(hass, config):
     return True
 
 
-async def async_setup_entry(hass, entry: ConfigEntry[Coordinator]):
-    runtime = hass.data[DOMAIN]
-    if entry.unique_id == HOUSE:
-        try:
-            db = await Store.open(
-                entry.data, Path(hass.config.path("basketiq", "basketiq.db"))
+async def _setup_account(hass, entry, runtime):
+    household = hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, HOUSE)
+    if household is None or household.disabled_by:
+        raise ConfigEntryError("Enable the BasketIQ household before loading accounts")
+
+    # Home Assistant starts config entries concurrently. Only accounts depend on
+    # the household, so the household never waits for the account's setup lock.
+    async with household.setup_lock:
+        if household.state is ConfigEntryState.NOT_LOADED and hass.state in (
+            CoreState.not_running,
+            CoreState.starting,
+        ):
+            # Run in a separate task to keep Home Assistant's entry context local
+            # to each setup. ConfigEntry.async_setup requires its lock to be held.
+            await hass.async_create_task(household.async_setup(hass))
+        if household.state is ConfigEntryState.SETUP_RETRY:
+            raise ConfigEntryNotReady("BasketIQ household database is unavailable")
+        if household.state is not ConfigEntryState.LOADED:
+            raise ConfigEntryError(
+                "Load the BasketIQ household before loading accounts"
             )
-        except Exception:
-            database_issue(hass, True)
-            raise ConfigEntryNotReady("Database unavailable") from None
-        coordinator = Coordinator(hass, entry, db)
-        coordinator.ai_lock = asyncio.Lock()
-        coordinator.automation_lock = asyncio.Lock()
-        runtime["home"] = coordinator
-    else:
-        if not (home := runtime.get("home")):
-            raise ConfigEntryNotReady("Configure household first")
+        home = household.runtime_data
         db = home.db
 
         async def save(update):
@@ -67,12 +74,45 @@ async def async_setup_entry(hass, entry: ConfigEntry[Coordinator]):
             lambda event, key: coordinator.emit(event, key),
         )
         coordinator = Coordinator(hass, entry, db, sync)
+        coordinator.household_device_id = home.device_id
         runtime["accounts"][entry.unique_id] = coordinator
+        return coordinator
+
+
+async def async_setup_entry(hass, entry: ConfigEntry[Coordinator]):
+    runtime = hass.data[DOMAIN]
+    if entry.unique_id == HOUSE:
+        try:
+            db = await Store.open(
+                entry.data, Path(hass.config.path("basketiq", "basketiq.db"))
+            )
+        except Exception:
+            database_issue(hass, True)
+            raise ConfigEntryNotReady("Database unavailable") from None
+        coordinator = Coordinator(hass, entry, db)
+        coordinator.ai_lock = asyncio.Lock()
+        coordinator.automation_lock = asyncio.Lock()
+        runtime["home"] = coordinator
+    else:
+        coordinator = await _setup_account(hass, entry, runtime)
+        db = coordinator.db
     entry.runtime_data = coordinator
     platforms_ready = panel_visible = False
     try:
         if not coordinator.sync:
             await Catalog(db).seed_categories()
+            # Register the household even if its device entities are all disabled.
+            coordinator.device_id = (
+                dr.async_get(hass)
+                .async_get_or_create(
+                    config_entry_id=entry.entry_id,
+                    identifiers={(DOMAIN, HOUSE)},
+                    name=entry.title,
+                    manufacturer="BasketIQ",
+                    model="Household",
+                )
+                .id
+            )
         coordinator.async_set_updated_data(await coordinator.read())
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         platforms_ready = True
