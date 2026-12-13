@@ -1,0 +1,106 @@
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+import probatio as vol
+from homeassistant.core import SupportsResponse
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers.service import async_register_admin_service
+
+from .const import DOMAIN
+from .database.store import dump
+
+
+def export(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(
+        mode="w", dir=path.parent, encoding="utf-8", delete=False
+    ) as file:
+        tmp = Path(file.name)
+        try:
+            file.write(dump(data))
+            file.flush()
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def register(hass):
+    async def handle(call):
+        runtime = hass.data[DOMAIN]
+        home = runtime.get("home")
+        if not home:
+            raise ServiceValidationError("Household unavailable")
+        name = call.service
+        data = call.data
+        key = data.get("account")
+        account = runtime["accounts"].get(key) if key else home
+        if name == "activate" and data.get("external") == "*":
+            raise ServiceValidationError("Use the bulk action")
+        if name == "export":
+            path = Path(hass.config.path("basketiq", "export.json"))
+            await hass.async_add_executor_job(export, path, await home.db.snapshot())
+            return
+        if name == "receipts":
+            return {
+                "receipts": await home.db.receipts(
+                    key, data.get("limit", 50), data.get("offset", 0)
+                )
+            }
+        if name == "receipt":
+            return await home.db.detail(key, data["external"])
+        if not account:
+            raise ServiceValidationError("Unknown account")
+        if name in ("refresh", "historical"):
+            await account.refresh(name == "historical")
+            return
+        caps = account.sync.client.caps
+        if name == "coupons" and caps.coupons:
+            return {"coupons": await home.db.coupons(key)}
+        if (name == "shake" and caps.shake) or (
+            name in ("activate", "activate_all") and caps.activation
+        ):
+            await account.activate(data.get("external", "*"))
+            return
+        raise ServiceValidationError("Unsupported operation")
+
+    for name in (
+        "refresh",
+        "historical",
+        "receipts",
+        "receipt",
+        "coupons",
+        "activate",
+        "activate_all",
+        "shake",
+        "export",
+    ):
+        fields = {}
+        if name != "export":
+            marker = (
+                vol.Optional
+                if name in ("refresh", "historical", "receipts")
+                else vol.Required
+            )
+            fields[marker("account")] = vol.Match("^[a-f0-9]{64}$")
+        if name in ("activate", "receipt"):
+            fields[vol.Required("external")] = vol.All(str, vol.Length(min=1, max=191))
+        if name == "receipts":
+            fields.update(
+                {
+                    vol.Optional("limit"): vol.All(int, vol.Range(min=1, max=500)),
+                    vol.Optional("offset"): vol.All(int, vol.Range(min=0)),
+                }
+            )
+        response = (
+            SupportsResponse.ONLY
+            if name in ("receipts", "receipt", "coupons")
+            else SupportsResponse.NONE
+        )
+        async_register_admin_service(
+            hass,
+            DOMAIN,
+            name,
+            handle,
+            schema=vol.Schema(fields),
+            supports_response=response,
+        )

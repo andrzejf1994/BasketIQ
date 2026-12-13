@@ -1,0 +1,54 @@
+import os
+
+import pytest
+
+from custom_components.basketiq.core.models import Coupon, Product, Receipt, money
+from custom_components.basketiq.database import schema as s
+from custom_components.basketiq.database.store import Store, uid
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("kind", ["sqlite", "postgresql", "mariadb", "mysql"])
+async def test_storage(kind, tmp_path):
+    if kind != "sqlite" and kind not in os.getenv("TEST_DATABASES", "").split(","):
+        pytest.skip("start isolated compose services")
+    port = {"postgresql": 15432, "mysql": 13306, "mariadb": 13307}.get(kind)
+    config = dict(
+        engine=kind,
+        host="127.0.0.1",
+        username="postgres" if kind == "postgresql" else "test",
+        password="localtest",
+        port=port,
+        database="basketiq",
+        tls=False,
+    )
+    db = await Store.open(config, tmp_path / "source.db")
+    target = await Store.open({"engine": "sqlite"}, tmp_path / "destination.db")
+    try:
+        await db.migrate()
+        for account in ("one", "two"):
+            await db.account(account, "rossmann", "Test", "person.example")
+            receipt = Receipt(
+                "abc",
+                "2026-01-01",
+                "PLN",
+                money("0.29"),
+                [Product("Tea", "1", external="42")],
+                {"nested": [{"access_token": "SECRET"}]},
+                adjustments=[("discount", "coupon", 3)],
+            )
+            await db.save(account, "rossmann", receipt, uid("first"))
+            assert not await db.save(account, "rossmann", receipt, uid("second"))
+            await db.coupon_state(account, [Coupon("1", "Sale", "active", "A")])
+            assert len((await db.detail(account, "abc"))["items"]) == 1
+        assert len(await db.list_rows(s.receipts)) == 2
+        assert not await db.detail("other", "abc")
+        data = await db.snapshot()
+        assert "SECRET" not in str(data)
+        await target.restore(data)
+        assert await target.snapshot() == data
+        with pytest.raises(ValueError):
+            await target.restore(data)
+    finally:
+        await db.close()
+        await target.close()

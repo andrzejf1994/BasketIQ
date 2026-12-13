@@ -1,0 +1,155 @@
+from pathlib import Path
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from homeassistant import bootstrap, loader
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+
+from custom_components.basketiq.retailers.rossmann.api import RossmannApi
+from custom_components.basketiq.retailers.rossmann.auth import RossmannAuth
+
+
+@pytest.mark.asyncio
+async def test_lifecycle(tmp_path):
+    (tmp_path / "custom_components").symlink_to(Path("custom_components").absolute())
+    hass = HomeAssistant(str(tmp_path))
+    loader.async_setup(hass)
+    hass.config.skip_pip = True
+    await bootstrap.async_from_config_dict(
+        {
+            "homeassistant": {
+                "country": "PL",
+                "currency": "PLN",
+                "time_zone": "Europe/Warsaw",
+                "unit_system": "metric",
+                "latitude": 52,
+                "longitude": 21,
+                "elevation": 100,
+            }
+        },
+        hass,
+    )
+    try:
+        flow = hass.config_entries.flow
+
+        async def start():
+            return await flow.async_init("basketiq", context={"source": "user"})
+
+        result = await start()
+        assert result["step_id"] == "database", result
+        result = await flow.async_configure(result["flow_id"], {"engine": "sqlite"})
+        await hass.async_block_till_done()
+        home = result["result"]
+        assert home.state == ConfigEntryState.LOADED
+        assert any("household" in e for e in hass.states.async_entity_ids("sensor"))
+        with (
+            patch.object(
+                RossmannAuth,
+                "async_login",
+                AsyncMock(return_value=("token", 9999999999)),
+            ),
+            patch.object(RossmannApi, "get_user", AsyncMock(return_value={"id": 123})),
+            patch.object(
+                RossmannApi, "get_orders", AsyncMock(return_value={"orders": []})
+            ),
+            patch.object(
+                RossmannApi,
+                "get_loyalty_card",
+                AsyncMock(return_value={"LoyaltyPointsAmount": 7}),
+            ),
+            patch.object(RossmannApi, "get_coupons", AsyncMock(return_value=[])),
+        ):
+            result = await start()
+            result = await flow.async_configure(
+                result["flow_id"],
+                {"name": "Sample", "retailer": "rossmann", "minutes": 30},
+            )
+            result = await flow.async_configure(
+                result["flow_id"], {"username": "test", "password": "example"}
+            )
+            await hass.async_block_till_done()
+            account = result["result"]
+            assert "password" not in account.data
+            assert account.state == ConfigEntryState.LOADED
+            await account.runtime_data.refresh()
+            assert account.runtime_data.data["balance"] == "7"
+            response = await hass.services.async_call(
+                "basketiq",
+                "receipts",
+                {"account": account.unique_id},
+                blocking=True,
+                return_response=True,
+            )
+            assert response == {"receipts": []}
+            with patch.object(
+                RossmannApi, "get_user", AsyncMock(return_value={"id": 456})
+            ):
+                auth = await flow.async_init(
+                    "basketiq",
+                    context={"source": "reauth", "entry_id": account.entry_id},
+                    data=account.data,
+                )
+                result = await flow.async_configure(
+                    auth["flow_id"], {"username": "other", "password": "example"}
+                )
+                assert result["reason"] == "wrong_account"
+                second = await start()
+                second = await flow.async_configure(
+                    second["flow_id"],
+                    {"name": "Other", "retailer": "rossmann", "minutes": 30},
+                )
+                second = await flow.async_configure(
+                    second["flow_id"], {"username": "other", "password": "example"}
+                )
+                await hass.async_block_till_done()
+                other = second["result"]
+                assert other.unique_id != account.unique_id
+                assert other.runtime_data.db is account.runtime_data.db
+                assert await hass.config_entries.async_unload(other.entry_id)
+            assert await hass.config_entries.async_unload(account.entry_id)
+        assert await hass.config_entries.async_unload(home.entry_id)
+    finally:
+        await hass.async_stop(force=True)
+
+
+def test_marketplace_manifest():
+    import json
+
+    from homeassistant.components.marketplace.repositories.base import (
+        RepositoryManifest,
+    )
+
+    manifest = json.loads(Path("hacs.json").read_text())
+    parsed = RepositoryManifest.from_dict(manifest)
+    assert parsed.name == "BasketIQ" and parsed.homeassistant == "2026.12.2"
+
+
+@pytest.mark.asyncio
+async def test_browser_cleanup(tmp_path):
+    import asyncio
+
+    from custom_components.basketiq.auth.browser import callback_value
+    from custom_components.basketiq.config_flow import Flow
+
+    hass = HomeAssistant(str(tmp_path))
+    flow = Flow()
+    flow.hass = hass
+    flow.data = {"retailer": "lidl_plus", "country": "PL", "language": "pl-PL"}
+    hass.data["basketiq_browser"] = flow.flow_id
+    with patch(
+        "custom_components.basketiq.config_flow.async_get_clientsession",
+        return_value=object(),
+    ):
+        start = await flow.async_companion_start()
+    assert "code_challenge=" in start.start_url
+    assert callback_value({"url": "app://callback?code=ok"}, "code") == "ok"
+    result = await flow.async_companion_finish(
+        {"query": {"code": "sample", "state": "wrong"}}
+    )
+    assert result["reason"] == "invalid_auth"
+    flow._companion_init()
+    flow._companion_task = asyncio.create_task(asyncio.sleep(300))
+    await flow.async_remove()
+    assert flow._companion_task.cancelled()
+    assert "basketiq_browser" not in hass.data

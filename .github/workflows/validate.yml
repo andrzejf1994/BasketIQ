@@ -1,0 +1,30 @@
+name: Validate BasketIQ
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  development:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --python 3.14
+      - run: uv run ruff check custom_components tests
+      - run: uv run ruff format --check custom_components tests
+      - run: uv run mypy
+      - run: docker compose -f tests/compose.yaml up -d --wait --wait-timeout 240
+      - run: uv run python -m pytest -q
+        env:
+          TEST_DATABASES: postgresql,mysql,mariadb
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hacs/action@main
+        with:
+          category: integration

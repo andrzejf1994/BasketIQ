@@ -1,0 +1,28 @@
+# BasketIQ database
+
+The authoritative SQLAlchemy Core definitions are in `database/schema.py`. Revision 1 creates the tables and revision 2 ensures unique line position, raw receipt and account state indexes plus coupon and identifier indexes. Opening the store checks the revision and queries every declared column. A later unknown revision fails closed.
+
+| Tables | Relationships and semantics |
+| --- | --- |
+| retailers, accounts, members, stores | Accounts reference a retailer and optional HA person record. Stores use available retailer labels or numbers. |
+| receipts, raw_receipts, items, adjustments | Receipt ID hashes account and external ID. Lines use receipt and ordinal. Raw JSON is sanitized. Adjustments hold kind, label and amount. Refund items have a flag. Deposits can use adjustment kind deposit when a verified parser exists. |
+| products, identifiers, mappings, canonical_products, categories, equivalent_groups | Retailer products link verified identifiers to product rows. Mappings reference canonical products with provenance. Category and equivalence assignments are optional. |
+| coupons, coupon_history | Current offers reference accounts. Status transitions, activation attempts and verification outcomes are timestamped. |
+| loyalty, loyalty_transactions | Account profile snapshot, campaign data and individual wallet movements. |
+| sync_state, sync_runs, audit | Account cursor, success timestamp, error class, runs and connection records. |
+
+Amounts are signed integer hundredths in the source currency. Missing amounts remain SQL NULL. Quantity is exact source text. Units, package, GTIN, original names, net and gross values are nullable. Source purchase timestamps retain offsets where provided. Totals use receipt totals only. Reimport replaces line sets within a transaction. The database is dedicated to one BasketIQ household and one writer process.
+
+## Backup and migration
+
+Pause polling, finish any active imports and run the admin action `basketiq.export`. It atomically replaces `/config/basketiq/export.json` with a logical snapshot. Keep this file private. It contains shopping history and card data. HA entries and credentials are managed separately.
+
+With the destination offline, use the development environment to run the following command against a trusted export.
+
+```sh
+uv run python -m custom_components.basketiq.database.restore export.json < destination.json
+```
+
+Use a private JSON file with engine sqlite and an absolute path, or engine postgresql, mariadb or mysql and keys host, port, username, password, database and tls. Use a fresh database. Restore checks schema version and emptiness, inserts in foreign key order and compares every table to the export before commit. Export and restore materialize the snapshot in memory. Keep the source. After verification disable the account entries, reconfigure the household to the target, then re-enable accounts. Changing the database setting alone does not copy data.
+
+Use Store.receipts, detail, coupons and loyalty for reads. Store.save, coupon_state and transaction handle writes. Store.snapshot and restore provide the same transfer mechanism programmatically.

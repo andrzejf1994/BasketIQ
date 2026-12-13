@@ -1,0 +1,273 @@
+{
+  "config": {
+    "step": {
+      "database": {
+        "title": "Household settings",
+        "data": {
+          "engine": "Database engine",
+          "auto_biedronka": "Automatic Shakeomat and Shakeomarka",
+          "auto_lidl_plus": "Lidl Plus • Automatic activation",
+          "auto_rossmann": "Rossmann • Automatic activation"
+        }
+      },
+      "external": {
+        "title": "Database",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "database": "Database",
+          "username": "Username",
+          "password": "Password",
+          "tls": "Verify TLS"
+        }
+      },
+      "user": {
+        "title": "Add account",
+        "data": {
+          "retailer": "Retailer",
+          "name": "Account name",
+          "person": "Person",
+          "minutes": "Interval (minutes)"
+        }
+      },
+      "region": {
+        "title": "Region",
+        "data": {
+          "country": "Country",
+          "language": "Language code (pl, en)"
+        }
+      },
+      "credentials": {
+        "title": "Sign in",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "otp": {
+        "title": "Verification",
+        "data": {
+          "code": "One-time code"
+        }
+      },
+      "reconfigure": {
+        "title": "Account settings",
+        "data": {
+          "name": "Account name",
+          "person": "Person",
+          "minutes": "Interval (minutes)"
+        }
+      },
+      "companion": {
+        "description": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
+      }
+    },
+    "abort": {
+      "cannot_connect": "Connection failed.",
+      "already_configured": "Already configured.",
+      "requires_companion": "Start Browser Companion on a Supervisor installation. Direct sign-in is available for Rossmann and Kaufland.",
+      "busy": "Finish the current browser login first.",
+      "invalid_auth": "Login failed.",
+      "wrong_account": "Account mismatch.",
+      "reauth_successful": "Signed in.",
+      "reconfigure_successful": "Settings updated.",
+      "accounts_loaded": "Disable account entries before changing databases."
+    },
+    "error": {
+      "cannot_connect": "Connection failed."
+    },
+    "progress": {
+      "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "receipts": {
+        "name": "Receipt count"
+      },
+      "today": {
+        "name": "Spending today"
+      },
+      "week": {
+        "name": "Spending this week"
+      },
+      "month": {
+        "name": "Spending this month"
+      },
+      "year": {
+        "name": "Spending this year"
+      },
+      "spending": {
+        "name": "Spending"
+      },
+      "savings": {
+        "name": "Known savings"
+      },
+      "last_sync": {
+        "name": "Last synchronization"
+      },
+      "last_purchase": {
+        "name": "Last purchase"
+      },
+      "status": {
+        "name": "Synchronization",
+        "state": {
+          "ready": "Ready",
+          "paused": "Paused",
+          "pending": "Pending",
+          "error": "Error"
+        }
+      },
+      "balance": {
+        "name": "Loyalty points"
+      },
+      "active": {
+        "name": "Active coupons"
+      },
+      "available": {
+        "name": "Available coupons"
+      }
+    },
+    "button": {
+      "refresh": {
+        "name": "Refresh"
+      },
+      "activate_all": {
+        "name": "Activate eligible coupons"
+      },
+      "shake": {
+        "name": "Reveal Shakeomat and Shakeomarka"
+      }
+    },
+    "event": {
+      "new_receipt": {
+        "name": "New receipt",
+        "state": {
+          "new_receipt": "New receipt"
+        }
+      },
+      "new_coupon": {
+        "name": "New coupon",
+        "state": {
+          "new_coupon": "New coupon"
+        }
+      }
+    },
+    "binary_sensor": {
+      "connected": {
+        "name": "Connected"
+      },
+      "problems": {
+        "name": "Synchronization problems"
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "Sync enabled"
+      },
+      "auto": {
+        "name": "Automatic activation"
+      },
+      "auto_shake": {
+        "name": "Automatic Shakeomat and Shakeomarka"
+      }
+    }
+  },
+  "issues": {
+    "database": {
+      "title": "Connection failed.",
+      "description": "Check the BasketIQ database settings and connectivity."
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Refresh",
+      "description": "Refresh.",
+      "fields": {
+        "account": {
+          "name": "Account ID"
+        }
+      }
+    },
+    "historical": {
+      "name": "Import history",
+      "description": "Import history.",
+      "fields": {
+        "account": {
+          "name": "Account ID"
+        }
+      }
+    },
+    "receipts": {
+      "name": "List receipts",
+      "description": "List receipts.",
+      "fields": {
+        "account": {
+          "name": "Account ID"
+        },
+        "limit": {
+          "name": "Page size"
+        },
+        "offset": {
+          "name": "Offset"
+        }
+      }
+    },
+    "receipt": {
+      "name": "Read receipt",
+      "description": "Read receipt.",
+      "fields": {
+        "account": {
+          "name": "Account ID"
+        },
+        "external": {
+          "name": "External ID"
+        }
+      }
+    },
+    "coupons": {
+      "name": "List coupons",
+      "description": "List coupons.",
+      "fields": {
+        "account": {
+          "name": "Account ID"
+        }
+      }
+    },
+    "activate": {
+      "name": "Activate coupon",
+      "description": "Activate coupon.",
+      "fields": {
+        "account": {
+          "name": "Account ID"
+        },
+        "external": {
+          "name": "External ID"
+        }
+      }
+    },
+    "activate_all": {
+      "name": "Activate eligible coupons",
+      "description": "Activate eligible coupons.",
+      "fields": {
+        "account": {
+          "name": "Account ID"
+        }
+      }
+    },
+    "shake": {
+      "name": "Reveal Shakeomat and Shakeomarka",
+      "description": "Reveal Shakeomat and Shakeomarka.",
+      "fields": {
+        "account": {
+          "name": "Account ID"
+        }
+      }
+    },
+    "export": {
+      "name": "Export household to basketiq/export.json",
+      "description": "Export household to basketiq/export.json.",
+      "fields": {}
+    }
+  }
+}

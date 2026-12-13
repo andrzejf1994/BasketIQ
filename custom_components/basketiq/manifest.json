@@ -1,0 +1,20 @@
+{
+  "domain": "basketiq",
+  "name": "BasketIQ",
+  "codeowners": [
+    "@andrzejf1994"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/andrzejf1994/BasketIQ",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/andrzejf1994/BasketIQ/issues",
+  "requirements": [
+    "greenlet==3.5.6",
+    "aiosqlite==0.22.1",
+    "asyncpg==0.32.0",
+    "asyncmy==0.3.0",
+    "ha-browser-companion==0.1.1"
+  ],
+  "version": "0.1.0"
+}

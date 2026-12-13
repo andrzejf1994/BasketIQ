@@ -1,0 +1,66 @@
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+
+from .const import DOMAIN, HOUSE
+
+
+class Entity(CoordinatorEntity):
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator, key):
+        super().__init__(coordinator)
+        self.key = key
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{coordinator.entry.unique_id}_{key}"
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, coordinator.entry.unique_id)},
+            name=coordinator.entry.title,
+            manufacturer="BasketIQ",
+            model=coordinator.entry.data.get("retailer", "Household"),
+            via_device=(DOMAIN, HOUSE) if coordinator.sync else None,
+        )
+
+    @property
+    def available(self):
+        return True
+
+    @property
+    def extra_state_attributes(self):
+        if self.key == "status":
+            return {"account": self.coordinator.key}
+        return None
+
+
+def keys(c, platform):
+    if not c.sync:
+        return {
+            "sensor": [
+                "receipts",
+                "today",
+                "week",
+                "month",
+                "year",
+                "savings",
+                "active",
+                "last_sync",
+            ],
+            "binary_sensor": ["problems"],
+            "button": ["refresh"],
+        }.get(platform, [])
+    caps = c.sync.client.caps
+    fields = {
+        "sensor": ["receipts", "spending", "last_purchase", "last_sync", "status"],
+        "binary_sensor": ["connected"],
+        "button": ["refresh"],
+        "switch": ["enabled"],
+        "event": ["new_receipt"],
+    }
+    if caps.balance:
+        fields["sensor"].append("balance")
+    if caps.coupons:
+        fields["sensor"].extend(["available", "active"])
+        fields["event"].append("new_coupon")
+    if caps.activation or caps.shake:
+        fields["switch"].append("auto_shake" if caps.shake else "auto")
+        fields["button"].append("shake" if caps.shake else "activate_all")
+    return fields[platform]

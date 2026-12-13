@@ -1,0 +1,69 @@
+refresh:
+  fields:
+    account:
+      required: false
+      selector:
+        text: {}
+historical:
+  fields:
+    account:
+      required: false
+      selector:
+        text: {}
+receipts:
+  fields:
+    account:
+      required: false
+      selector:
+        text: {}
+    limit:
+      selector:
+        number:
+          min: 1
+          max: 500
+          mode: box
+    offset:
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          mode: box
+receipt:
+  fields:
+    account:
+      required: true
+      selector:
+        text: {}
+    external:
+      required: true
+      selector:
+        text: {}
+coupons:
+  fields:
+    account:
+      required: true
+      selector:
+        text: {}
+activate:
+  fields:
+    account:
+      required: true
+      selector:
+        text: {}
+    external:
+      required: true
+      selector:
+        text: {}
+activate_all:
+  fields:
+    account:
+      required: true
+      selector:
+        text: {}
+shake:
+  fields:
+    account:
+      required: true
+      selector:
+        text: {}
+export: {}

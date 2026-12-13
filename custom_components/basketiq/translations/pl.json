@@ -1,0 +1,273 @@
+{
+  "config": {
+    "step": {
+      "database": {
+        "title": "Ustawienia gospodarstwa",
+        "data": {
+          "engine": "Silnik bazy",
+          "auto_biedronka": "Automatyczny Shakeomat i Shakeomarka",
+          "auto_lidl_plus": "Lidl Plus • Automatyczna aktywacja",
+          "auto_rossmann": "Rossmann • Automatyczna aktywacja"
+        }
+      },
+      "external": {
+        "title": "Baza danych",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "database": "Baza danych",
+          "username": "Nazwa użytkownika",
+          "password": "Hasło",
+          "tls": "Weryfikuj TLS"
+        }
+      },
+      "user": {
+        "title": "Dodaj konto",
+        "data": {
+          "retailer": "Sieć",
+          "name": "Nazwa konta",
+          "person": "Osoba",
+          "minutes": "Interwał (minuty)"
+        }
+      },
+      "region": {
+        "title": "Region",
+        "data": {
+          "country": "Kraj",
+          "language": "Kod języka (pl, en)"
+        }
+      },
+      "credentials": {
+        "title": "Zaloguj się",
+        "data": {
+          "username": "Nazwa użytkownika",
+          "password": "Hasło"
+        }
+      },
+      "otp": {
+        "title": "Weryfikacja",
+        "data": {
+          "code": "Kod jednorazowy"
+        }
+      },
+      "reconfigure": {
+        "title": "Ustawienia konta",
+        "data": {
+          "name": "Nazwa konta",
+          "person": "Osoba",
+          "minutes": "Interwał (minuty)"
+        }
+      },
+      "companion": {
+        "description": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
+      }
+    },
+    "abort": {
+      "cannot_connect": "Błąd połączenia.",
+      "already_configured": "Już skonfigurowano.",
+      "requires_companion": "Uruchom Browser Companion w instalacji z Supervisorem. Rossmann i Kaufland obsługują logowanie bezpośrednie.",
+      "busy": "Najpierw zakończ bieżące logowanie.",
+      "invalid_auth": "Logowanie nie powiodło się.",
+      "wrong_account": "Inne konto.",
+      "reauth_successful": "Zalogowano.",
+      "reconfigure_successful": "Zapisano ustawienia.",
+      "accounts_loaded": "Przed zmianą bazy wyłącz wpisy kont."
+    },
+    "error": {
+      "cannot_connect": "Błąd połączenia."
+    },
+    "progress": {
+      "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "receipts": {
+        "name": "Liczba paragonów"
+      },
+      "today": {
+        "name": "Wydatki dzisiaj"
+      },
+      "week": {
+        "name": "Wydatki w tym tygodniu"
+      },
+      "month": {
+        "name": "Wydatki w tym miesiącu"
+      },
+      "year": {
+        "name": "Wydatki w tym roku"
+      },
+      "spending": {
+        "name": "Wydatki"
+      },
+      "savings": {
+        "name": "Znane oszczędności"
+      },
+      "last_sync": {
+        "name": "Ostatnia synchronizacja"
+      },
+      "last_purchase": {
+        "name": "Ostatni zakup"
+      },
+      "status": {
+        "name": "Synchronizacja",
+        "state": {
+          "ready": "Gotowe",
+          "paused": "Wstrzymano",
+          "pending": "Oczekiwanie",
+          "error": "Błąd"
+        }
+      },
+      "balance": {
+        "name": "Punkty lojalnościowe"
+      },
+      "active": {
+        "name": "Aktywne kupony"
+      },
+      "available": {
+        "name": "Dostępne kupony"
+      }
+    },
+    "button": {
+      "refresh": {
+        "name": "Odśwież"
+      },
+      "activate_all": {
+        "name": "Aktywuj dostępne kupony"
+      },
+      "shake": {
+        "name": "Odkryj Shakeomat i Shakeomarkę"
+      }
+    },
+    "event": {
+      "new_receipt": {
+        "name": "Nowy paragon",
+        "state": {
+          "new_receipt": "Nowy paragon"
+        }
+      },
+      "new_coupon": {
+        "name": "Nowy kupon",
+        "state": {
+          "new_coupon": "Nowy kupon"
+        }
+      }
+    },
+    "binary_sensor": {
+      "connected": {
+        "name": "Połączenie"
+      },
+      "problems": {
+        "name": "Problemy z synchronizacją"
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "Synchronizacja włączona"
+      },
+      "auto": {
+        "name": "Automatyczna aktywacja"
+      },
+      "auto_shake": {
+        "name": "Automatyczny Shakeomat i Shakeomarka"
+      }
+    }
+  },
+  "issues": {
+    "database": {
+      "title": "Błąd połączenia.",
+      "description": "Sprawdź połączenie z bazą BasketIQ i jej ustawienia."
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Odśwież",
+      "description": "Odśwież.",
+      "fields": {
+        "account": {
+          "name": "Identyfikator konta"
+        }
+      }
+    },
+    "historical": {
+      "name": "Pobierz historię",
+      "description": "Pobierz historię.",
+      "fields": {
+        "account": {
+          "name": "Identyfikator konta"
+        }
+      }
+    },
+    "receipts": {
+      "name": "Lista paragonów",
+      "description": "Lista paragonów.",
+      "fields": {
+        "account": {
+          "name": "Identyfikator konta"
+        },
+        "limit": {
+          "name": "Liczba pozycji"
+        },
+        "offset": {
+          "name": "Pomiń pozycje"
+        }
+      }
+    },
+    "receipt": {
+      "name": "Szczegóły paragonu",
+      "description": "Szczegóły paragonu.",
+      "fields": {
+        "account": {
+          "name": "Identyfikator konta"
+        },
+        "external": {
+          "name": "Identyfikator zewnętrzny"
+        }
+      }
+    },
+    "coupons": {
+      "name": "Lista kuponów",
+      "description": "Lista kuponów.",
+      "fields": {
+        "account": {
+          "name": "Identyfikator konta"
+        }
+      }
+    },
+    "activate": {
+      "name": "Aktywuj kupon",
+      "description": "Aktywuj kupon.",
+      "fields": {
+        "account": {
+          "name": "Identyfikator konta"
+        },
+        "external": {
+          "name": "Identyfikator zewnętrzny"
+        }
+      }
+    },
+    "activate_all": {
+      "name": "Aktywuj dostępne kupony",
+      "description": "Aktywuj dostępne kupony.",
+      "fields": {
+        "account": {
+          "name": "Identyfikator konta"
+        }
+      }
+    },
+    "shake": {
+      "name": "Odkryj Shakeomat i Shakeomarkę",
+      "description": "Odkryj Shakeomat i Shakeomarkę.",
+      "fields": {
+        "account": {
+          "name": "Identyfikator konta"
+        }
+      }
+    },
+    "export": {
+      "name": "Eksportuj dane do basketiq/export.json",
+      "description": "Eksportuj dane do basketiq/export.json.",
+      "fields": {}
+    }
+  }
+}
