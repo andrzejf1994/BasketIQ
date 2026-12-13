@@ -2,15 +2,18 @@
 
 | Area | State | Acceptance exercise |
 | --- | --- | --- |
-| Household and retailer adapters | Implemented, previous baseline reproduced, awaiting live verification | Set up the household and one account per available retailer. Verify account identity, refresh, reauthentication, history coverage and loyalty. |
-| Panel and data access | Implemented, development-tested, awaiting user acceptance | Open BasketIQ as an administrator in both languages and theme modes. Verify non-admin access is denied and inspect a real or locally imported receipt. |
-| Imports and catalog | Implemented, development-tested, awaiting user acceptance | Import a balanced receipt, retry the same import and reject a mismatched receipt. Map an item across history, change its category, and verify rule precedence. |
-| Financial analysis | Implemented in part, development-tested, awaiting user acceptance | Reconcile paid amounts, line charges, discounts, deposits and refunds. Inspect currency separation, observed prices, price-index coverage and scoped budget overrides. |
-| Alerts | Implemented in part, awaiting user acceptance | Select a test notify entity and use an incremental purchase that crosses a budget threshold. Inspect the event and repeat refresh after a restart. Confirm historical sync stays silent. |
-| Predictions and owned To-do | Implemented in part, development-tested, awaiting user acceptance | Map three purchase days, compare a usual purchase with a bulk purchase, generate twice and approve a suggestion. Restart and verify its To-do link. |
-| Optional AI and Assist | Implemented in part, awaiting provider verification and user acceptance | Run a classification and a local media receipt draft on a compatible AI Task provider. Correct or reject the draft before importing. Select the BasketIQ API for a compatible conversation agent and exercise admin access. |
-| Kaufland coupon listing and activation | Unsupported | Keep capability off until verified API evidence is available. |
-| Live retailer verification | Blocked on authorized credentials and applicable Supervisor/browser setup | Record verified capabilities per account and locale. |
-| Marketplace and HACS | Local manifest parser tested, remote validation pending | Run hosting-side checks after the implementation revision is available on GitHub. |
+| Household and retailer adapters | Development-tested · live verification required | Configure authorized accounts. Confirm identity, history coverage, refunds, reauthentication, loyalty and activation behavior for each retailer and locale. |
+| Panel and permissions | Development-tested · user acceptance pending | Open the administrator panel in English and Polish on desktop and mobile. Check non-admin WebSocket and Assist rejection. |
+| Receipts and imports | Development-tested · live document fixtures required | Open Lidl HTML, download the sanitized layout, preview and download an embedded PDF, and inspect a labeled reconstructed receipt. Repeat a balanced import and reject a mismatched one. |
+| Ranking, corrections and splitting | Development-tested | Compare ranked evidence, approve a mapping, split selected lines, check prices and recurrence, then undo from split history. Exercise the explicit option to move all past and future matches for selected retailer codes. |
+| Financial analysis and package changes | Development-tested · real-data acceptance pending | Reconcile paid and allocated charges by currency. Inspect package evidence and confirm a replacement after checking variants and package units. |
+| Biedronka current prices | Implemented and synthetic-tested · authorized retailer verification required | Search by product name, select a barcode or enter one directly, and verify price and stock at a known store. Compare timestamp and price with the separate receipt history. |
+| Notifications | Implemented · selected paths development-tested | Check each trigger, test two recipients and a script, quiet hours, snooze, grouping, thresholds, account/category rules and cooldown. Restart and check duplicate suppression. Confirm initial and forced historical synchronization stay silent. |
+| Recurrence | Development-tested | Compare baseline, seasonality with two previous years of evidence, bulk quantities, stock overrides and purpose exclusions. |
+| Owned and external To-do | Development-tested through native HA services and provider doubles · provider acceptance required | Set a default list and a category or product override. Exercise manual and automatic additions, repeat after restart, make a partial purchase, then complete by quantity. Verify unrelated items remain untouched. |
+| AI and Assist | Development-tested with synthetic responses · provider verification required | Queue selected labels, set the batch size, cancel one row, retry another, verify valid partial results and individual fallback. Try budget explanations and image draft import. Confirm no request changes an approved mapping. |
+| Database and migration | Development-tested | Repeat backup and restore on an isolated copy of the user's database, including existing mappings, suggestions and credentials kept in config entries. |
+| Kaufland coupon listing/activation and current price outside Biedronka | Unsupported | Verify the panel omits the corresponding actions. |
+| Final qualification and production deployment | Deferred by user decision | Proceed after functional acceptance. |
 
-No retailer or AI provider was live-verified in this development workspace. See [known limitations](KNOWN_LIMITATIONS.md) for incomplete requirements. Final qualification remains a separate future activity.
+Live retailer checks require the user's authorization and applicable credentials and Supervisor/Browser Companion setup. See [known limitations](KNOWN_LIMITATIONS.md) for provider and evidence boundaries.

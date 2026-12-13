@@ -237,4 +237,25 @@ stock_overrides = table(
     interval=sa.Integer,
 )
 MIGRATIONS[10] = (stock_overrides,)
+product_splits = table("catalog_product_splits", changes=text)
+external_todo = table(
+    "shopping_external_todo",
+    suggestion="shopping_suggestions",
+    entity=ShortText,
+    item_uid=text,
+    status=ShortText,
+    created=ShortText,
+)
+package_successors = table("price_package_successors", stamp=ShortText)
+ai_queue = table(
+    "classification_queue",
+    entity=ShortText,
+    item=sa.String(64),
+    status=ShortText,
+    batch_size=sa.Integer,
+    attempts=sa.Integer,
+    payload=text,
+    stamp=ShortText,
+)
+MIGRATIONS[11] = (product_splits, external_todo, package_successors, ai_queue)
 REVISION = max(MIGRATIONS)

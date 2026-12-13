@@ -1,10 +1,10 @@
 # BasketIQ handoff
 
-The implementation is on the basketiq/phases-1-2 branch of andrzejf1994/BasketIQ, based on main at e3b1f32. Read [status and validation](PROJECT_STATUS.md) before relying on retailer operations. See [scope](PROJECT_SPECIFICATION.md), [architecture](ARCHITECTURE.md), [schema and transfer](DATABASE_SCHEMA.md) and [pinned sources](RETAILER_API_ANALYSIS.md).
+Branch `work` is based on phase 3–5 implementation commit `2c283a1`, which follows the recovered phase 1–2 commit `2f1172c`. Read [status](PROJECT_STATUS.md), [functional acceptance](ACCEPTANCE_CHECKLIST.md) and [known limitations](KNOWN_LIMITATIONS.md) before testing live integrations.
 
 ## Start here
 
-Use Python 3.14.2+ and run `uv sync --python 3.14` followed by `uv run python -m pytest -q`. In the current cloud workspace use `.ha/bin/python -m pytest -q`. See [AGENTS.md](../AGENTS.md) for Ruff, mypy and disposable database commands. For an isolated manual run create a test config directory with a configuration.yaml and copy custom_components into it. Run `uv run hass -c /absolute/test/config`. Follow [setup](../README.md) to create the household first and add accounts individually.
+Use Python 3.14.2+ and run `uv sync --python 3.14` followed by `uv run python -m pytest -q`. In the current cloud workspace the virtual environment is `.venv`. See [AGENTS.md](../AGENTS.md) for Ruff, mypy and disposable database commands. For an isolated manual run create a test config directory with a configuration.yaml and copy custom_components into it. Run `uv run hass -c /absolute/test/config`. Follow [setup](../README.md) to create the household first and add accounts individually.
 
 ## Module map and contracts
 
@@ -35,4 +35,4 @@ HA bus events `basketiq_new_receipt` and `basketiq_new_coupon` contain account a
 
 Synthetic fixtures are inline in tests/test_sync.py. tests/test_ha.py uses a temporary HA configuration, mocked retailer calls, Browser Companion cleanup and the installed Marketplace parser. tests/test_storage.py exercises one portable dataset against the engines in tests/compose.yaml. CI is in .github/workflows/validate.yml.
 
-The original branch was recovered at `2f1172c`. Read the current [acceptance checklist](ACCEPTANCE_CHECKLIST.md) and [known limitations](KNOWN_LIMITATIONS.md) for phase 3–5 follow-up. The panel transport is in `panel.py`. The catalog, finance, purchases, imports and shopping modules are under `database/`. Keep retailer-specific parsing in adapters. The development build uses Core 2026.12.2 and Python 3.14.10 in this workspace.
+The admin panel registers `basketiq/query` and `basketiq/edit` in `panel.py`. The catalog, finance, purchases, imports and shopping modules live under `database/`. `external_todo.py` reconciles native list operations. `automation.py` schedules notifications and queue processing. The development build uses Core 2026.12.2 and Python 3.14.10. Copy the full integration directory, including the PDF worker assets, for isolated acceptance.

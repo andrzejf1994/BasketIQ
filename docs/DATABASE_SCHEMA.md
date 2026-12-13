@@ -1,6 +1,6 @@
 # BasketIQ database
 
-The authoritative SQLAlchemy Core definitions are in `database/schema.py`. Revision 1 creates the tables and revision 2 ensures unique line position, raw receipt and account state indexes plus coupon and identifier indexes. Revisions 3–10 extend the existing schema. Opening the store checks the revision and queries every declared column. A later unknown revision fails closed.
+The authoritative SQLAlchemy Core definitions are in `database/schema.py`. Revision 1 creates the tables and revision 2 ensures unique line position, raw receipt and account state indexes plus coupon and identifier indexes. Revisions 3–11 extend the existing schema. Opening the store checks the revision and queries every declared column. A later unknown revision fails closed.
 
 | Tables | Relationships and semantics |
 | --- | --- |
@@ -11,7 +11,7 @@ The authoritative SQLAlchemy Core definitions are in `database/schema.py`. Revis
 | loyalty, loyalty_transactions | Account profile snapshot, campaign data and individual wallet movements. |
 | sync_state, sync_runs, audit | Account cursor, success timestamp, error class, runs and connection records. |
 
-Amounts are signed integer hundredths in the source currency. Missing amounts remain SQL NULL. Quantity is exact source text. Units, package, GTIN, original names, net and gross values are nullable. Source purchase timestamps retain offsets where provided. Totals use receipt totals only. Reimport replaces line sets within a transaction. The database is dedicated to one BasketIQ household and one writer process.
+Amounts are signed integer hundredths in the source currency. Missing amounts remain SQL NULL. Quantity is exact source text. Units, package, GTIN, original names, net and gross values are nullable. Source purchase timestamps retain offsets where provided. Totals use receipt totals only. Reimport replaces line sets within a transaction and reuses IDs for recognizable lines after source reordering. The database is dedicated to one BasketIQ household and one writer process.
 
 | Revision | Additions |
 | --- | --- |
@@ -23,6 +23,7 @@ Amounts are signed integer hundredths in the source currency. Missing amounts re
 | 8 | User-confirmed package size, unit and multipack count keyed by retailer product. |
 | 9 | Administrator-confirmed links between coupon records and canonical products, purchasing groups or categories. |
 | 10 | User-entered stock snapshots and interval overrides per purchasing group and normalized unit. |
+| 11 | Atomic split operation and undo records, external To-do write/confirmation records, package successor confirmations and an AI classification queue. Existing assignments and source receipts are preserved. |
 
 Canonical assignment priority is receipt item, retailer product and verified GTIN. Corrections can restore a prior mapping while keeping the audit trail. The application reads mappings and rules at query time so a correction affects historical reports. Purpose rules resolve in item, receipt, product, group, category, account and retailer order. Descendant categories are included when filtering by a parent category. Category exclusions apply to the assigned category itself.
 

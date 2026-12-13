@@ -17,28 +17,35 @@ class Shopping:
     async def generate(self, today):
         predictions = await Purchases(self.db).predictions(
             today,
-            {"start": today.replace(year=today.year - 1, month=1, day=1).isoformat()},
+            {"start": today.replace(year=today.year - 3, month=1, day=1).isoformat()},
         )
+        due = {
+            uid(
+                prediction["group"], prediction["unit"], prediction["last_purchase"]
+            ): prediction
+            for prediction in predictions
+            if prediction["status"] in ("due_soon", "due", "overdue")
+        }
         async with self.db.transaction() as conn:
-            for prediction in predictions:
-                key = uid(
-                    prediction["group"], prediction["unit"], prediction["last_purchase"]
-                )
-                await conn.execute(
-                    s.suggestions.update()
-                    .where(
-                        s.suggestions.c.equivalent == prediction["group"],
-                        s.suggestions.c.unit == prediction["unit"],
-                        s.suggestions.c.id != key,
-                        s.suggestions.c.status.in_(("pending", "accepted", "snoozed")),
-                    )
-                    .values(status="expired")
-                )
-                if prediction["status"] not in ("due_soon", "due", "overdue"):
-                    continue
-                if await conn.scalar(
-                    sa.select(s.suggestions.c.id).where(s.suggestions.c.id == key)
+            outstanding = await rows(
+                conn, sa.select(s.suggestions.c.id, s.suggestions.c.status)
+            )
+            for row in outstanding:
+                if row["id"] not in due and row["status"] in (
+                    "pending",
+                    "accepted",
+                    "snoozed",
                 ):
+                    attempted = await conn.scalar(
+                        sa.select(s.external_todo.c.id).where(
+                            s.external_todo.c.id == row["id"]
+                        )
+                    )
+                    if not attempted:
+                        await put(conn, s.suggestions, row["id"], status="expired")
+            existing = {row["id"]: row["status"] for row in outstanding}
+            for key, prediction in due.items():
+                if key in existing and existing[key] not in ("pending", "expired"):
                     continue
                 for field in ("suggested_quantity", "confidence"):
                     ratio = prediction[field]
@@ -122,7 +129,7 @@ class Shopping:
                     values["todo_id"] = item_id
                 await put(conn, s.suggestions, key, **values)
 
-    async def complete_purchased(self, group, today):
+    async def complete_purchased(self, group, today, external_complete=None):
         """Close only linked items with enough compatible, post-addition purchases."""
         from datetime import UTC, datetime
 
@@ -139,6 +146,28 @@ class Shopping:
                 )
                 .order_by(s.todo_items.c.created),
             )
+            if external_complete:
+                candidates.extend(
+                    await rows(
+                        conn,
+                        sa.select(
+                            s.suggestions,
+                            s.external_todo.c.created,
+                            s.external_todo.c.entity,
+                            s.external_todo.c.item_uid,
+                        )
+                        .join(
+                            s.external_todo,
+                            s.external_todo.c.suggestion == s.suggestions.c.id,
+                        )
+                        .where(
+                            s.suggestions.c.equivalent == group,
+                            s.suggestions.c.status == "added",
+                            s.external_todo.c.status == "linked",
+                        ),
+                    )
+                )
+        candidates.sort(key=lambda row: row["created"])
         changed = False
         processed = set()
         for candidate in candidates:
@@ -171,7 +200,18 @@ class Shopping:
                 elif purchased <= created:
                     continue
                 amount += quantity
-            if amount < Fraction(candidate["quantity"]):
+            remaining = max(Fraction(), Fraction(candidate["quantity"]) - amount)
+            if candidate.get("entity"):
+                if await external_complete(candidate, remaining):
+                    async with db.transaction() as conn:
+                        await put(
+                            conn, s.external_todo, candidate["id"], status="completed"
+                        )
+                        await put(
+                            conn, s.suggestions, candidate["id"], status="purchased"
+                        )
+                continue
+            if remaining:
                 continue
             async with db.transaction() as conn:
                 update = await conn.execute(

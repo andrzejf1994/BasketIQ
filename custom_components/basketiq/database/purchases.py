@@ -48,6 +48,27 @@ def normalized(quantity, unit):
     return Fraction(value) * scale, target
 
 
+def seasonal_interval(purchases, effective_date, baseline):
+    """Use the same calendar quarter only when two prior years agree."""
+    quarter = (effective_date.month - 1) // 3
+    days = sorted(purchases)
+    samples = defaultdict(list)
+    for older, newer in zip(days, days[1:], strict=False):
+        if (older.month - 1) // 3 == quarter and older.year < effective_date.year:
+            if older.year == newer.year and (newer.month - 1) // 3 == quarter:
+                samples[older.year].append(Fraction((newer - older).days))
+    years = sorted(year for year, values in samples.items() if len(values) >= 3)[-2:]
+    if len(years) < 2:
+        return None
+    rates = [median(samples[year]) for year in years]
+    if max(rates) > Fraction(3, 2) * min(rates):
+        return None
+    seasonal = median(rates)
+    if Fraction(4, 5) * baseline <= seasonal <= Fraction(5, 4) * baseline:
+        return None
+    return max(baseline / 2, min(baseline * 2, seasonal)), years
+
+
 def recurrence(purchases, today, override=None):
     days = sorted(purchases)
     last = days[-1]
@@ -82,6 +103,10 @@ def recurrence(purchases, today, override=None):
             effective_date = observed
             result["stock_override"] = rational(stock)
             result["explanation"] = "stock_override_at_typical_rate"
+    if not (override and override["interval"]):
+        season = seasonal_interval(purchases, effective_date, typical_interval)
+        if season:
+            typical_interval, result["seasonal_years"] = season
     horizon = ceil(typical_interval * stock / typical_quantity)
     due = effective_date + timedelta(days=min(3660, horizon))
     until = (due - today).days
@@ -118,6 +143,10 @@ class Purchases:
                 s.receipts.c.purchased,
                 s.receipts.c.currency,
                 s.items.c.receipt,
+                s.items.c.id.label("item"),
+                s.receipts.c.account,
+                s.receipts.c.external,
+                s.products.c.brand,
                 s.accounts.c.retailer,
                 s.items.c.product,
                 s.items.c.quantity,
@@ -133,6 +162,7 @@ class Purchases:
             )
             .select_from(
                 line_source()
+                .outerjoin(s.products, s.products.c.id == s.items.c.product)
                 .outerjoin(s.groups, s.groups.c.id == s.canonical.c.equivalent)
                 .outerjoin(s.packages, s.packages.c.id == s.items.c.product)
             )
@@ -201,6 +231,81 @@ class Purchases:
             for (product, retailer, currency, unit), values in groups.items()
             for prices in [[price for price, _ in values]]
         ]
+
+    async def shrinkflation(self, filters):
+        candidates = defaultdict(list)
+        async for record, quantity, unit in self.observations(filters, "prices"):
+            if not record["canonical"] or not record["product"]:
+                continue
+            name = " ".join((record["name"] or "").casefold().split())
+            brand = " ".join((record["brand"] or "").casefold().split())
+            package = normalized(record["package_size"], record["package_unit"])
+            if (
+                not name
+                or not package
+                or package[1] != unit
+                or unit == "piece"
+                or record["amount"] is None
+                or record["amount"] <= 0
+            ):
+                continue
+            key = (
+                record["canonical"],
+                record["retailer"],
+                record["currency"],
+                name,
+                brand,
+                unit,
+            )
+            candidates[key].append(
+                (
+                    record,
+                    package[0] * record["package_count"],
+                    Fraction(record["amount"], 1) / quantity,
+                )
+            )
+        confirmations = {
+            row["id"] for row in await self.db.list_rows(s.package_successors)
+        }
+        evidence = []
+        for (_, retailer, currency, name, _, unit), values in candidates.items():
+            current, size, price = values[0]
+            for previous, old_size, old_price in values[1:]:
+                if (
+                    previous["product"] == current["product"]
+                    or previous["purchased"][:10] >= current["purchased"][:10]
+                    or old_size <= size
+                    or price < old_price
+                ):
+                    continue
+                # A purchase of the older SKU after the proposed replacement is ambiguous.
+                if any(
+                    row["product"] == previous["product"]
+                    and row["purchased"] >= current["purchased"]
+                    for row, _, _ in values
+                ):
+                    continue
+                key = uid(previous["item"], current["item"])
+                evidence.append(
+                    {
+                        "id": key,
+                        "status": "confirmed_reduction"
+                        if key in confirmations
+                        else "suspected_shrinkflation",
+                        "name": name,
+                        "retailer": retailer,
+                        "currency": currency,
+                        "unit": unit,
+                        "before": previous["purchased"],
+                        "after": current["purchased"],
+                        "old_size": rational(old_size),
+                        "new_size": rational(size),
+                        "old_price": rational(old_price),
+                        "new_price": rational(price),
+                    }
+                )
+                break
+        return evidence
 
     async def price_index(self, filters, reference_start, reference_end):
         """Price the reference quantities at reference and comparison prices."""

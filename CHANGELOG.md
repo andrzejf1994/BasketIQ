@@ -1,0 +1,11 @@
+# Changelog
+
+## v0.2.0 development pre-release
+
+- Home Assistant setup for the household and supported Biedronka, Lidl Plus, Rossmann and Kaufland account operations. Receipt, coupon, loyalty and activation capabilities depend on the retailer.
+- Administrator panel in English and Polish with safe receipt viewing, local import, catalog mapping, ranked suggestions and audited splitting with undo.
+- Currency-separated analytics, budgets, historical prices, shrinkflation evidence, store-specific Biedronka lookup and configurable notifications.
+- Quantity-aware seasonal predictions, owned and external Home Assistant To-do lists, optional AI Task classification and administrator Assist tools.
+- Revision 11 storage for SQLite, PostgreSQL, MariaDB and MySQL. The release includes the built panel, receipt PDF worker and local brand assets.
+
+The [acceptance checklist](docs/ACCEPTANCE_CHECKLIST.md) covers the remaining user checks. Authorized retailer and provider verification is pending. See [known limitations](docs/KNOWN_LIMITATIONS.md).

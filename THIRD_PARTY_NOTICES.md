@@ -121,3 +121,5 @@ SOFTWARE.
 ## Lit
 
 The distributable panel bundles Lit, Lit HTML, Lit Element and Reactive Element. Their BSD 3-Clause notice is included with the [panel distribution](custom_components/basketiq/frontend/LICENSE.lit.txt).
+
+The panel bundles [PDF.js](https://github.com/mozilla/pdf.js) under Apache License 2.0. The distributed license is in `custom_components/basketiq/frontend/LICENSE.pdfjs.txt`.

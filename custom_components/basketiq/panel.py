@@ -12,9 +12,10 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from .ai import classify, explain, read_receipt_image
+from .ai import classify, enqueue, explain, read_receipt_image
+from .automation import LABELS
 from .const import DOMAIN
-from .core.receipt_document import extract
+from .core.receipt_document import extract, layout, pdf
 from .core.reconcile import reconcile
 from .database import schema as s
 from .database.catalog import PURPOSES, SCOPES, Catalog
@@ -24,6 +25,8 @@ from .database.offers import Offers
 from .database.purchases import Purchases, normalized
 from .database.shopping import Shopping
 from .database.store import put, rows
+from .external_todo import add as add_external
+from .external_todo import destinations
 
 RESOURCE = "/basketiq_static/panel.js"
 TEXT = vol.All(str, vol.Length(min=1, max=191))
@@ -73,6 +76,11 @@ async def run_ai(hass, home, function, **data):
         vol.Required("type"): "basketiq/query",
         vol.Required("view"): vol.In(
             (
+                "split_items",
+                "split_history",
+                "ai_queue",
+                "shrinkflation",
+                "todo_destinations",
                 "overview",
                 "directory",
                 "receipts",
@@ -114,7 +122,49 @@ async def query(hass, connection, msg):
     filters = msg["filters"]
     limit, offset = msg["limit"], msg["offset"]
     try:
-        if view == "directory":
+        if view == "ai_queue":
+            async with db.transaction() as conn:
+                queue = await rows(
+                    conn,
+                    sa.select(s.ai_queue, s.items.c.name)
+                    .outerjoin(s.items, s.items.c.id == s.ai_queue.c.item)
+                    .order_by(s.ai_queue.c.stamp.desc(), s.ai_queue.c.id)
+                    .limit(limit)
+                    .offset(offset),
+                )
+                counts = dict(
+                    (
+                        await conn.execute(
+                            sa.select(s.ai_queue.c.status, sa.func.count()).group_by(
+                                s.ai_queue.c.status
+                            )
+                        )
+                    )
+                    .tuples()
+                    .all()
+                )
+            for row in queue:
+                if row["payload"]:
+                    row.update(json.loads(row["payload"]))
+                row.pop("payload", None)
+            result = {"rows": queue, "counts": counts}
+        elif view == "shrinkflation":
+            filters.setdefault(
+                "start", (dt_util.now().date() - timedelta(days=366)).isoformat()
+            )
+            result = (await Purchases(db).shrinkflation(filters))[
+                offset : offset + limit
+            ]
+        elif view == "split_history":
+            result = await Catalog(db).split_history()
+        elif view == "split_items":
+            result = await Catalog(db).split_items(filters["product"], limit, offset)
+        elif view == "todo_destinations":
+            result = {
+                "entities": destinations(hass, home),
+                "settings": home.entry.options.get("todo_destinations", {}),
+            }
+        elif view == "directory":
             result = await Catalog(db).directory()
         elif view == "receipts":
             result = await Catalog(db).receipts(filters, limit, offset, msg["sort"])
@@ -124,16 +174,23 @@ async def query(hass, connection, msg):
                 result["reconciliation"] = reconcile(result)
                 async with db.transaction() as conn:
                     document = await conn.scalar(
-                        sa.select(s.raw.c.payload)
-                        .select_from(s.raw.join(s.receipts).join(s.accounts))
-                        .where(
-                            s.raw.c.receipt == result["id"],
-                            s.accounts.c.retailer == "lidl_plus",
+                        sa.select(s.raw.c.payload).where(
+                            s.raw.c.receipt == result["id"]
                         )
                     )
-                if document and len(document) <= 500_000:
+                if document and len(document) <= 3_000_000:
+                    raw = await hass.async_add_executor_job(json.loads, document)
+                    result["document_pdf"] = await hass.async_add_executor_job(pdf, raw)
+                if (
+                    document
+                    and len(document) <= 500_000
+                    and result["retailer"] == "lidl_plus"
+                ):
                     result["document_text"] = await hass.async_add_executor_job(
-                        extract, json.loads(document)
+                        extract, raw
+                    )
+                    result["document_html"] = await hass.async_add_executor_job(
+                        layout, raw
                     )
             for item in result.get("items", ()):
                 item.pop("image", None)
@@ -178,8 +235,10 @@ async def query(hass, connection, msg):
             )
         elif view in ("prices", "predictions"):
             today = dt_util.now().date()
+            years = 3 if view == "predictions" else 1
             filters.setdefault(
-                "start", today.replace(year=max(1, today.year - 1), day=1).isoformat()
+                "start",
+                today.replace(year=max(1, today.year - years), day=1).isoformat(),
             )
             purchases = Purchases(db)
             result = await (
@@ -215,10 +274,27 @@ async def query(hass, connection, msg):
                     .offset(offset),
                 )
         if view == "suggestions":
+            async with db.transaction() as conn:
+                linked = {
+                    row["suggestion"]: row
+                    for row in await rows(
+                        conn,
+                        s.external_todo.select().where(
+                            s.external_todo.c.suggestion.in_(
+                                [record["id"] for record in result]
+                            )
+                        ),
+                    )
+                }
             offers = await Offers(db).for_groups(
                 {record["equivalent"] for record in result}
             )
             for record in result:
+                if link := linked.get(record["id"]):
+                    record["destination"] = link["entity"]
+                    record["write_status"] = link["status"]
+                elif record["todo_id"]:
+                    record["destination"] = "owned"
                 record["coupons"] = [
                     offer
                     for offer in offers
@@ -237,6 +313,15 @@ async def query(hass, connection, msg):
         vol.Required("type"): "basketiq/edit",
         vol.Required("operation"): vol.In(
             (
+                "split",
+                "confirm_shrinkflation",
+                "queue_ai",
+                "cancel_queued_ai",
+                "undo_split",
+                "similarity",
+                "todo_destination",
+                "current_price",
+                "product_search",
                 "catalog",
                 "assign",
                 "rule",
@@ -272,7 +357,131 @@ async def edit(hass, connection, msg):
     catalog = Catalog(home.db)
     operation = msg["operation"]
     try:
-        if operation == "catalog":
+        if operation == "queue_ai":
+            data = vol.Schema(
+                {
+                    vol.Required("entity"): vol.Match(r"^ai_task\.[a-z0-9_]+$"),
+                    vol.Required("items"): vol.All([KEY], vol.Length(min=1, max=100)),
+                    vol.Required("batch_size"): vol.All(int, vol.Range(min=1, max=20)),
+                }
+            )(msg["data"])
+            if not hass.states.get(data["entity"]):
+                raise ValueError("AI Task entity unavailable")
+            result = await enqueue(home, **data)
+        elif operation == "cancel_queued_ai":
+            data = vol.Schema({vol.Required("key"): KEY})(msg["data"])
+            async with home.db.transaction() as conn:
+                await conn.execute(
+                    s.ai_queue.update()
+                    .where(
+                        s.ai_queue.c.id == data["key"],
+                        s.ai_queue.c.status.in_(("queued", "running")),
+                    )
+                    .values(status="cancelled")
+                )
+            result = None
+        elif operation == "confirm_shrinkflation":
+            data = vol.Schema(
+                {
+                    vol.Required("key"): KEY,
+                    vol.Required("confirmed"): bool,
+                    vol.Optional("filters", default={}): FILTERS,
+                }
+            )(msg["data"])
+            data["filters"].setdefault(
+                "start", (dt_util.now().date() - timedelta(days=366)).isoformat()
+            )
+            if data["confirmed"] and not any(
+                row["id"] == data["key"]
+                for row in await Purchases(home.db).shrinkflation(data["filters"])
+            ):
+                raise ValueError("Package comparison is no longer available")
+            async with home.db.transaction() as conn:
+                if data["confirmed"]:
+                    from .database.store import stamp
+
+                    await put(conn, s.package_successors, data["key"], stamp=stamp())
+                else:
+                    await conn.execute(
+                        s.package_successors.delete().where(
+                            s.package_successors.c.id == data["key"]
+                        )
+                    )
+            result = None
+        elif operation == "similarity":
+            data = vol.Schema({vol.Required("item"): KEY})(msg["data"])
+            result = await catalog.similarity(**data)
+        elif operation == "split":
+            data = vol.Schema(
+                {
+                    vol.Required("source"): KEY,
+                    vol.Required("items"): vol.All([KEY], vol.Length(min=1, max=100)),
+                    vol.Optional("destination"): KEY,
+                    vol.Optional("name"): TEXT,
+                    vol.Optional("future", default=False): bool,
+                }
+            )(msg["data"])
+            result = await catalog.split(**data)
+        elif operation == "undo_split":
+            data = vol.Schema({vol.Required("operation"): KEY})(msg["data"])
+            result = await catalog.undo_split(**data)
+        elif operation == "todo_destination":
+            data = vol.Schema(
+                {
+                    vol.Required("scope"): vol.In(("default", "product", "category")),
+                    vol.Optional("target"): KEY,
+                    vol.Required("entity"): vol.Any(
+                        "", "owned", vol.Match(r"^todo\.[a-z0-9_]+$")
+                    ),
+                }
+            )(msg["data"])
+            entity, scope = data["entity"], data["scope"]
+            if entity not in ("", "owned") and not any(
+                choice["id"] == entity and choice["supported"]
+                for choice in destinations(hass, home)
+            ):
+                raise ValueError("To-do destination unavailable or unsupported")
+            settings = dict(home.entry.options.get("todo_destinations", {}))
+            if scope == "default":
+                settings["default"] = entity or "owned"
+            else:
+                choices = dict(settings.get(scope, {}))
+                if entity:
+                    choices[data["target"]] = entity
+                else:
+                    choices.pop(data["target"], None)
+                settings[scope] = choices
+            hass.config_entries.async_update_entry(
+                home.entry,
+                options={**home.entry.options, "todo_destinations": settings},
+            )
+            result = None
+        elif operation in ("current_price", "product_search"):
+            fields = (
+                {
+                    vol.Required("store"): vol.Match(r"^[A-Za-z0-9_-]{1,24}$"),
+                    vol.Required("ean"): vol.Match(r"^[0-9]{8,14}$"),
+                }
+                if operation == "current_price"
+                else {vol.Required("query"): TEXT}
+            )
+            data = vol.Schema({vol.Required("account"): KEY, **fields})(msg["data"])
+            account = hass.data[DOMAIN]["accounts"].get(data.pop("account"))
+            capability = (
+                "product_price" if operation == "current_price" else "product_search"
+            )
+            if (
+                not account
+                or not account.enabled
+                or capability not in account.sync.client.caps.products
+            ):
+                raise HomeAssistantError("Current price unavailable for this account")
+            from .retailers.price import current_price, search
+
+            result = await (current_price if operation == "current_price" else search)(
+                account.sync, **data
+            )
+        elif operation == "catalog":
             data = vol.Schema(
                 {
                     vol.Required("kind"): vol.In(("category", "group", "product")),
@@ -391,24 +600,27 @@ async def edit(hass, connection, msg):
                     vol.Optional("snooze_until", default=""): vol.Any(
                         "", vol.All(str, date.fromisoformat, date.isoformat)
                     ),
+                    vol.Optional("entities"): vol.All(
+                        [vol.Match(r"^notify\.[a-z0-9_]+$")], vol.Length(max=20)
+                    ),
+                    vol.Optional("scripts"): vol.All(
+                        [vol.Match(r"^script\.[a-z0-9_]+$")], vol.Length(max=20)
+                    ),
+                    vol.Optional("grouped", default=False): bool,
+                    vol.Optional("thresholds", default={}): {
+                        vol.Optional("price"): vol.All(int, vol.Range(min=1, max=1000)),
+                        vol.Optional("spending"): vol.All(
+                            int, vol.Range(min=1, max=1000)
+                        ),
+                        vol.Optional("repeat_days"): vol.All(
+                            int, vol.Range(min=1, max=90)
+                        ),
+                        vol.Optional("coupon_days"): vol.All(
+                            int, vol.Range(min=1, max=30)
+                        ),
+                    },
                     vol.Required("kinds"): vol.All(
-                        [
-                            vol.In(
-                                (
-                                    "budget_threshold",
-                                    "budget_exceeded",
-                                    "predicted_overspending",
-                                    "unmapped_product",
-                                    "restricted_purchase",
-                                    "auth_failure",
-                                    "sync_failure",
-                                    "expiring_coupon",
-                                    "new_receipt",
-                                    "new_coupon",
-                                )
-                            )
-                        ],
-                        vol.Length(max=10),
+                        [vol.In(tuple(LABELS))], vol.Length(max=len(LABELS))
                     ),
                 }
             )(msg["data"])
@@ -469,17 +681,35 @@ async def edit(hass, connection, msg):
                         ("added", "accepted", "rejected", "snoozed")
                     ),
                     vol.Optional("name"): TEXT,
+                    vol.Optional("destination"): vol.Any(
+                        "owned", vol.Match(r"^todo\.[a-z0-9_]+$")
+                    ),
                     vol.Optional("quantity"): vol.Match(r"^\d{1,8}([./]\d{1,8})?$"),
                     vol.Optional("snooze"): vol.All(
                         str, date.fromisoformat, date.isoformat
                     ),
                 }
             )(msg["data"])
-            result = await Shopping(home.db).feedback(
-                today=dt_util.now().date().isoformat(), **data
-            )
-            if data["status"] == "added":
-                await home.shopping_list.async_refresh_list()
+            today = dt_util.now().date().isoformat()
+            destination = data.pop("destination", None)
+            async with home.automation_lock:
+                if data["status"] == "added":
+                    owned = []
+                    for key in dict.fromkeys(data["keys"]):
+                        if not await add_external(
+                            hass,
+                            home,
+                            key,
+                            today,
+                            destination=destination,
+                            name=data.get("name"),
+                            quantity=data.get("quantity"),
+                        ):
+                            owned.append(key)
+                    data["keys"] = owned
+                result = await Shopping(home.db).feedback(today=today, **data)
+                if data["status"] == "added":
+                    await home.shopping_list.async_refresh_list()
         elif operation == "cancel_ai":
             vol.Schema({})(msg["data"])
             if task := getattr(home, "ai_request", None):
@@ -546,6 +776,7 @@ async def edit(hass, connection, msg):
         raise
     except (
         ValueError,
+        KeyError,
         ZeroDivisionError,
         TimeoutError,
         HomeAssistantError,
@@ -564,7 +795,7 @@ async def register(hass):
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(
-                RESOURCE, str(Path(__file__).parent / "frontend" / "panel.js"), False
+                "/basketiq_static", str(Path(__file__).parent / "frontend"), False
             )
         ]
     )

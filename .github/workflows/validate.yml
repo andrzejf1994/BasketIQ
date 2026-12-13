@@ -39,3 +39,5 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
+          # Repository topics are a default-catalog check. This release uses a custom repository.
+          ignore: topics

@@ -14,6 +14,7 @@ from .database.finance import Finance
 from .database.offers import Offers
 from .database.purchases import Purchases
 from .database.shopping import Shopping
+from .external_todo import add as add_external
 
 
 class BasketTool(llm.Tool):
@@ -101,11 +102,19 @@ class BasketTool(llm.Tool):
         if self.name == "basketiq_approve_suggestions":
             try:
                 status = "added" if args["add_to_todo"] else "accepted"
-                await Shopping(db).feedback(
-                    args["suggestions"], status, today.isoformat()
-                )
-                if status == "added":
-                    await home.shopping_list.async_refresh_list()
+                async with home.automation_lock:
+                    keys = list(dict.fromkeys(args["suggestions"]))
+                    if status == "added":
+                        keys = [
+                            key
+                            for key in keys
+                            if not await add_external(
+                                hass, home, key, today.isoformat(), destination="owned"
+                            )
+                        ]
+                    await Shopping(db).feedback(keys, status, today.isoformat())
+                    if status == "added":
+                        await home.shopping_list.async_refresh_list()
             except ValueError as exc:
                 raise HomeAssistantError(str(exc)) from exc
             return {"status": status, "count": len(set(args["suggestions"]))}

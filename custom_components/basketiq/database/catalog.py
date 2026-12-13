@@ -1,5 +1,7 @@
 """Portable queries and source-preserving catalog operations."""
 
+import json
+import re
 from datetime import date, timedelta
 from typing import TypedDict
 from uuid import uuid4
@@ -7,7 +9,7 @@ from uuid import uuid4
 import sqlalchemy as sa
 
 from . import schema as s
-from .store import put, rows, stamp, uid
+from .store import dump, put, rows, stamp, uid
 
 
 class Filters(TypedDict, total=False):
@@ -327,70 +329,334 @@ class Catalog:
 
     async def assign(self, assignments):
         async with self.db.transaction() as conn:
-            for scope, target, canonical in assignments:
-                resource, column = {
-                    "item": (s.items, s.items.c.id),
-                    "retailer_product": (s.products, s.products.c.id),
-                    "gtin": (s.identifiers, s.identifiers.c.value),
-                }[scope]
-                query = sa.select(column).select_from(resource).where(column == target)
-                if scope == "gtin":
-                    query = query.where(s.identifiers.c.kind == "gtin")
-                if not await conn.scalar(query.limit(1)):
-                    raise ValueError("Mapping target unavailable")
-                key = uid(scope, target)
-                previous = await conn.scalar(
-                    sa.select(s.assignments.c.canonical).where(
-                        s.assignments.c.id == key
-                    )
-                )
-                if previous == canonical:
-                    continue
-                await put(
-                    conn,
-                    s.assignments,
-                    key,
-                    scope=scope,
-                    target=target,
-                    canonical=canonical,
-                )
-                await put(
-                    conn,
-                    s.mapping_log,
-                    uuid4().hex,
-                    assignment=key,
-                    previous=previous,
-                    current=canonical,
-                    stamp=stamp(),
-                )
+            return await self._assign(conn, assignments)
 
-    async def undo(self, change):
-        async with self.db.transaction() as conn:
-            history = await rows(
-                conn, s.mapping_log.select().where(s.mapping_log.c.id == change)
+    async def _assign(self, conn, assignments):
+        changes = []
+        for scope, target, canonical in assignments:
+            resource, column = {
+                "item": (s.items, s.items.c.id),
+                "retailer_product": (s.products, s.products.c.id),
+                "gtin": (s.identifiers, s.identifiers.c.value),
+            }[scope]
+            query = sa.select(column).select_from(resource).where(column == target)
+            if scope == "gtin":
+                query = query.where(s.identifiers.c.kind == "gtin")
+            if not await conn.scalar(query.limit(1)):
+                raise ValueError("Mapping target unavailable")
+            key = uid(scope, target)
+            previous = await conn.scalar(
+                sa.select(s.assignments.c.canonical).where(s.assignments.c.id == key)
             )
-            if not history:
-                raise ValueError("Unknown mapping change")
-            record = history[0]
-            key = record["assignment"]
-            latest = await conn.scalar(
-                sa.select(s.mapping_log.c.id)
-                .where(s.mapping_log.c.assignment == key)
-                .order_by(s.mapping_log.c.stamp.desc(), s.mapping_log.c.id.desc())
-                .limit(1)
+            if previous == canonical:
+                continue
+            await put(
+                conn,
+                s.assignments,
+                key,
+                scope=scope,
+                target=target,
+                canonical=canonical,
             )
-            if latest != change:
-                raise ValueError("A newer mapping supersedes this change")
-            await put(conn, s.assignments, key, canonical=record["previous"])
+            change = uuid4().hex
+            changes.append(change)
             await put(
                 conn,
                 s.mapping_log,
-                uuid4().hex,
+                change,
                 assignment=key,
-                previous=record["current"],
-                current=record["previous"],
+                previous=previous,
+                current=canonical,
                 stamp=stamp(),
             )
+        return changes
+
+    async def undo(self, change):
+        async with self.db.transaction() as conn:
+            await self._undo(conn, change)
+
+    async def _undo(self, conn, change):
+        history = await rows(
+            conn, s.mapping_log.select().where(s.mapping_log.c.id == change)
+        )
+        if not history:
+            raise ValueError("Unknown mapping change")
+        record = history[0]
+        key = record["assignment"]
+        latest = await conn.scalar(
+            sa.select(s.mapping_log.c.id)
+            .where(s.mapping_log.c.assignment == key)
+            .order_by(s.mapping_log.c.stamp.desc(), s.mapping_log.c.id.desc())
+            .limit(1)
+        )
+        if latest != change:
+            raise ValueError("A newer mapping supersedes this change")
+        await put(conn, s.assignments, key, canonical=record["previous"])
+        await put(
+            conn,
+            s.mapping_log,
+            uuid4().hex,
+            assignment=key,
+            previous=record["current"],
+            current=record["previous"],
+            stamp=stamp(),
+        )
+
+    async def similarity(self, item):
+        import unicodedata
+        from fractions import Fraction
+
+        def tokens(name):
+            return set(
+                re.findall(
+                    r"[^\W_]+", unicodedata.normalize("NFKC", name or "").casefold()
+                )
+            )
+
+        source = (
+            line_source()
+            .outerjoin(s.products, s.products.c.id == s.items.c.product)
+            .outerjoin(s.packages, s.packages.c.id == s.items.c.product)
+        )
+        fields = (
+            s.items.c.name,
+            s.items.c.product,
+            s.items.c.unit,
+            s.products.c.brand,
+            s.products.c.external,
+            s.accounts.c.retailer,
+            s.packages.c.size,
+            s.packages.c.unit.label("package_unit"),
+            s.packages.c.count,
+            s.canonical.c.id.label("canonical"),
+        )
+        query = sa.select(*fields).select_from(source)
+        async with self.db.transaction() as conn:
+            samples = await rows(conn, query.where(s.items.c.id == item))
+            if not samples:
+                raise ValueError("Unknown receipt item")
+            sample = samples[0]
+            candidates = await rows(
+                conn,
+                query.where(s.canonical.c.id.is_not(None))
+                .distinct()
+                .order_by(s.canonical.c.id, s.items.c.name, s.items.c.product)
+                .limit(5000),
+            )
+            products = await rows(
+                conn, s.canonical.select().order_by(s.canonical.c.id).limit(5000)
+            )
+            identifiers = await rows(
+                conn,
+                sa.select(s.identifiers.c.product, s.identifiers.c.value).where(
+                    s.identifiers.c.kind == "gtin"
+                ),
+            )
+        from .purchases import normalized
+
+        verified = {}
+        for identifier in identifiers:
+            verified.setdefault(identifier["product"], set()).add(identifier["value"])
+        names = {row["id"]: row["name"] for row in products}
+        ranked = {}
+
+        def pack(row):
+            size = normalized(row.get("size"), row.get("package_unit"))
+            return (size[0] * row["count"], size[1]) if size and row["count"] else None
+
+        for candidate in [
+            *candidates,
+            *({"canonical": key, "name": name} for key, name in names.items()),
+        ]:
+            reasons = []
+            key = candidate["canonical"]
+            left, right = tokens(sample["name"]), tokens(candidate["name"])
+            score = (
+                int(50 * Fraction(len(left & right), len(left | right)))
+                if left | right
+                else 0
+            )
+            if score:
+                reasons.append("name_match")
+            if verified.get(sample["product"], set()) & verified.get(
+                candidate.get("product"), set()
+            ):
+                reasons.append("verified_identifier")
+                score += 100
+            if (
+                sample["external"]
+                and sample["external"] == candidate.get("external")
+                and sample["retailer"] == candidate.get("retailer")
+            ):
+                reasons.append("retailer_code")
+                score += 70
+            if tokens(sample["brand"]) and tokens(sample["brand"]) == tokens(
+                candidate.get("brand")
+            ):
+                reasons.append("brand_match")
+                score += 15
+            if pack(sample) and pack(candidate):
+                if pack(sample) == pack(candidate):
+                    reasons.append("package_match")
+                    score += 15
+                else:
+                    reasons.append("package_differs")
+                    score -= 20
+            if sample["unit"] and sample["unit"] == candidate.get("unit"):
+                reasons.append("unit_match")
+                score += 5
+            if key == sample["canonical"]:
+                reasons.append("approved_mapping")
+                score += 25
+            if score > ranked.get(key, {}).get("score", 0):
+                ranked[key] = {
+                    "id": key,
+                    "name": names.get(key, candidate["name"]),
+                    "score": score,
+                    "reasons": ", ".join(reasons),
+                }
+        return sorted(ranked.values(), key=lambda row: (-row["score"], row["id"]))[:8]
+
+    async def split_items(self, source, limit, offset):
+        async with self.db.transaction() as conn:
+            return await rows(
+                conn,
+                self._split_lines(source)
+                .order_by(s.receipts.c.purchased.desc(), s.items.c.id)
+                .limit(limit)
+                .offset(offset),
+            )
+
+    @staticmethod
+    def _split_lines(source):
+        from .finance import signed_amount
+
+        return (
+            sa.select(
+                s.items.c.id,
+                s.items.c.name,
+                s.items.c.product,
+                s.items.c.quantity,
+                s.items.c.unit,
+                s.items.c.total,
+                signed_amount().label("charge"),
+                s.receipts.c.currency,
+                s.receipts.c.purchased,
+                s.accounts.c.name.label("account_name"),
+            )
+            .select_from(line_source())
+            .where(s.canonical.c.id == source)
+        )
+
+    async def split(self, source, items, destination=None, name=None, future=False):
+        if not items or destination == source or bool(destination) == bool(name):
+            raise ValueError("Choose a different destination or a new product name")
+        items = set(items)
+        async with self.db.transaction() as conn:
+            selected = await rows(
+                conn, self._split_lines(source).where(s.items.c.id.in_(items))
+            )
+            if len(selected) != len(items):
+                raise ValueError("Selected lines no longer belong to this product")
+            if name:
+                destination = uuid4().hex
+                category = await conn.scalar(
+                    sa.select(s.canonical.c.category).where(s.canonical.c.id == source)
+                )
+                await put(conn, s.canonical, destination, name=name, category=category)
+            assignments = [("item", item, destination) for item in sorted(items)]
+            if future:
+                products = {row["product"] for row in selected}
+                if None in products:
+                    raise ValueError("A selected line has no retailer product")
+                conflicts = await conn.scalar(
+                    sa.select(s.items.c.id)
+                    .select_from(line_source())
+                    .where(
+                        s.items.c.product.in_(products),
+                        sa.or_(s.canonical.c.id.is_(None), s.canonical.c.id != source),
+                    )
+                    .limit(1)
+                )
+                if conflicts:
+                    raise ValueError("A retailer code also belongs to another mapping")
+                selected = await rows(
+                    conn,
+                    self._split_lines(source).where(s.items.c.product.in_(products)),
+                )
+                overrides = await conn.scalars(
+                    sa.select(s.assignments.c.target)
+                    .join(s.items, s.items.c.id == s.assignments.c.target)
+                    .where(
+                        s.assignments.c.scope == "item",
+                        s.assignments.c.canonical == source,
+                        s.items.c.product.in_(products),
+                    )
+                    .order_by(s.assignments.c.target)
+                )
+                assignments = [("item", item, destination) for item in overrides]
+                assignments.extend(
+                    ("retailer_product", product, destination)
+                    for product in sorted(products)
+                )
+            impact = {}
+            for row in selected:
+                totals = impact.setdefault(
+                    row["currency"] or "", {"amount": 0, "unknown": 0}
+                )
+                if row["charge"] is None:
+                    totals["unknown"] += 1
+                else:
+                    totals["amount"] += row["charge"]
+            changes = await self._assign(conn, assignments)
+            operation = uuid4().hex
+            record = {
+                "operation": operation,
+                "source": source,
+                "destination": destination,
+                "lines": len(selected),
+                "impact": impact,
+                "stamp": stamp(),
+                "changes": changes,
+            }
+            await put(conn, s.product_splits, operation, changes=dump(record))
+            return {key: value for key, value in record.items() if key != "changes"}
+
+    async def undo_split(self, operation):
+        async with self.db.transaction() as conn:
+            changes = await conn.scalar(
+                sa.select(s.product_splits.c.changes).where(
+                    s.product_splits.c.id == operation
+                )
+            )
+            if not changes:
+                raise ValueError("Unknown split")
+            record = json.loads(changes)
+            if isinstance(record, list):
+                record = {"changes": record}
+            if record.get("undone"):
+                raise ValueError("This split has already been undone")
+            for change in reversed(record["changes"]):
+                await self._undo(conn, change)
+            await put(
+                conn,
+                s.product_splits,
+                operation,
+                changes=dump({**record, "undone": True}),
+            )
+
+    async def split_history(self):
+        operations = await self.db.list_rows(s.product_splits)
+        history = [json.loads(row["changes"]) for row in operations]
+        return sorted(
+            (
+                {key: value for key, value in row.items() if key != "changes"}
+                for row in history
+                if isinstance(row, dict)
+            ),
+            key=lambda row: row.get("stamp", ""),
+            reverse=True,
+        )[:25]
 
     async def merge_category(self, source, destination):
         if source == destination:

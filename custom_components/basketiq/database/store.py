@@ -217,6 +217,19 @@ class Store:
             complete=bool(r.items),
             fingerprint=fingerprint,
         )
+        prior = await rows(
+            conn,
+            s.items.select()
+            .where(s.items.c.receipt == key)
+            .order_by(s.items.c.position),
+        )
+
+        def identity(line):
+            return (line["product"], line["gtin"], line["name"], bool(line["refund"]))
+
+        line_ids = []
+        reused = set()
+        historical_ids = {line["id"] for line in prior}
         await put(conn, s.raw, key, receipt=key, payload=dump(clean(r.raw)))
         await conn.execute(
             s.line_discounts.delete().where(
@@ -252,10 +265,34 @@ class Store:
                         kind="gtin",
                         value=p.gtin,
                     )
+            identity_key = (product, p.gtin, p.name, bool(p.refund))
+            matches = [
+                line
+                for line in prior
+                if line["id"] not in reused and identity(line) == identity_key
+            ]
+            same_amount = [
+                line
+                for line in matches
+                if (line["quantity"], line["unit"], line["total"])
+                == (p.quantity, p.unit, p.total)
+            ]
+            if matches:
+                line_id = (same_amount or matches)[0]["id"]
+            elif new:
+                line_id = uid(key, index)
+            else:
+                line_id = uid(key, "line", identity_key, index)
+                suffix = 0
+                while line_id in historical_ids or line_id in reused:
+                    suffix += 1
+                    line_id = uid(key, "line", identity_key, index, suffix)
+            reused.add(line_id)
+            line_ids.append(line_id)
             await put(
                 conn,
                 s.items,
-                uid(key, index),
+                line_id,
                 receipt=key,
                 product=product,
                 name=p.name,
@@ -283,8 +320,8 @@ class Store:
                 conn,
                 {"complete": bool(r.items), "total": r.total},
                 [
-                    {"id": uid(key, index), **vars(item)}
-                    for index, item in enumerate(r.items)
+                    {"id": line_id, **vars(item)}
+                    for line_id, item in zip(line_ids, r.items, strict=True)
                 ],
                 [{"kind": kind, "amount": amount} for kind, _, amount in r.adjustments],
             )

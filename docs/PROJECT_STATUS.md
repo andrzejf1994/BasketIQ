@@ -1,33 +1,26 @@
-# Development status • 2026-12-13
+# Development status · 2026-12-13
 
-The working tree extends the recovered phase 1–2 implementation. Production installation and live retailer calls remain pending.
+Branch `work` started clean at `2c283a1`, the partial phase 3–5 implementation. Its parent is the recovered phase 1–2 revision `2f1172c`. The current development changes are in the working tree.
 
+## Functional acceptance build
 
-## Phase 3–5 development build
+- Receipts support passive Lidl HTML layouts, embedded PDF raster previews and explicit downloads. Structured data appears as a reconstruction. The build includes the browser worker.
+- Product ranking reports deterministic evidence. Product splits preserve source receipts, update historical reads, record impact and support operation-level undo. Receipt refresh reuses recognizable line IDs across source reorderings.
+- The panel exposes store-specific Biedronka current-price lookup separately from receipt observations. Verified package inputs can produce suspected shrinkflation and allow administrator confirmation of a size reduction. The notification panel configures all 15 trigger kinds, recipients, scripts, thresholds, grouping, quiet hours, snoozing and cooldown.
+- The shopping panel supports native Home Assistant external To-do destinations, alongside the owned list. Separate opt-ins control auto-addition and completion. Persistent write claims and item IDs support reconciliation and preserve unrelated items. Recurrence considers seasonality when prior years agree.
+- The AI Task queue persists progress and retries. It reuses cached results, validates rows individually, falls back to individual calls and leaves approved mappings untouched.
 
-The workspace started at `e3b1f32`. The phase 1–2 implementation was recovered by fast-forwarding to the upstream `basketiq/phases-1-2` branch at `2f1172c`. The current branch contains local phase 3–5 changes. The implementation is partial and is available for scoped functional acceptance.
-
-- Phase 3 has an administrator panel with real receipt data, paginated filters, validated local JSON and CSV import, hierarchical categories, assignment approval and audit, mapping corrections, catalog packages and editable purpose rules.
-- Phase 4 has currency-separated receipt and line aggregations, signed receipt reconciliation, exact largest-remainder discount allocation, historical unit prices, a weighted household index, scoped recurring budgets and native events for selected budget and mapping notifications.
-- Phase 5 has quantity-aware recurrence, stored suggestions with feedback, the owned To-do list with opt-in automatic additions, manually verified coupon associations, optional AI Task classification and period explanations, and bounded Assist queries and a separate owned-list approval tool.
-
-See [functional acceptance](ACCEPTANCE_CHECKLIST.md), [development test plan](TEST_PLAN.md) and [known limitations](KNOWN_LIMITATIONS.md). Retailer, AI-provider and user acceptance remain pending.
-
-
-### Consolidated development validation
-
-| Check | Result |
+| Current development check | Result |
 | --- | --- |
-| Original baseline | 15 passed, 3 external cases skipped. |
-| Current backend suite | 21 passed, 3 external cases skipped, 7 warnings. Includes isolated Core 2026.12.2 setup and unload. |
-| Frontend | TypeScript/Vite production build and Chromium smoke test passed. The built panel is distributed with the integration. |
-| Static analysis | Ruff check and format, configured mypy for two files, and Git whitespace checks passed. |
-| Local integration validation | Official Hassfest reported 1 integration and 0 invalid. The Core Marketplace manifest parser passed as part of pytest. |
-| SQLite, PostgreSQL 17 and MariaDB 11 | Current schema storage, catalog and finance cases passed. PostgreSQL used the official Alpine image after the default image hit the Docker disk limit. |
-| MySQL 8.4 | Earlier expanded storage, catalog and finance cases passed. The current schema rerun hit the Docker disk limit during container creation. |
-| GitHub/HACS and live acceptance | Pending. Final release qualification was not run. |
+| Backend | 30 passed, 3 external parametrizations skipped by default, 7 warnings. Includes isolated Home Assistant and native external To-do service coverage. |
+| Frontend | TypeScript/Vite production build and mobile Chromium smoke test passed. The browser test covers receipt viewing and pagination, PDF rendering, Biedronka lookup and split form submission. |
+| Static analysis | Ruff check and formatting, configured mypy (two files), Git whitespace checks passed. |
+| Integration validation | Official Hassfest reported 1 integration and 0 invalid. The local Marketplace parser passed in pytest. |
+| Portable storage | Revision 11 passed on SQLite, PostgreSQL 17 Alpine, MariaDB 11 and MySQL 8.4 with isolated loopback databases. The expanded storage suite passed separately on each engine. The MySQL rerun used a disposable memory-backed data directory and reduced test-only InnoDB settings after the default container exited. |
 
-## Phase 1–2 handoff record
+Authorized retailer accounts, selected To-do and AI providers, and user functional acceptance remain pending. See [functional acceptance](ACCEPTANCE_CHECKLIST.md) and [known limitations](KNOWN_LIMITATIONS.md).
+
+## Previously reported phase 1–2 validation
 
 ## Implemented and exercised
 

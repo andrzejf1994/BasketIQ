@@ -4,14 +4,20 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant import bootstrap, loader
+from homeassistant.components.todo.const import DATA_COMPONENT as TODO_COMPONENT
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
 from custom_components.basketiq.assist import BasketTool
+from custom_components.basketiq.database import schema as s
+from custom_components.basketiq.database.catalog import Catalog
+from custom_components.basketiq.database.store import Store, put
+from custom_components.basketiq.external_todo import items
 from custom_components.basketiq.panel import edit, query
 from custom_components.basketiq.retailers.rossmann.api import RossmannApi
 from custom_components.basketiq.retailers.rossmann.auth import RossmannAuth
+from custom_components.basketiq.todo import ShoppingList
 
 
 @pytest.mark.asyncio
@@ -69,6 +75,51 @@ async def test_lifecycle(tmp_path):
         await hass.async_block_till_done(wait_background_tasks=True)
         assert admin.send_result.call_args.args[0] == 3
         assert admin.send_result.call_args.args[1]["categories"]
+        external_store = await Store.open(
+            {"engine": "sqlite"}, tmp_path / "external.db"
+        )
+        external = ShoppingList(external_store)
+        external._attr_unique_id = "basketiq_external_fixture"
+        external._attr_name = "Acceptance external list"
+        await hass.data[TODO_COMPONENT].async_add_entities(
+            [external], update_before_add=True
+        )
+        try:
+            db = home.runtime_data.db
+            group = await Catalog(db).edit("group", "Acceptance tea")
+            async with db.transaction() as conn:
+                await put(
+                    conn,
+                    s.suggestions,
+                    "fixture",
+                    equivalent=group,
+                    unit="piece",
+                    name="Acceptance tea",
+                    quantity="2",
+                    status="pending",
+                )
+            edit(
+                hass,
+                admin,
+                {
+                    "id": 4,
+                    "operation": "suggestions",
+                    "data": {
+                        "keys": ["fixture"],
+                        "status": "added",
+                        "destination": external.entity_id,
+                    },
+                },
+            )
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert admin.send_result.call_args.args[0] == 4, admin.send_error.call_args
+            (task,) = await items(hass, external.entity_id)
+            (link,) = await db.list_rows(s.external_todo)
+            assert task["uid"] == link["item_uid"]
+            assert task["summary"] == "Acceptance tea"
+        finally:
+            await external.async_remove()
+            await external_store.close()
         with (
             patch.object(
                 RossmannAuth,

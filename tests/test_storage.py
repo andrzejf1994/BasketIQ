@@ -50,6 +50,12 @@ async def test_storage(kind, tmp_path):
         product = await catalog.edit("product", "Tea", category="dry_goods")
         await catalog.assign([("retailer_product", uid("rossmann", "42"), product)])
         assert len(await catalog.receipts({"category": "food"}, 20, 0, "newest")) == 2
+        (line,) = await catalog.split_items(product, 1, 0)
+        assert (await catalog.similarity(line["id"]))[0]["id"] == product
+        split = await catalog.split(product, [line["id"]], name="Another tea")
+        assert len(await catalog.split_items(product, 10, 0)) == 1
+        await catalog.undo_split(split["operation"])
+        assert len(await catalog.split_items(product, 10, 0)) == 2
         await catalog.rule("product", product, "spending", False)
         result = await Finance(db).summary({"retailer": "rossmann"})
         assert result["currency_totals"][0]["actual_paid"] == 58

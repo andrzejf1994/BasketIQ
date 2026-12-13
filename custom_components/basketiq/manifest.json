@@ -1,6 +1,7 @@
 {
   "domain": "basketiq",
   "name": "BasketIQ",
+  "categories": ["productivity_information.shopping_groceries"],
   "codeowners": [
     "@andrzejf1994"
   ],
@@ -17,5 +18,5 @@
     "asyncmy==0.3.0",
     "ha-browser-companion==0.1.1"
   ],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }
