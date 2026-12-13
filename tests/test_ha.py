@@ -8,6 +8,7 @@ from homeassistant.components.todo.const import DATA_COMPONENT as TODO_COMPONENT
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.helpers import device_registry as dr
 
 from custom_components.basketiq.assist import BasketTool
 from custom_components.basketiq.database import schema as s
@@ -139,8 +140,12 @@ async def test_lifecycle(tmp_path):
         ):
             result = await start()
             result = await flow.async_configure(
-                result["flow_id"],
-                {"name": "Sample", "retailer": "rossmann", "minutes": 30},
+                result["flow_id"], {"retailer": "rossmann"}
+            )
+            assert result["step_id"] == "account"
+            assert result["data_schema"]({})["name"] == "Rossmann"
+            result = await flow.async_configure(
+                result["flow_id"], {"name": "Sample", "minutes": 30}
             )
             result = await flow.async_configure(
                 result["flow_id"], {"username": "test", "password": "example"}
@@ -173,8 +178,11 @@ async def test_lifecycle(tmp_path):
                 assert result["reason"] == "wrong_account"
                 second = await start()
                 second = await flow.async_configure(
-                    second["flow_id"],
-                    {"name": "Other", "retailer": "rossmann", "minutes": 30},
+                    second["flow_id"], {"retailer": "rossmann"}
+                )
+                assert second["data_schema"]({})["name"] == "Rossmann 2"
+                second = await flow.async_configure(
+                    second["flow_id"], {"name": "Other", "minutes": 30}
                 )
                 second = await flow.async_configure(
                     second["flow_id"], {"username": "other", "password": "example"}
@@ -183,6 +191,33 @@ async def test_lifecycle(tmp_path):
                 other = second["result"]
                 assert other.unique_id != account.unique_id
                 assert other.runtime_data.db is account.runtime_data.db
+                key = account.unique_id
+                registry = dr.async_get(hass)
+                device = registry.async_get_device_by_identifier(
+                    ("basketiq", key), account.entry_id
+                )
+                assert device.name == "Sample"
+                edit_name = await flow.async_init(
+                    "basketiq",
+                    context={
+                        "source": "reconfigure",
+                        "entry_id": account.entry_id,
+                    },
+                )
+                assert edit_name["data_schema"]({})["name"] == "Sample"
+                edit_name = await flow.async_configure(
+                    edit_name["flow_id"], {"name": "Custom Rossmann", "minutes": 30}
+                )
+                assert edit_name["reason"] == "reconfigure_successful"
+                await hass.async_block_till_done()
+                assert account.title == "Custom Rossmann" and account.unique_id == key
+                renamed_device = registry.async_get_device_by_identifier(
+                    ("basketiq", key), account.entry_id
+                )
+                assert (
+                    renamed_device.id == device.id
+                    and renamed_device.name == account.title
+                )
                 assert await hass.config_entries.async_unload(other.entry_id)
             assert await hass.config_entries.async_unload(account.entry_id)
         assert await hass.config_entries.async_unload(home.entry_id)
@@ -225,8 +260,8 @@ async def test_browser_cleanup(tmp_path):
         {"query": {"code": "sample", "state": "wrong"}}
     )
     assert result["reason"] == "invalid_auth"
-    flow._companion_init()
     flow._companion_task = asyncio.create_task(asyncio.sleep(300))
-    await flow.async_remove()
+    flow.async_remove()
+    await hass.async_block_till_done()
     assert flow._companion_task.cancelled()
     assert "basketiq_browser" not in hass.data

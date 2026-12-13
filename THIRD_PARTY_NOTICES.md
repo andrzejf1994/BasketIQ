@@ -96,6 +96,8 @@ SOFTWARE.
 
 ## https://github.com/Przemko92/homeassistant-browser-companion 547516bacf8317f50f284ef3a9df05fb06cbabdf
 
+BasketIQ uses the upstream session client and retains its license. Local Supervisor discovery and config flow lifecycle handling are under `custom_components/basketiq/auth` and `config_flow.py`.
+
  MIT License
 
 Copyright (c) 2026 homeassistant-browser-companion contributors

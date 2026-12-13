@@ -24,7 +24,12 @@
       "user": {
         "title": "Add account",
         "data": {
-          "retailer": "Retailer",
+          "retailer": "Retailer"
+        }
+      },
+      "account": {
+        "title": "Account settings",
+        "data": {
           "name": "Account name",
           "person": "Person",
           "minutes": "Interval (minutes)"
@@ -65,7 +70,16 @@
     "abort": {
       "cannot_connect": "Connection failed.",
       "already_configured": "Already configured.",
-      "requires_companion": "Start Browser Companion on a Supervisor installation. Direct sign-in is available for Rossmann and Kaufland.",
+      "requires_supervisor": "Browser Companion sign-in requires a Home Assistant installation with Supervisor.",
+      "requires_companion": "Install Browser Companion and start it in Home Assistant Apps.",
+      "supervisor_unavailable": "Home Assistant could not list installed apps through Supervisor. Check that Supervisor is available and try again.",
+      "companion_stopped": "Browser Companion is installed but stopped. Start it in Home Assistant Apps and try again.",
+      "companion_unreachable": "Home Assistant could not reach the Browser Companion API. Check the app health, network and logs, then try again.",
+      "companion_timeout": "The Browser Companion session timed out. Start sign-in again and complete the browser steps before it expires.",
+      "companion_browser_unavailable": "Browser Companion could not start Chromium. Check the app logs and restart the app before retrying.",
+      "companion_session_failed": "Browser Companion could not create or complete the login session. Check the app logs and make sure it is up to date.",
+      "companion_session_lost": "Browser Companion no longer has this login session. Start sign-in again and finish it before starting another browser login.",
+      "companion_cancelled": "The browser sign-in was cancelled.",
       "busy": "Finish the current browser login first.",
       "invalid_auth": "Login failed.",
       "wrong_account": "Account mismatch.",
@@ -77,6 +91,7 @@
       "cannot_connect": "Connection failed."
     },
     "progress": {
+      "companion_starting": "Looking for Browser Companion and starting the browser.",
       "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
     }
   },

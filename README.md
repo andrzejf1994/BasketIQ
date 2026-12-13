@@ -6,29 +6,29 @@ A local-first Home Assistant custom integration for receipt history, shopping to
 
 ## Installation
 
-Use **Home Assistant Core 2026.12.2 or newer**. [v0.2.0](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.2.0) is a development pre-release for functional acceptance. Review the [known limitations](docs/KNOWN_LIMITATIONS.md) before connecting retailer accounts.
+Use **Home Assistant Core 2026.12.2 or newer**. [v0.2.1](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.2.1) is a development pre-release for functional acceptance. Review the [known limitations](docs/KNOWN_LIMITATIONS.md) before connecting retailer accounts.
 
 ### Home Assistant Marketplace
 
 1. Open **Marketplace → ⋮ → Custom repositories**. Connect GitHub from the Marketplace integration settings if prompted.
 2. Add `https://github.com/andrzejf1994/BasketIQ` and open **BasketIQ**.
-3. On the BasketIQ repository page, choose **⋮ → Include pre-releases** and confirm. Select **Install** and verify the version is `v0.2.0`.
+3. On the BasketIQ repository page, choose **⋮ → Include pre-releases** and confirm. Select **Install** and verify the version is `v0.2.1`.
 4. Restart Home Assistant when prompted.
 
 ### HACS
 
 1. Open **HACS → ⋮ → Custom repositories**. Enter `https://github.com/andrzejf1994/BasketIQ`, select **Integration**, and add it.
-2. Open **BasketIQ → Download → Need a different version?** and select `v0.2.0`. Use **Redownload** if BasketIQ is already downloaded. If your HACS version has a **Show beta versions** setting, enable it for BasketIQ first.
+2. Open **BasketIQ → Download → Need a different version?** and select `v0.2.1`. Use **Redownload** if BasketIQ is already downloaded. If your HACS version has a **Show beta versions** setting, enable it for BasketIQ first.
 3. Download and restart Home Assistant.
 
 ### Manual installation
 
-Download **Source code (zip)** from the [release](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.2.0). Extract the entire `custom_components/basketiq` directory into `/config/custom_components/`, including the compiled frontend, PDF worker, translations and brand files. Confirm the manifest is at `/config/custom_components/basketiq/manifest.json`, then restart Home Assistant.
+Download **Source code (zip)** from the [release](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.2.1). Extract the entire `custom_components/basketiq` directory into `/config/custom_components/`, including the compiled frontend, PDF worker, translations and brand files. Confirm the manifest is at `/config/custom_components/basketiq/manifest.json`, then restart Home Assistant.
 
 ### Setup
 
 1. In Settings → Devices & services, add BasketIQ. Create the household. SQLite uses `/config/basketiq/basketiq.db`. External databases need a dedicated empty database and a user with schema and data permissions. TLS verification defaults to on.
-2. Add BasketIQ again for each account. Set a name, optional person and polling interval. For Lidl Plus and Biedronka install and start [Browser Companion](https://github.com/Przemko92/homeassistant-browser-companion) on a Supervisor system. Follow the browser link to complete login and any challenges. Rossmann and Kaufland use direct sign-in.
+2. Add BasketIQ again for each account. Keep the retailer name or enter a custom name. Additional accounts for the same retailer get numbered defaults. Select an optional person and polling interval. For Lidl Plus and Biedronka install and start [Browser Companion](https://github.com/Przemko92/homeassistant-browser-companion) on a Supervisor system. Follow the browser link to complete login and any challenges. Rossmann and Kaufland use direct sign-in.
 3. Wait for the initial import. Use the account synchronization switch to pause polling. Automatic coupon activation and Biedronka shaking default to off. Account removal retains history. Signing in again with the same retailer identity reconnects it.
 
 Copy the `account` attribute from the synchronization status sensor for admin actions. Call `basketiq.receipts` for a page of purchases, then `basketiq.receipt` with that account and the returned `external` value. Monetary amounts in responses are minor units. Household spending uses the configured HA currency. No FX conversion is applied.

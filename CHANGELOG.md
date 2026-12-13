@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.1 development pre-release
+
+- Discover Browser Companion through Home Assistant's supported Supervisor client. Report discovery, startup and browser session failures separately and clean up cancelled sessions.
+- Default new accounts and devices to the retailer name, with numbered defaults for multiple accounts. Existing names, identities and history are preserved.
+- Include the older SQLite compatibility fix for catalog rule precedence.
+
+Live retailer and provider verification is pending. See [known limitations](docs/KNOWN_LIMITATIONS.md).
+
 ## v0.2.0 development pre-release
 
 - Home Assistant setup for the household and supported Biedronka, Lidl Plus, Rossmann and Kaufland account operations. Receipt, coupon, loyalty and activation capabilities depend on the retailer.

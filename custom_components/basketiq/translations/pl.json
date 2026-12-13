@@ -24,7 +24,12 @@
       "user": {
         "title": "Dodaj konto",
         "data": {
-          "retailer": "Sieć",
+          "retailer": "Sieć"
+        }
+      },
+      "account": {
+        "title": "Ustawienia konta",
+        "data": {
           "name": "Nazwa konta",
           "person": "Osoba",
           "minutes": "Interwał (minuty)"
@@ -65,7 +70,16 @@
     "abort": {
       "cannot_connect": "Błąd połączenia.",
       "already_configured": "Już skonfigurowano.",
-      "requires_companion": "Uruchom Browser Companion w instalacji z Supervisorem. Rossmann i Kaufland obsługują logowanie bezpośrednie.",
+      "requires_supervisor": "Logowanie przez Browser Companion wymaga instalacji Home Assistant z Supervisorem.",
+      "requires_companion": "Zainstaluj i uruchom Browser Companion w aplikacjach Home Assistant.",
+      "supervisor_unavailable": "Home Assistant nie mógł pobrać listy zainstalowanych aplikacji z Supervisora. Sprawdź jego dostępność i spróbuj ponownie.",
+      "companion_stopped": "Browser Companion jest zainstalowany, ale zatrzymany. Uruchom go w aplikacjach Home Assistant i spróbuj ponownie.",
+      "companion_unreachable": "Home Assistant nie może połączyć się z API Browser Companion. Sprawdź stan aplikacji, sieć i dzienniki, a następnie spróbuj ponownie.",
+      "companion_timeout": "Sesja Browser Companion wygasła. Rozpocznij logowanie ponownie i ukończ je w przeglądarce przed upływem czasu.",
+      "companion_browser_unavailable": "Browser Companion nie mógł uruchomić Chromium. Sprawdź dzienniki i uruchom ponownie aplikację.",
+      "companion_session_failed": "Browser Companion nie mógł utworzyć lub ukończyć sesji logowania. Sprawdź dzienniki oraz wersję aplikacji.",
+      "companion_session_lost": "Browser Companion nie ma już tej sesji logowania. Rozpocznij logowanie ponownie i ukończ je przed kolejną próbą w przeglądarce.",
+      "companion_cancelled": "Anulowano logowanie w przeglądarce.",
       "busy": "Najpierw zakończ bieżące logowanie.",
       "invalid_auth": "Logowanie nie powiodło się.",
       "wrong_account": "Inne konto.",
@@ -77,6 +91,7 @@
       "cannot_connect": "Błąd połączenia."
     },
     "progress": {
+      "companion_starting": "Wyszukiwanie Browser Companion i uruchamianie przeglądarki.",
       "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
     }
   },

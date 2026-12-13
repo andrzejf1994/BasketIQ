@@ -1,16 +1,19 @@
 import asyncio
+import logging
 from pathlib import Path
 
 import probatio as vol
-from ha_browser_companion import CompanionLoginFlow, CompanionStart
+from ha_browser_companion import CompanionStart
+from ha_browser_companion.client import DEFAULT_TIMEOUT, companion_placeholders
 from homeassistant import config_entries
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import (
     async_create_clientsession,
     async_get_clientsession,
 )
 
-from .auth.browser import callback_value
+from .auth.browser import callback_value, discover, session_failure
 from .const import DOMAIN, HOUSE, RETAILERS
 from .database.store import Store, uid
 from .retailers.adapters import ADAPTERS, AUTH_ERRORS, adapter
@@ -23,6 +26,14 @@ from .retailers.lidl_plus.countries import COUNTRIES
 from .retailers.rossmann.api import RossmannApi
 from .retailers.rossmann.auth import RossmannAuth
 
+_LOGGER = logging.getLogger(__name__)
+_BROWSER_LOCK = "basketiq_browser"
+_DISPLAY_NAMES = {
+    "biedronka": "Biedronka",
+    "lidl_plus": "Lidl Plus",
+    "rossmann": "Rossmann",
+    "kaufland": "Kaufland",
+}
 password = selector.TextSelector(
     selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
 )
@@ -33,8 +44,8 @@ ports = {"postgresql": 5432, "mysql": 3306, "mariadb": 3306}
 
 def settings(data):
     return {
-        required("name", default=data.get("name", "BasketIQ")): vol.All(
-            str, vol.Length(min=1, max=120)
+        required("name", default=data["name"]): vol.All(
+            str, str.strip, vol.Length(min=1, max=120)
         ),
         optional(
             "person", **({"default": data["person"]} if data.get("person") else {})
@@ -45,8 +56,13 @@ def settings(data):
     }
 
 
-class Flow(CompanionLoginFlow, config_entries.ConfigFlow, domain=DOMAIN):
-    companion_client_id = DOMAIN
+class Flow(config_entries.ConfigFlow, domain=DOMAIN):
+    _companion_task = None
+    _companion_client = None
+    _companion_endpoint = None
+    _companion_session_id = None
+    _companion_captured = None
+    _companion_failure = "companion_session_failed"
     existing = None
     session = None
     login = None
@@ -58,10 +74,44 @@ class Flow(CompanionLoginFlow, config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_show_form(
                 step_id="user",
                 data_schema=vol.Schema(
-                    {required("retailer"): vol.In(RETAILERS), **settings({})}
+                    {
+                        required("retailer"): selector.SelectSelector(
+                            selector.SelectSelectorConfig(
+                                options=[
+                                    {"value": key, "label": name}
+                                    for key, name in _DISPLAY_NAMES.items()
+                                ]
+                            )
+                        ),
+                    }
                 ),
             )
-        self.data = dict(user_input, country="PL")
+        self.data = {"retailer": user_input["retailer"], "country": "PL"}
+        return await self.async_step_account()
+
+    def default_account_name(self):
+        retailer = self.data["retailer"]
+        display = _DISPLAY_NAMES[retailer]
+        accounts = [
+            entry
+            for entry in self._async_current_entries()
+            if entry.data.get("retailer") == retailer
+        ]
+        used = {entry.title.casefold() for entry in accounts}
+        number = len(accounts) + 1
+        name = display if number == 1 else f"{display} {number}"
+        while name.casefold() in used:
+            number += 1
+            name = f"{display} {number}"
+        return name
+
+    async def async_step_account(self, user_input=None):
+        if user_input is None:
+            return self.async_show_form(
+                step_id="account",
+                data_schema=vol.Schema(settings({"name": self.default_account_name()})),
+            )
+        self.data.update(user_input)
         if self.data["retailer"] in ("lidl_plus", "kaufland"):
             return await self.async_step_region()
         return await self.authenticate()
@@ -149,19 +199,113 @@ class Flow(CompanionLoginFlow, config_entries.ConfigFlow, domain=DOMAIN):
     async def authenticate(self):
         if ADAPTERS[self.data["retailer"]].caps.auth == "password":
             return await self.async_step_credentials()
-        if not self.companion_supervisor_present():
-            return self.async_abort(reason="requires_companion")
-        if self.hass.data.get("basketiq_browser"):
+        if self.hass.data.get(_BROWSER_LOCK):
             return self.async_abort(reason="busy")
-        self.hass.data["basketiq_browser"] = self.flow_id
-        return await self.async_step_companion()
+        self.hass.data[_BROWSER_LOCK] = self.flow_id
+        return await self.async_step_companion_starting()
 
-    async def async_remove(self):
-        task = getattr(self, "_companion_task", None)
-        if task and not task.done():
+    async def _open_browser(self):
+        http = async_get_clientsession(self.hass)
+        self._companion_endpoint = await discover(self.hass, http)
+        self._companion_client = self._companion_endpoint.client(http)
+        spec = await self.async_companion_start()
+
+        async def create():
+            async with asyncio.timeout(30):
+                response = await self._companion_client.create_session(
+                    start_url=spec.start_url,
+                    wait=spec.wait,
+                    client_id=DOMAIN,
+                    timeout_seconds=DEFAULT_TIMEOUT,
+                )
+            session_id = response.get("id")
+            if not isinstance(session_id, str) or not session_id:
+                raise ValueError("Missing browser session ID")
+            self._companion_session_id = session_id
+
+        # A flow abort must still collect the ID when the add-on is creating a session.
+        creation = self.hass.async_create_task(create())
+        try:
+            await asyncio.shield(creation)
+        except asyncio.CancelledError:
+            await asyncio.gather(creation, return_exceptions=True)
+            raise
+
+    async def _wait_browser(self):
+        async with asyncio.timeout(DEFAULT_TIMEOUT):
+            return await self._companion_client.wait_captured(
+                self._companion_session_id
+            )
+
+    async def _browser_progress(self, step, action, work, next_step, placeholders=None):
+        task = self._companion_task
+        if task is None or not task.done():
+            if task is None:
+                task = self._companion_task = self.hass.async_create_task(work())
+            return self.async_show_progress(
+                step_id=step,
+                progress_action=action,
+                progress_task=task,
+                description_placeholders=placeholders,
+            )
+        self._companion_task = None
+        try:
+            self._companion_captured = task.result()
+        except asyncio.CancelledError:
+            self._companion_failure = "companion_cancelled"
+            next_step = "companion_failed"
+        except Exception as exc:
+            self._companion_failure = session_failure(exc)
+            _LOGGER.debug("Browser Companion step failed (%s)", self._companion_failure)
+            next_step = "companion_failed"
+        return self.async_show_progress_done(next_step_id=next_step)
+
+    async def async_step_companion_starting(self, user_input=None):
+        return await self._browser_progress(
+            "companion_starting", "companion_starting", self._open_browser, "companion"
+        )
+
+    async def async_step_companion(self, user_input=None):
+        return await self._browser_progress(
+            "companion",
+            "companion_wait",
+            self._wait_browser,
+            "companion_done",
+            companion_placeholders(self.hass, self._companion_endpoint.slug),
+        )
+
+    async def async_step_companion_done(self, user_input=None):
+        try:
+            return await self.async_companion_finish(self._companion_captured or {})
+        finally:
+            await self._close_login()
+
+    @callback
+    def async_remove(self):
+        task = self._companion_task
+        if task and not task.done() and not task.cancelling():
             task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
-        await super().async_remove()
+        if self.hass.data.get(_BROWSER_LOCK) == self.flow_id or self.session:
+            self.hass.async_create_task(self._close_login(task))
+
+    async def _close_login(self, task=None):
+        try:
+            if task:
+                await asyncio.gather(task, return_exceptions=True)
+            session_id, self._companion_session_id = self._companion_session_id, None
+            if session_id:
+                try:
+                    async with asyncio.timeout(8):
+                        await self._companion_client.delete_session(session_id)
+                except Exception:
+                    _LOGGER.debug("Browser Companion session cleanup failed")
+            if self.session:
+                session, self.session = self.session, None
+                await session.close()
+        finally:
+            self.login = self._companion_captured = self._companion_client = None
+            if self.hass.data.get(_BROWSER_LOCK) == self.flow_id:
+                self.hass.data.pop(_BROWSER_LOCK)
 
     async def async_companion_start(self):
         session = async_get_clientsession(self.hass)
@@ -193,23 +337,15 @@ class Flow(CompanionLoginFlow, config_entries.ConfigFlow, domain=DOMAIN):
             profile = await adapter(
                 async_get_clientsession(self.hass), self.data, save
             ).profile()
-            return await self.finish(profile.user_id)
         except AUTH_ERRORS:
             return self.async_abort(reason="invalid_auth")
         except Exception:
             return self.async_abort(reason="cannot_connect")
-
-    async def async_companion_on_close(self):
-        if self.hass.data.get("basketiq_browser") == self.flow_id:
-            self.hass.data.pop("basketiq_browser")
-        if self.session:
-            self.session.detach()
-            self.session = None
-        self.login = None
+        return await self.finish(profile.user_id)
 
     async def async_step_companion_failed(self, user_input=None):
-        await self.async_companion_close()
-        return self.async_abort(reason="requires_companion")
+        await self._close_login()
+        return self.async_abort(reason=self._companion_failure)
 
     async def async_step_credentials(self, user_input=None):
         if user_input is None:
@@ -289,7 +425,9 @@ class Flow(CompanionLoginFlow, config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is None:
             return self.async_show_form(
                 step_id="reconfigure",
-                data_schema=vol.Schema(settings(self.existing.data)),
+                data_schema=vol.Schema(
+                    settings({**self.existing.data, "name": self.existing.title})
+                ),
             )
         data = dict(self.existing.data)
         data.pop("person", None)
