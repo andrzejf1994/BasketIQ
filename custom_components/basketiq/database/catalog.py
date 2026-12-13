@@ -118,8 +118,12 @@ def winning_rule(purpose, field="included"):
     return (
         sa.select(rules.c[field])
         .where(rules.c.purpose == purpose, sa.or_(*matches))
+        # Older SQLite releases cannot resolve outer columns in ORDER BY.
+        # The WHERE clause already verifies the matching target for each scope.
         .order_by(
-            sa.case(*((match, priority) for priority, match in enumerate(matches)))
+            sa.case(
+                {scope: rank for rank, scope in enumerate(SCOPES)}, value=rules.c.scope
+            )
         )
         .limit(1)
         .correlate(s.items, s.receipts, s.accounts, s.canonical)
