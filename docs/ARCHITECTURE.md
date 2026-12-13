@@ -1,6 +1,6 @@
 # Architecture
 
-One household config entry owns a SQLAlchemy async engine and household coordinator. Another config entry per account provides independent setup, authentication failure, reauthentication, reconfiguration, reload and unload. HA exposes subentry management, but its reauth flow targets a config entry. Separate entries keep each account independently recoverable. The device registry connects accounts to the household via `via_device`. HA entity platforms register stable entity IDs. Account unique IDs hash retailer and verified account identity. They are independent of display names and person assignment.
+One household config entry owns a SQLAlchemy async engine and household coordinator. Another config entry per account provides independent setup, authentication failure, reauthentication, reconfiguration, reload and unload. HA exposes subentry management, but its reauth flow targets a config entry. Separate entries keep each account independently recoverable. The device registry connects accounts to the household via `via_device_id`. HA entity platforms register stable entity IDs. Account unique IDs hash retailer and verified account identity. They are independent of display names and person assignment.
 
 Each entry exposes its coordinator in `runtime_data`. The household must load first. Accounts wait for the household entry to finish startup before they open shared storage. Disable account entries before changing the household database. Removal unloads runtime state and keeps rows. The account switch pauses subsequent polls. A blocked retailer leaves committed history accessible. The database never falls back to another engine.
 
@@ -24,3 +24,9 @@ Recurrence groups purchases by date, approved equivalent group and normalized un
 Notifications subscribe to the existing incremental receipt event. Notifications claim persistent keys before emitting `basketiq_notification`. Home Assistant automations can route those events to notification actions. Initial and forced historical sync remain silent. To-do additions and completion use separate per-group opt-ins. Completion checks compatible purchases after the linked item was created and leaves incomplete quantities open.
 
 The optional classification queue persists per-item attempts and validated suggestions. It sends selected labels only. Partial responses keep valid results and reschedule the others individually. AI classifications remain advisory.
+
+## Panel presentation
+
+The Lit shell keeps local navigation state and caches the authenticated directory. It reloads references after edits and discards superseded view responses. Dashboard and section templates, receipt and price views, shopping suggestions, labels and theme styles live under `frontend/`. Vite includes local vector charts and the BasketIQ icon. PDF rendering loads on demand. The synthetic browser fixture is excluded from distribution.
+
+Admin-only queries expose line and receipt summaries, comparable price series, upcoming offers and needs, native list records and sanitized account reports. Reporting uses existing Finance and Purchases semantics. Manual synchronization uses the existing per-account Home Assistant service. Routine dashboard reloads do not call retailer APIs.

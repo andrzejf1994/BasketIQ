@@ -213,6 +213,11 @@ class Purchases:
                 "unit": unit,
                 "name": values[0][1]["name"],
                 "last_observed": values[0][1]["purchased"],
+                "canonical": values[0][1]["canonical"],
+                "sample_item": values[0][1]["item"],
+                "package_size": values[0][1]["package_size"],
+                "package_unit": values[0][1]["package_unit"],
+                "package_count": values[0][1]["package_count"],
                 "source": "historical_receipt",
                 "observations": len(values),
                 "change_percent": rational(100 * (prices[0] - prices[1]) / prices[1])
@@ -224,7 +229,12 @@ class Purchases:
                 "median": rational(median(prices)),
                 "average": rational(sum(prices) / len(prices)),
                 "history": [
-                    {"date": row["purchased"], "price": rational(price)}
+                    {
+                        "date": row["purchased"],
+                        "price": rational(price),
+                        "account": row["account"],
+                        "external": row["external"],
+                    }
                     for price, row in values[:30]
                 ],
             }

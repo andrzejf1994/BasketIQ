@@ -1,218 +1,24 @@
-import { LitElement, css, html, nothing } from "lit";
+import {suggestionsView} from "./suggestionsView";
+import {priceView} from "./priceView";
+import {receiptView} from "./receiptView";
+import { LitElement, html, nothing } from "lit";
 
 interface Hass {
+  config?:{time_zone?:string};themes?:{darkMode?:boolean};
   language: string;
   states: Record<string, unknown>;
   callWS<T>(request: Record<string, unknown>): Promise<T>;
   callService(domain: string, action: string, data?: Record<string, unknown>): Promise<unknown>;
 }
-type Row = Record<string, unknown>;
-type Directory = Record<string, Row[]>;
-const views = ["overview", "receipts", "products", "mapping", "categories", "coupons", "prices",
-  "budgets", "analytics", "predictions", "suggestions", "loyalty", "settings", "diagnostics"];
-const labels: Record<string, [string, string]> = {
-  product_search: ["Search retailer products", "Szukaj produktów sieci"],
-  split_history: ["Split history", "Historia podziałów"],
-  mapped_expenditure: ["Moved line expenditure", "Wydatki z przeniesionych pozycji"],
-  lines_moved: ["Moved receipt lines", "Przeniesione pozycje"],
-  undone: ["Undone", "Cofnięto"],
-  original_pdf: ["Original PDF", "Oryginalny PDF"],
-  download_pdf: ["Download original PDF", "Pobierz oryginalny PDF"],
-  render_pdf: ["View PDF page", "Wyświetl stronę PDF"],
-  page_number: ["Page number", "Numer strony"],
-  shrinkflation: ["Package-size evidence", "Dane o wielkości opakowania"],
-  before: ["Earlier observation", "Wcześniejsza obserwacja"],
-  after: ["Later observation", "Późniejsza obserwacja"],
-  old_size: ["Earlier package size", "Wcześniejszy rozmiar opakowania"],
-  new_size: ["Later package size", "Późniejszy rozmiar opakowania"],
-  old_price: ["Earlier unit price", "Wcześniejsza cena jednostkowa"],
-  new_price: ["Later unit price", "Późniejsza cena jednostkowa"],
-  confirmed_reduction: ["Confirmed size reduction", "Potwierdzone zmniejszenie opakowania"],
-  suspected_shrinkflation: ["Suspected shrinkflation", "Podejrzenie downsizingu"],
-  insufficient_evidence: ["Insufficient package evidence", "Za mało danych o opakowaniu"],
-  confirm_package: ["Review package evidence", "Sprawdź dane o opakowaniu"],
-  confirm_replacement: ["Confirm that the smaller package replaced the larger one", "Potwierdź, że mniejsze opakowanie zastąpiło większe"],
-  queue_ai: ["Queue selected items for AI classification", "Dodaj zaznaczone pozycje do kolejki klasyfikacji AI"],
-  ai_queue: ["AI classification queue", "Kolejka klasyfikacji AI"],
-  batch_size: ["Items per request", "Pozycje w żądaniu"],
-  entity: ["Entity", "Encja"],
-  sort: ["Sort", "Sortowanie"],
-  store: ["Store", "Sklep"],
-  id: ["ID", "Identyfikator"],
-  piece: ["Pieces", "Sztuki"],
-  ai_progress: ["Classification progress", "Postęp klasyfikacji"],
-  write_status: ["List write status", "Stan zapisu na liście"],
-  attempted: ["Awaiting confirmation", "Oczekuje na potwierdzenie"],
-  linked: ["Linked", "Powiązano"],
-  completed: ["Completed", "Ukończono"],
-  unsupported: ["Unsupported", "Nieobsługiwane"],
-  closed: ["Closed", "Zamknięte"],
-  queued: ["Queued", "W kolejce"],
-  running: ["Running", "W toku"],
-  done: ["Done", "Gotowe"],
-  cancelled: ["Cancelled", "Anulowano"],
-  attempts: ["Attempts", "Próby"],
-  retry_ai: ["Retry classification", "Ponów klasyfikację"],
-  price_increase: ["Significant price increase", "Znaczący wzrost ceny"],
-  price_decrease: ["Significant price decrease", "Znaczący spadek ceny"],
-  unusual_spending: ["Unusual spending", "Nietypowy wydatek"],
-  premature_repeat: ["Early repeat purchase", "Przedwczesny ponowny zakup"],
-  replenishment: ["Predicted replenishment", "Prognozowana potrzeba uzupełnienia"],
-  price_threshold: ["Price change threshold (%)", "Próg zmiany ceny (%)"],
-  spending_threshold: ["Spending above the usual receipt (%)", "Wydatek ponad typowy paragon (%)"],
-  repeat_days: ["Repeat purchase lead time (days)", "Wyprzedzenie ponownego zakupu (dni)"],
-  coupon_days: ["Coupon expiry lead time (days)", "Wyprzedzenie terminu wygaśnięcia kuponu (dni)"],
-  grouped: ["Hourly digest", "Podsumowanie godzinowe"],
-  recipients: ["Recipients", "Odbiorcy"],
-  notify_scripts: ["Home Assistant notification scripts", "Skrypty powiadomień Home Assistant"],
-  split_product: ["Split a product", "Rozdziel produkt"],
-  split_items: ["Load assigned receipt lines", "Wczytaj przypisane pozycje"],
-  future_matches: ["Move all past and future matches for the selected retailer codes", "Przenieś wszystkie wcześniejsze i przyszłe dopasowania dla wybranych kodów sieci"],
-  undo_split: ["Undo split", "Cofnij podział"],
-  similarity: ["Rank mapping suggestions", "Uszereguj sugestie mapowania"],
-  reasons: ["Evidence", "Przesłanki"],
-  score: ["Score", "Wynik"],
-  name_match: ["Similar name", "Podobna nazwa"],
-  verified_identifier: ["Verified identifier", "Zweryfikowany identyfikator"],
-  retailer_code: ["Retailer code", "Kod sieci"],
-  brand_match: ["Matching brand", "Zgodna marka"],
-  package_match: ["Matching package", "Zgodne opakowanie"],
-  package_differs: ["Different package", "Inne opakowanie"],
-  unit_match: ["Matching unit", "Zgodna jednostka"],
-  approved_mapping: ["Approved mapping", "Zatwierdzone mapowanie"],
-  reconstructed: ["Reconstructed receipt from structured data", "Paragon odtworzony z danych strukturalnych"],
-  document_layout: ["Original receipt layout with unsafe content removed", "Układ oryginału po usunięciu niebezpiecznej zawartości"],
-  download_safe: ["Download sanitized HTML", "Pobierz oczyszczony HTML"],
-  current_price: ["Current retailer price", "Aktualna cena w sieci"],
-  observed: ["Observed at", "Zaobserwowano"],
-  regular: ["Regular price", "Cena regularna"],
-  promotional: ["Promotional price", "Cena promocyjna"],
-  ean: ["Barcode", "Kod kreskowy"],
-  todo_destination: ["To-do destination", "Docelowa lista zadań"],
-  owned: ["BasketIQ list", "Lista BasketIQ"],
-  todo_provider_limit: ["External lists require descriptions and stable item IDs. Unconfirmed writes are never repeated automatically.", "Listy zewnętrzne wymagają opisów i stałych identyfikatorów. Niezatwierdzony zapis nie jest automatycznie ponawiany."],
-  seasonal_years: ["Seasonal evidence years", "Lata danych sezonowych"],
-  overview: ["Overview", "Przegląd"], receipts: ["Receipts", "Paragony"], products: ["Products", "Produkty"],
-  mapping: ["Mapping", "Mapowanie"], categories: ["Categories", "Kategorie"], coupons: ["Coupons", "Kupony"],
-  prices: ["Prices", "Ceny"], budgets: ["Budgets", "Budżety"], analytics: ["Analytics", "Analizy"],
-  predictions: ["Purchase predictions", "Prognozy zakupów"], suggestions: ["Shopping list", "Lista zakupów"],
-  loyalty: ["Loyalty cards", "Karty lojalnościowe"], settings: ["Settings", "Ustawienia"],
-  diagnostics: ["Diagnostics", "Diagnostyka"], refresh: ["Refresh", "Odśwież"], loading: ["Loading…", "Ładowanie…"],
-  empty: ["No results", "Brak wyników"], failed: ["Operation failed. Check the inputs and try again.", "Operacja nie powiodła się. Sprawdź dane i spróbuj ponownie."],
-  account: ["Account", "Konto"], retailer: ["Retailer", "Sieć"], category: ["Category", "Kategoria"],
-  equivalent: ["Purchasing group", "Grupa zakupowa"], member: ["Household member", "Domownik"],
-  date: ["Date", "Data"], start: ["From", "Od"], end: ["Through", "Do"], search: ["Search item names", "Szukaj nazw produktów"],
-  total: ["Paid amount", "Kwota zapłacona"], currency: ["Currency", "Waluta"], minimum: ["Minimum (minor units)", "Minimum (gr)"],
-  maximum: ["Maximum (minor units)", "Maksimum (gr)"], name: ["Name", "Nazwa"], quantity: ["Quantity", "Ilość"],
-  price: ["Price", "Cena"], unit: ["Unit", "Jednostka"], refund: ["Refund", "Zwrot"], complete: ["Complete", "Kompletny"],
-  incomplete: ["Incomplete", "Niekompletny"], title: ["Title", "Tytuł"], status: ["Status", "Status"],
-  available: ["Available", "Dostępny"], active: ["Activated", "Aktywowany"], expired: ["Expired", "Wygasły"],
-  pending: ["Pending", "Oczekujące"], added: ["Added", "Dodane"], rejected: ["Rejected", "Odrzucone"],
-  accepted: ["Accepted", "Zaakceptowane"], snoozed: ["Snoozed", "Odłożone"], purchased: ["Purchased", "Kupione"],
-  insufficient_data: ["Insufficient data", "Za mało danych"], not_due: ["Not due", "Jeszcze za wcześnie"],
-  due_soon: ["Due soon", "Wkrótce"], due: ["Due", "Termin zakupu"], overdue: ["Overdue", "Po terminie"],
-  uncertain: ["Uncertain", "Niepewne"], previous: ["Previous", "Poprzednia"], next: ["Next", "Następna"],
-  effect: ["Action", "Działanie"], inspect: ["Inspect", "Sprawdź"], remove: ["Remove", "Usuń"], close: ["Close", "Zamknij"], any: ["All", "Wszystkie"], save: ["Save", "Zapisz"], create: ["Create", "Utwórz"],
-  parent: ["Parent category", "Kategoria nadrzędna"], kind: ["Type", "Typ"], archived: ["Archived", "Zarchiwizowana"],
-  group: ["Group", "Grupa"], product: ["Canonical product", "Produkt kanoniczny"], scope: ["Scope", "Zakres"],
-  target: ["Target ID", "Identyfikator celu"], purpose: ["Purpose", "Cel"], enabled: ["Included", "Uwzględnij"],
-  excluded: ["Excluded", "Wyklucz"], inherit: ["Inherit", "Dziedzicz"], assignments: ["Approve mapping", "Zatwierdź mapowanie"],
-  item: ["Receipt item", "Pozycja paragonu"], receipt: ["Receipt", "Paragon"], retailer_product: ["Retailer product", "Produkt sieci"],
-  balance: ["Balance", "Saldo"], card: ["Card", "Karta"], newest: ["Newest first", "Od najnowszych"],
-  oldest: ["Oldest first", "Od najstarszych"], highest: ["Highest amount", "Najwyższa kwota"],
-  retry: ["Retry incomplete receipt", "Ponów pobieranie paragonu"], unknown: ["Unknown", "Nieznane"],
-  average_basket: ["Average basket", "Średnia wartość koszyka"], median_basket: ["Median basket", "Mediana wartości koszyka"],
-  actual_paid: ["Actual paid", "Zapłacono"], known_savings: ["Known savings", "Znane oszczędności"],
-  product_expenditure: ["Product expenditure", "Wydatki na produkty"], analyzed_expenditure: ["Analyzed expenditure", "Analizowane wydatki"],
-  excluded_expenditure: ["Excluded expenditure", "Wyłączone wydatki"], returns: ["Returns", "Zwroty"],
-  unknown_lines: ["Lines with unknown amounts", "Pozycje bez kwoty"], amount: ["Amount", "Kwota"],
-  last_observed: ["Last observed", "Ostatnia obserwacja"], last: ["Last", "Ostatnia"], min: ["Minimum", "Minimum"],
-  max: ["Maximum", "Maksimum"], median: ["Median", "Mediana"], average: ["Average", "Średnia"],
-  observations: ["Observations", "Obserwacje"], household: ["Household", "Gospodarstwo domowe"],
-  period: ["Override month", "Miesiąc wyjątku"], amount_minor: ["Limit (minor units)", "Limit (gr)"],
-  threshold: ["Threshold (%)", "Próg (%)"], actual: ["Product spending", "Wydatki na produkty"], remaining: ["Remaining", "Pozostało"],
-  utilized_percent: ["Used (%)", "Wykorzystano (%)"], forecast: ["Month-end estimate", "Prognoza na koniec miesiąca"],
-  daily_allowance: ["Daily allowance", "Limit dzienny"], expected_overspending: ["Expected overrun", "Prognozowane przekroczenie"],
-  last_purchase: ["Last purchase", "Ostatni zakup"], last_quantity: ["Last quantity", "Ostatnia ilość"],
-  next_purchase: ["Predicted date", "Prognozowana data"], predicted: ["Predicted date", "Prognozowana data"],
-  suggested_quantity: ["Suggested quantity", "Sugerowana ilość"], confidence: ["Confidence score", "Wskaźnik pewności"],
-  purchase_days: ["Purchase days", "Dni zakupów"], typical_interval_days: ["Typical interval (days)", "Typowy odstęp (dni)"],
-  daily_consumption_estimate: ["Estimated daily consumption", "Szacowane dzienne zużycie"],
-  stock_override: ["Stock correction", "Korekta zapasu"], interval: ["Override interval (days)", "Ręczny odstęp (dni)"],
-  model: ["The estimate scales the median purchase interval by the size of the last purchase. It requires three purchase days and does not measure stock.",
-    "Prognoza skaluje medianę odstępu między zakupami według ilości z ostatniego zakupu. Wymaga trzech dni zakupów i nie mierzy zapasów."],
-  generate: ["Generate suggestions", "Utwórz sugestie"], add: ["Add to BasketIQ To-do", "Dodaj do listy BasketIQ"],
-  reject: ["Reject", "Odrzuć"], success: ["Last successful sync", "Ostatnia udana synchronizacja"],
-  problem: ["Sync problem", "Problem synchronizacji"], export: ["Export data to Home Assistant config", "Eksportuj dane do konfiguracji Home Assistant"],
-  history: ["Mapping history", "Historia mapowań"], previous_mapping: ["Previous product", "Poprzedni produkt"],
-  current: ["Current product", "Aktualny produkt"], stamp: ["Changed", "Zmieniono"],
-  spending: ["Spending statistics", "Statystyki wydatków"], frequency: ["Purchase frequency", "Częstotliwość zakupów"],
-  inventory: ["Stock estimates", "Szacowanie zapasów"], todo: ["Automatic To-do", "Automatyczna lista zakupów"],
-  index: ["Price index", "Indeks cen"], notifications: ["Notifications", "Powiadomienia"], restricted: ["Warn after restricted purchase", "Ostrzegaj po ograniczonym zakupie"], ai: ["AI analysis", "Analiza AI"],
-  canonical_name: ["Canonical name", "Nazwa kanoniczna"], occurrences: ["Occurrences", "Wystąpienia"],
-  adjustments: ["Adjustments", "Korekty"], lines: ["Receipt lines", "Pozycje paragonu"], known_totals: ["Known totals", "Znane sumy"],
-  yes: ["Yes", "Tak"], no: ["No", "Nie"], selected: ["Selected", "Zaznaczono"], edit: ["Edit", "Edytuj"],
-  week: ["This week", "Ten tydzień"], month: ["This month", "Ten miesiąc"],
-  ai_analysis: ["Explain this period with AI Task", "Wyjaśnij okres za pomocą AI Task"],
-  ai_analysis_notice: ["The selected provider receives aggregate spending and budget figures.",
-    "Wybrany dostawca otrzymuje zagregowane dane o wydatkach i budżetach."],
-  receipt_image: ["Recognize receipt image", "Rozpoznaj zdjęcie paragonu"],
-  image_notice: ["Choose a local Home Assistant media image. The selected AI provider receives the image. Review the extracted receipt before importing.",
-    "Wybierz lokalny obraz z mediów Home Assistant. Wybrany dostawca AI otrzyma obraz. Sprawdź odczytany paragon przed importem."],
-  review_receipt: ["Review extracted receipt", "Sprawdź odczytany paragon"],
-  correct_draft: ["Correct the draft before importing.", "Popraw dane przed importem."],
-  cancel_ai: ["Cancel AI request", "Anuluj żądanie AI"], cooldown: ["Cooldown (minutes)", "Przerwa (minuty)"],
-  quiet_start: ["Quiet hours start", "Początek ciszy"], quiet_end: ["Quiet hours end", "Koniec ciszy"],
-  snooze_until: ["Snooze through", "Wstrzymaj do"], notify_entity: ["Notification recipient", "Odbiorca powiadomień"],
-  budget_threshold: ["Budget threshold", "Próg budżetu"], budget_exceeded: ["Budget exceeded", "Przekroczenie budżetu"],
-  predicted_overspending: ["Expected budget overrun", "Prognozowane przekroczenie budżetu"],
-  unmapped_product: ["Unmapped product", "Niezmapowany produkt"], expiring_coupon: ["Expiring coupon", "Wygasający kupon"],
-  restricted_purchase: ["Restricted purchase", "Ograniczony zakup"], auth_failure: ["Authentication failure", "Błąd logowania"],
-  sync_failure: ["Sync failure", "Błąd synchronizacji"], new_receipt: ["New receipt", "Nowy paragon"],
-  new_coupon: ["New coupon", "Nowy kupon"], ai_classify: ["Ask AI Task for a classification", "Poproś AI Task o klasyfikację"],
-  ai_notice: ["The selected provider receives the original product name. A cloud provider processes it outside Home Assistant.",
-    "Wybrany dostawca otrzymuje oryginalną nazwę produktu. Dostawca chmurowy przetwarza ją poza Home Assistant."],
-  explanation: ["Explanation", "Uzasadnienie"], model_confidence: ["Model-reported confidence", "Pewność deklarowana przez model"],
-  normalized_name: ["Suggested name", "Sugerowana nazwa"], product_type: ["Product type", "Typ produktu"],
-  import: ["Import local receipts", "Importuj lokalne paragony"], source: ["Receipt data", "Dane paragonu"],
-  format: ["File format", "Format pliku"], json: ["JSON", "JSON"], csv: ["CSV", "CSV"],
-  store_name: ["Store", "Sklep"], manual_receipt: ["Enter a receipt", "Wprowadź paragon"],
-  external: ["Receipt reference", "Identyfikator paragonu"], add_line: ["Add line", "Dodaj pozycję"],
-  document_text: ["Original receipt text", "Tekst oryginalnego paragonu"],
-  reconciliation: ["Reconciliation", "Uzgodnienie kwot"], reconciled: ["Reconciled", "Uzgodnione"],
-  unreconciled: ["Unreconciled", "Niezgodność"], account_name: ["Account", "Konto"],
-  difference: ["Unexplained difference", "Niewyjaśniona różnica"], deposits: ["Deposits", "Kaucje"],
-  included: ["Included", "Uwzględniono"], historical_prices: ["Historical receipt prices", "Ceny historyczne z paragonów"],
-  price_index: ["Household price index", "Domowy indeks cen"], comparable: ["Comparable observations", "Porównywalne pozycje"],
-  reference_products: ["Reference products", "Produkty w koszyku odniesienia"], coverage_percent: ["Coverage (%)", "Pokrycie (%)"],
-  reference_start: ["Reference start", "Początek okresu odniesienia"], reference_end: ["Reference end", "Koniec okresu odniesienia"],
-  index_note: ["100 is the reference period. The index uses reference-period quantities for comparable products in both periods.",
-    "100 oznacza okres odniesienia. Indeks używa ilości z okresu odniesienia dla porównywalnych produktów w obu okresach."],
-  daily: ["Daily", "Dziennie"], weekly: ["Weekly", "Tygodniowo"],
-  monthly: ["Monthly", "Miesięcznie"], annual: ["Annual", "Rocznie"],
-  automation: ["Automatic To-do additions", "Automatyczne dodawanie do listy"],
-  todo_complete: ["Automatic completion after purchase", "Automatyczne ukończenie po zakupie"],
-  add_enabled: ["Enable for this group", "Włącz dla tej grupy"], lead_days: ["Lead time (days)", "Wyprzedzenie (dni)"],
-  minimum_confidence: ["Minimum confidence (%)", "Minimalna pewność (%)"],
-  menu: ["Menu", "Menu"], undo: ["Undo", "Cofnij"],
-  effective_rule: ["Effective rule", "Obowiązująca reguła"], default: ["Default", "Domyślna"],
-  merge_category: ["Merge categories", "Scal kategorie"],
-  merge_product: ["Merge canonical products", "Scal produkty kanoniczne"],
-  destination: ["Destination product", "Produkt docelowy"], package: ["Package definition", "Definicja opakowania"],
-  size: ["Size per unit in the package", "Rozmiar jednostki w opakowaniu"], count: ["Units per package", "Jednostki w opakowaniu"],
-  comparison: ["Period comparison", "Porównanie okresów"], previous_period: ["Previous period", "Poprzedni okres"],
-  change_percent: ["Change (%)", "Zmiana (%)"], assignment: ["Assignment ID", "Identyfikator przypisania"],
-  coupon_auto: ["Automatic coupon filter", "Filtr automatycznej aktywacji kuponów"],
-  coupon_auto_note: ["Filter existing automatic activation using offers linked to approved products, groups or categories.",
-    "Filtruj włączoną automatyczną aktywację według kuponów powiązanych z zatwierdzonymi produktami, grupami lub kategoriami."],
-  coupon_link: ["Link coupon", "Powiąż kupon"], applicable_coupons: ["Linked offers", "Powiązane oferty"],
-  bulk_mapping: ["Map selected items", "Mapuj zaznaczone pozycje"], bulk_shopping: ["Review selected suggestions", "Sprawdź zaznaczone sugestie"],
-  history_price: ["Observation history", "Historia obserwacji"],
-
-};
-
-class BasketPanel extends LitElement {
+import {labels} from "./labels";
+import {theme} from "./theme";
+import {rows,icon,retailer,minor,dateLabel,localDay,type Row} from "./format";
+import {dashboard,receiptList,priceCharts} from "./dashboard";
+import {sections,nav,subnav,sectionOf,accountCards,couponCards,products} from "./sections";
+type Directory=Record<string,Row[]>;
+export class BasketPanel extends LitElement {
   static properties = {
+    extra:{state:true},selected:{state:true},hint:{state:true},notice:{state:true},scope:{state:true},period:{state:true},syncing:{state:true},
     hass: { attribute: false }, view: { state: true }, result: { state: true }, directory: { state: true },
     busy: { state: true }, error: { state: true }, detail: { state: true }, editor: { state: true },
     offset: { state: true }, account: { state: true }, aiResult: { state: true },
@@ -261,7 +67,7 @@ class BasketPanel extends LitElement {
 
   constructor() {
     super();
-    this.view = "overview";
+    this.view="overview";this.extra={};this.selected=null;this.notice=this.hint=this.syncing=this.scope="";this.period="month_now";
     this.result = null;
     this.directory = {};
     this.busy = false;
@@ -295,46 +101,180 @@ class BasketPanel extends LitElement {
     this.splitHistory = [];
   }
 
-  static styles = css`
-    :host { display:block; min-height:100%; color:var(--primary-text-color); background:var(--primary-background-color); }
-    header { display:flex; align-items:center; gap:12px; padding: 14px 20px; background:var(--app-header-background-color,var(--primary-color)); color:var(--app-header-text-color,white); }
-    header h1 { font-size:1.25rem; font-weight:500; margin:0; }
-    nav { display:flex; gap:6px; overflow:auto; padding:8px 20px; background:var(--card-background-color); border-bottom:1px solid var(--divider-color); }
-    nav button { white-space:nowrap; border-color:transparent; }
-    nav [aria-current=page] { border-color:var(--primary-color); color:var(--primary-color); }
-    main { max-width:1420px; margin:auto; padding:16px 20px 36px; }
-    h2 { font-size:1.45rem; margin:8px 0 16px; }
-    h3 { font-size:1rem; margin:18px 0 8px; }
-    section, details, form, .table { background:var(--card-background-color); border:1px solid var(--divider-color); border-radius:12px; padding:14px; margin:8px 0; }
-    details form { border:0; padding:0; }
-    form, .actions { display:flex; gap:10px; align-items:end; flex-wrap:wrap; }
-    label { display:grid; gap:4px; font-size:.85rem; max-width:100%; }
-    button, select, input, textarea { font:inherit; border:1px solid var(--divider-color); border-radius:8px; padding:8px 10px; color:inherit; background:var(--card-background-color); min-height:36px; box-sizing:border-box; }
-    button { cursor:pointer; }
-    button:disabled { opacity:.5; cursor:default; }
-    button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
-    textarea { width:min(600px,75vw); }
-    fieldset { display:flex; flex-wrap:wrap; gap:8px; width:100%; min-width:0; border:1px solid var(--divider-color); border-radius:8px; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .primary { background:var(--primary-color); color:var(--text-primary-color,white); border-color:transparent; }
-    .table { overflow:auto; padding:0; }
-    table { border-collapse:collapse; width:100%; }
-    th, td { padding:10px 12px; text-align:start; border-bottom:1px solid var(--divider-color); }
-    th { color:var(--secondary-text-color); font-weight:500; }
-    tbody tr:last-child td { border-bottom:0; }
-    .error { color:var(--error-color); }
-    @media(max-width:600px) {
-      main, nav, header { padding-inline:12px; }
-      label { flex:1 1 43%; }
-      input, select { width:100%; }
-    }
-  `;
+  static styles=theme;
+  declare extra:Row;
+  declare hint:string;
+  declare notice:string;
+  declare selected:Row|null;
+  declare period:string;
+  declare scope:string;
+  declare syncing:string;
+  timer?:number;
+  statusTimer?:number;
+  periodFilters:Row={};
+  zone(){return this.hass.config?.time_zone}
+  date(v:unknown){return dateLabel(v,this.zone())}
+  lookup(scope:string,id:unknown){
+    if(scope==="retailer")return retailer(id);
+    const key=({category:"categories",equivalent:"groups",group:"groups",product:"products",canonical:"products",parent:"categories",member:"members",account:"accounts"} as Record<string,string>)[scope];
+    return this.directory[key]?.find(r=>r.id===id)?.name??this.t(id?"unknown":"unmapped");
+  }
+  targets(scope:string){
+    return scope==="retailer"?this.retailers():this.directory[scope==="category"?"categories":scope==="equivalent"?"groups":scope+"s"]??[];
+  }
+  retailers(){return [...new Set((this.directory.accounts??[]).map(r=>r.retailer))].map(id=>({id,name:retailer(id)}))}
+  stale(){return this.directory.accounts?.some(r=>r.retailer!=="manual"&&(!r.enabled||(r.sync as Row)?.status!=="success"))}
+  dates(period:string){
+    const end=localDay(this.zone()),day=new Date(end);
+    if(period==="month_now")day.setUTCDate(1);else day.setUTCDate(day.getUTCDate()-Number(period.slice(4))+1);
+    return {start:day.toISOString().slice(0,10),end};
+  }
+  setPeriod(key:string,v:string){
+    if(key==="period"){
+      this.period=v;
+      if(v!=="custom")Object.assign(this.periodFilters,this.dates(v));
+    }else if(v)this.periodFilters[key]=v;else delete this.periodFilters[key];
+    if(key==="retailer")delete this.periodFilters.account;
+    if(String(this.periodFilters.start)>String(this.periodFilters.end)){this.error=true;return}
+    this.filters={...this.periodFilters};
+    void this.load();
+  }
+  toolbar(){
+    const filters=this.periodFilters;
+    return html`<div class="tools">${["period","retailer","account"].map(key=>{
+      const list=key==="period"?this.choices(["month_now","last30","last90","last365","custom"]):key==="retailer"?this.retailers():(this.directory.accounts??[]).filter(r=>!filters.retailer||r.retailer===filters.retailer);
+      const current=key==="period"?this.period:filters[key]??"";
+      return html`<select aria-label=${this.t(key==="period"?"date":key)} @change=${(e:Event)=>this.setPeriod(key,(e.target as HTMLSelectElement).value)}>
+      ${key!=="period"?html`<option value="" ?selected=${!current}>${this.t(key==="account"?"all_accounts":"all_stores")}</option>`:nothing}
+      ${list.map(r=>html`<option value=${r.id} ?selected=${current===r.id}>${r.name}</option>`)}</select>`})}
+      ${this.period==="custom"?["start","end"].map(key=>html`<label>${this.t(key)}<input type="date" .value=${String(filters[key])} @change=${(e:Event)=>this.setPeriod(key,(e.target as HTMLInputElement).value)}></label>`):nothing}</div>`;
+  }
+  quick(){
+    return html`<form class="quick" @submit=${(e:SubmitEvent)=>{const term=this.formData(e).term.trim();clearTimeout(this.timer);this.navigate("products",term?{search:term}:{})}}>
+      ${icon("search")}<input type="search" name="term" autocomplete="off" placeholder=${this.t("search")} aria-label=${this.t("search")} maxlength="191" .value=${String(this.filters.search??"")} @input=${(e:Event)=>{
+        if(this.view!=="products")return;
+        const term=(e.target as HTMLInputElement).value.trim();
+        clearTimeout(this.timer);this.timer=window.setTimeout(()=>{this.filters={...this.filters};if(term)this.filters.search=term;else delete this.filters.search;this.offset=0;void this.load()},320);
+      }}><button aria-label=${this.t("search")}>→</button></form>`;
+  }
+  friendly(id:string){
+    const state=this.hass.states[id] as {attributes?:{friendly_name?:string}}|undefined;
+    return state?.attributes?.friendly_name??id;
+  }
+  async changeItem(item:string,status?:string){
+    const entity=(this.result as Row)?.entity;
+    if(!item||!entity||this.busy)return;
+    this.busy=true;this.notice="";
+    try{
+      await this.hass.callService("todo",status?"update_item":"add_item",{entity_id:entity,item,...(status?{status}:{})});
+      this.notice=this.t("saved");await this.load();
+    }catch{this.error=true}finally{this.busy=false}
+  }
+  owned(result:Row){
+    const list=rows(result?.items);
+    return html`<form @submit=${async(e:SubmitEvent)=>{const form=e.currentTarget as HTMLFormElement;const item=this.formData(e).item.trim();await this.changeItem(item);if(!this.error)form.reset()}}>
+      <label>${this.t("name")}<input name="item" required maxlength="191"></label>
+      <button class="primary" ?disabled=${!result?.entity||this.busy}>${this.t("add_item")}</button></form>
+      <section>${list.length?list.map(r=>html`<div class="row"><span>${r.name}<small>${this.t(String(r.status))} · ${r.description??""}</small></span>
+        <button ?disabled=${this.busy} @click=${()=>this.changeItem(String(r.id),r.status==="completed"?"needs_action":"completed")}>${this.t(r.status==="completed"?"restore_item":"complete_item")}</button></div>`):this.t("empty")}</section>`;
+  }
+
+  async syncAccount(id:string){
+    this.syncing=id;this.notice="";this.error=false;
+    try{await this.hass.callService("basketiq","refresh",{account:id});this.notice=this.t("success")}
+    catch{this.notice=this.t("sync_failure")}
+    finally{this.syncing="";await this.load(true)}
+  }
+  openReceipt(r:Row){
+    if(this.view!=="receipts")this.navigate("receipts",this.filters);
+    void this.receipt(r);
+  }
+  openProduct(row:Row){
+    if(!row.canonical&&!row.product&&!row.name){this.assign(row);return}
+    const product=row.canonical?{product:row.canonical}:typeof row.product==="string"?{retailer_product:row.product}:{label:row.name,retailer:row.retailer};
+    this.navigate("product_detail",product);
+    this.splitSource=String(row.canonical??"");this.splitRows=[];this.splitSelection=new Set();
+    this.selected={...row,sample_item:row.sample_item??row.id};
+  }
+  assign(row:Row){
+    this.editor={...row,product:typeof row.product==="string"?row.product:null,kind:"assignment",sample_item:row.sample_item??row.id};
+    this.aiResult=null;this.similarityRows=[];
+    void this.updateComplete.then(()=>this.renderRoot.querySelector<HTMLDialogElement>("#assign")?.showModal());
+  }
+  async load(force=false) {
+    const request=++this.request;
+    this.busy=true;this.error=false;
+    const screen=this.view;
+    const query=<T,>(view:string,options:Row={})=>this.hass.callWS<T>({type:"basketiq/query",view,...options});
+    try{
+      if(force||!this.directory.accounts||["accounts","diagnostics"].includes(screen)){
+        const directory=await query<Directory>("directory");
+        if(request!==this.request)return;
+        this.directory=directory;
+        clearTimeout(this.statusTimer);
+        if(["accounts","diagnostics"].includes(screen)){
+          const delays=directory.accounts.map(row=>row.busy?5000:Date.parse(String((row.sync as Row)?.retry_deadline))-Date.now()).filter(ms=>ms>0);
+          if(delays.length)this.statusTimer=window.setTimeout(()=>{if(this.view===screen&&!this.syncing)void this.load(true)},Math.min(...delays,2147483000)+100);
+        }
+        if(!directory.accounts.some(r=>r.id===this.account))this.account=String(directory.accounts.find(r=>r.retailer!=="manual")?.id??"");
+      }
+      const view=({analytics:"overview",settings:"rules",product_detail:"prices",notifications:"notification_settings",lists:"todo_destinations",intelligence:"mapping"} as Record<string,string>)[screen]??screen;
+      const options:Row={filters:this.filters,sort:this.sort,offset:this.offset,...(screen==="budgets"&&this.month?{month:this.month}:{})};
+      const jobs:Record<string,Promise<unknown>>={};
+      if(!["categories","diagnostics","database","accounts"].includes(view)){
+        if(["coupons","loyalty"].includes(view)){if(this.account)jobs.main=query(view,{...options,account:this.account})}
+        else if(screen!=="product_detail")jobs.main=query(view,options);
+      }
+      if(view==="overview"){
+        jobs.budgets=query("budgets",{month:String(this.filters.end??localDay(this.zone())).slice(0,7)});
+        if(screen==="overview"){
+          jobs.recent=query("receipts",{filters:this.filters,limit:5});
+          jobs.upcoming=query("upcoming",{filters:this.filters});
+        }else{
+          jobs.frequent=query("products",{filters:this.filters,sort:"frequent",limit:5});
+          jobs.impact=query("products",{filters:this.filters,sort:"highest",limit:5});
+        }
+      }
+      if(screen==="product_detail"){jobs.purchases=query("receipts",options);jobs.main=query("prices",{...options,offset:0,limit:100})}
+      if(["prices","analytics"].includes(screen)){
+        jobs.index=query("price_index",{filters:this.filters});
+        jobs.shrinkage=query("shrinkflation",{filters:this.filters,offset:this.offset});
+      }
+      if(view==="suggestions")jobs.destinations=query("todo_destinations");
+      if(["products","mapping","intelligence","product_detail"].includes(screen))jobs.splits=query("split_history");
+      if(view==="mapping"){
+        jobs.history=query("mapping_history");
+        if(Object.keys(this.hass.states).some(entity=>entity.startsWith("ai_task.")))jobs.queue=this.loadQueue(this.aiOffset,request);
+      }
+      const responses=await Promise.allSettled(Object.values(jobs));
+      if(request!==this.request)return;
+      const extra:Row={};
+      responses.forEach((value,i)=>{if(value.status==="fulfilled")extra[Object.keys(jobs)[i]]=value.value;else this.error=true});
+      this.extra=extra;this.result=extra.main as Row??null;
+      this.shrinkage=rows(extra.shrinkage);this.indexResult=rows(extra.index);
+      this.mappingHistory=rows(extra.history);this.splitHistory=rows(extra.splits);
+      if(screen==="notifications")this.notificationSettings=extra.main as Row??{};
+      if(["lists","suggestions"].includes(screen))this.todoDestinations=(screen==="lists"?extra.main:extra.destinations) as Row??{};
+    }catch{if(request===this.request)this.error=true}
+    finally{if(request===this.request)this.busy=false}
+  }
+  navigate(view:string,filters:Row={},sort="newest"){
+    clearTimeout(this.timer);clearTimeout(this.statusTimer);this.view=view;this.hint=this.notice=this.scope="";
+    this.detail=this.selected=this.editor=this.aiResult=this.effective=this.priceResult=null;
+    this.priceProducts=[];this.offset=0;this.sort=sort;this.extra={};
+    this.filters=["overview","analytics"].includes(view)?{...this.periodFilters}:filters;
+    this.checked=new Set();this.result=null;
+    void this.load();
+  }
 
   t(key: string) {
     return labels[key]?.[this.hass?.language?.startsWith("pl") ? 1 : 0] ?? key.replaceAll("_", " ");
   }
 
-  firstUpdated() { void this.load(); }
+  firstUpdated(){this.filters=this.periodFilters=this.dates(this.period);void this.load()}
+  updated(){this.toggleAttribute("dark",this.hass?.themes?.darkMode??matchMedia("(prefers-color-scheme: dark)").matches)}
+  disconnectedCallback(){clearTimeout(this.timer);clearTimeout(this.statusTimer);super.disconnectedCallback()}
+
 
   async loadSplit(source: string, offset = 0) {
     this.error = false;
@@ -414,79 +354,18 @@ class BasketPanel extends LitElement {
         <button>${this.t("save")}</button>
       </form>`)}
       ${["product","category"].map(scope => Object.entries((settings[scope] ?? {}) as Row).map(([id,entity]) =>
-        html`<p>${(scope === "product" ? this.directory.products : this.directory.categories)?.find(row => row.id === id)?.name ?? id} · ${entity}</p>`))}
+        html`<p>${(scope === "product" ? this.directory.products : this.directory.categories)?.find(row => row.id === id)?.name ?? this.t("unknown")} · ${this.todoChoices().find(r=>r.id===entity)?.name??this.t("unknown")}</p>`))}
     </details>`;
-  }
-
-  async load() {
-    const request = ++this.request;
-    this.busy = true;
-    this.error = false;
-    try {
-      const directory = await this.hass.callWS<Directory>({ type: "basketiq/query", view: "directory" });
-      if (request !== this.request) return;
-      this.directory = directory;
-      this.account ||= String(directory.accounts[0]?.id ?? "");
-      const view = ["categories", "diagnostics"].includes(this.view) ? "directory"
-        : this.view === "analytics" ? "overview" : this.view === "settings" ? "rules" : this.view;
-      const result = await (["coupons", "loyalty"].includes(view) && !this.account ? Promise.resolve(null)
-        : this.hass.callWS<Row | Row[] | null>({
-          type: "basketiq/query", view, filters: this.filters, sort: this.sort, offset: this.offset,
-          ...(this.account ? { account: this.account } : {}), ...(this.month ? { month: this.month } : {}),
-        }));
-      if (request === this.request) this.result = result;
-      if (view === "prices") {
-        const index = await this.hass.callWS<Row[]>({type:"basketiq/query",view:"price_index",filters:this.filters});
-        if (request === this.request) this.indexResult = index;
-        const evidence = await this.hass.callWS<Row[]>({type:"basketiq/query",view:"shrinkflation",filters:this.filters,offset:this.offset});
-        if (request === this.request) this.shrinkage = evidence ?? [];
-      }
-      if (view === "rules") {
-        const settings = await this.hass.callWS<Row>({type:"basketiq/query",view:"notification_settings"});
-        if (request === this.request) this.notificationSettings = settings;
-      }
-      if (view === "suggestions") {
-        const destinations = await this.hass.callWS<Row>({type:"basketiq/query",view:"todo_destinations"});
-        if (request === this.request) this.todoDestinations = destinations ?? {};
-      }
-      if (view === "mapping" || view === "products") {
-        const splits = await this.hass.callWS<Row[]>({type:"basketiq/query",view:"split_history"});
-        if (request === this.request) this.splitHistory = splits ?? [];
-      }
-      if (view === "mapping") {
-        const history = await this.hass.callWS<Row[]>({type:"basketiq/query",view:"mapping_history"});
-        if (request === this.request) this.mappingHistory = history;
-        if (Object.keys(this.hass.states).some(entity => entity.startsWith("ai_task."))) {
-          await this.loadQueue(this.aiOffset,request);
-        }
-      }
-    } catch {
-      if (request === this.request) this.error = true;
-    } finally {
-      if (request === this.request) this.busy = false;
-    }
-  }
-
-  navigate(view: string) {
-    this.view = view;
-    this.detail = this.editor = this.aiResult = this.effective = null;
-    this.priceResult = null;
-    this.priceProducts = [];
-    this.offset = 0;
-    this.filters = {};
-    this.checked = new Set();
-    this.result = null;
-    void this.load();
   }
 
   async edit(operation: string, data: Row, reload = true) {
     if (this.busy) return;
-    this.aiPending = ["classify","receipt_image","explain"].includes(operation);
+    this.notice="";this.aiPending = ["classify","receipt_image","explain"].includes(operation);
     this.busy = true;
     this.error = false;
     try {
       const result = await this.hass.callWS<Row>({ type: "basketiq/edit", operation, data });
-      if (reload) { this.editor = null; this.checked = new Set(); await this.load(); }
+      if (reload) { if(operation==="assign"&&this.detail)await this.receipt(this.detail);this.editor = null; this.checked = new Set(); this.notice=this.t("saved");await this.load(true); }
       return result;
     } catch {
       this.error = true;
@@ -498,27 +377,37 @@ class BasketPanel extends LitElement {
 
   async action(action: string, data: Row = {}) {
     this.error = false;
-    try { await this.hass.callService("basketiq", action, data); await this.load(); }
-    catch { this.error = true; }
+    if(this.busy)return;this.busy=true;this.notice="";
+    try { await this.hass.callService("basketiq", action, data);this.notice=this.t("success");await this.load(true); }
+    catch { this.error = true;this.busy=false; }
   }
 
   value(value: unknown, key = "", currency?: string): string {
     if (value === null || value === undefined || value === "") return "—";
+    if(key==="retailer")return retailer(value);
+    if(key==="unit"&&value==="piece")return this.t("pcs");
+    if(["category","parent","equivalent","member"].includes(key)&&this.targets(key==="parent"?"category":key).some(r=>r.id===value))return String(this.lookup(key,value));
+    if(["before","after","purchased","last_purchase","last_observed","stamp","start","end","observed","date","predicted","next_purchase","reference_start","reference_end","period"].includes(key))return this.date(value);
+    if(["unit","destination","current_list","write_status"].includes(key))return String(this.todoChoices().find(r=>r.id===value)?.name??this.t(String(value)));
+    if(typeof value==="string"&&["quantity","suggested_quantity","last_quantity","old_size","new_size"].includes(key))return String(value).replace(".",",");
+
     if (typeof value === "boolean") return this.t(value ? "yes" : "no");
     if (typeof value === "object" && "numerator" in value) {
       const ratio = value as { numerator: number; denominator: number };
       return this.value(ratio.numerator / ratio.denominator, key, currency);
     }
     if (typeof value === "number") {
+      if(currency===""&&["amount","actual_paid","average_basket","total","savings","known_savings","price","last","min","max","median","average"].includes(key))return "—";
+      if(["old_size","new_size"].includes(key))return value.toLocaleString("pl-PL",{maximumFractionDigits:5});
       const money = currency && !["receipts", "known_totals", "incomplete", "unknown_lines", "utilized_percent", "lines", "observations", "reconciled", "unreconciled", "change_percent"].includes(key);
-      return new Intl.NumberFormat(this.hass.language, money ? { style:"currency", currency, maximumFractionDigits:4 } : { maximumFractionDigits:4 }).format(money ? value / 100 : value);
+      return new Intl.NumberFormat("pl-PL", money ? { style:"currency", currency, maximumFractionDigits:2 } : { maximumFractionDigits:2 }).format(money ? value / 100 : value);
     }
     return ["status","scope","kind","purpose"].includes(key) ? this.t(String(value)) : String(value);
   }
 
   table(data: Row[], columns: string[], options?: { action?: string; run: (row: Row) => void; money?: boolean; select?: (row: Row) => string | undefined }) {
     if (!data.length) return html`<p>${this.t("empty")}</p>`;
-    return html`<div class="table"><table><thead><tr>
+    return html`<div class="table responsive"><table><thead><tr>
       ${options?.select ? html`<th scope="col">${this.t("selected")}</th>` : nothing}
       ${columns.map(key => html`<th scope="col">${this.t(key)}</th>`)}
       ${options?.action ? html`<th scope="col">${this.t(options.action)}</th>` : nothing}
@@ -532,14 +421,14 @@ class BasketPanel extends LitElement {
           else items.delete(key);
           this.checked = items;
         }}>` : nothing}</td>` : nothing}
-      ${columns.map(key => html`<td>${this.value(row[key], key, options?.money ? String(row.currency || "") : undefined)}</td>`)}
+      ${columns.map(key => html`<td data-label=${this.t(key)}>${this.value(row[key], key, options?.money ? String(row.currency || "") : undefined)}</td>`)}
       ${options?.action ? html`<td><button @click=${() => options.run(row)}>${this.t(options.action)}</button></td>` : nothing}
       </tr>`)}</tbody></table></div>`;
   }
 
-  select(key: string, values: Row[], chosen = "", blank = true) {
-    return html`<label>${this.t(key.replace(/\d+$/, ""))}<select name=${key} .value=${chosen} ?required=${!blank}>
-      ${blank ? html`<option value="">${this.t("any")}</option>` : nothing}
+  select(key: string, values: Row[], chosen = "", blank = true,blankLabel="any") {
+    return html`<label>${this.t(key.replace(/\d+$/, ""))}<select @change=${(e:Event)=>{if(key==="scope")this.scope=(e.target as HTMLSelectElement).value}} name=${key} .value=${chosen} ?required=${!blank}>
+      ${blank ? html`<option value="">${this.t(blankLabel)}</option>` : nothing}
       ${values.map(row => html`<option .value=${String(row.id)} ?selected=${chosen === row.id}>${row.name}</option>`)}
     </select></label>`;
   }
@@ -558,7 +447,7 @@ class BasketPanel extends LitElement {
       const { sort, ...values } = this.formData(event);
       this.sort = sort || "newest";
       this.filters = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== "")
-        .map(([key, value]) => [key, ["minimum","maximum"].includes(key) ? Number(value) : value]));
+        .map(([key, value]) => [key, ["minimum","maximum"].includes(key) ? minor(value) : value]));
       this.offset = 0;
       this.editor = null;
       this.checked = new Set();
@@ -567,13 +456,14 @@ class BasketPanel extends LitElement {
       <label>${this.t("search")}<input name="search" .value=${search} maxlength="191"></label>
       ${["start", "end"].map(key => html`<label>${this.t(key)}<input name=${key} type="date" .value=${String(this.filters[key] ?? "")}></label>`)}
       ${this.select("account", dirs.accounts ?? [], String(this.filters.account ?? ""))}
-      ${this.select("retailer", [...new Set((dirs.accounts ?? []).map(row => row.retailer))].map(id => ({ id, name: id })), String(this.filters.retailer ?? ""))}
+      ${this.select("retailer", [...new Set((dirs.accounts ?? []).map(row => row.retailer))].map(id => ({ id, name: retailer(id) })), String(this.filters.retailer ?? ""))}
+      <label>${this.t("currency")}<input name="currency" maxlength="3" pattern="[A-Z]{3}" .value=${String(this.filters.currency??"")}></label>
       ${this.select("member", dirs.members ?? [], String(this.filters.member ?? ""))}
       ${this.select("category", dirs.categories ?? [], String(this.filters.category ?? ""))}
       ${this.select("product", dirs.products ?? [], String(this.filters.product ?? ""))}
       ${this.select("equivalent", dirs.groups ?? [], String(this.filters.equivalent ?? ""))}
       ${this.view === "receipts" ? html`${["minimum", "maximum"].map(key => html`<label>${this.t(key)}
-        <input type="number" step="1" name=${key} .value=${String(this.filters[key] ?? "")}></label>`)}
+        <input type="number" step="0.01" name=${key} .value=${this.filters[key]!=null?(Number(this.filters[key])/100).toFixed(2):""}></label>`)}
         ${this.select("sort", this.choices(["newest","oldest","highest"]), this.sort, false)}` : nothing}
       <button class="primary">${this.t("search")}</button>
     </form>`;
@@ -586,10 +476,12 @@ class BasketPanel extends LitElement {
     setTimeout(() => URL.revokeObjectURL(url),1000);
   }
 
+  receiptRequest=0;
   async receipt(row: Row) {
     this.error = false;
     this.pdfPages = 0;
-    try { this.detail = await this.hass.callWS<Row>({type:"basketiq/query", view:"receipt", account:row.account, external:row.external}); }
+    const request=this.request,token=++this.receiptRequest;
+    try { const detail=await this.hass.callWS<Row>({type:"basketiq/query", view:"receipt", account:row.account, external:row.external});if(request===this.request&&token===this.receiptRequest){this.detail=detail;this.editor=null;this.effective=null} }
     catch { this.error = true; }
   }
 
@@ -630,7 +522,7 @@ class BasketPanel extends LitElement {
         const values = this.formData(event);
         void this.edit("queue_ai",{entity:values.ai,items:[...this.checked],batch_size:Number(values.batch_size)});
       }}>
-        ${this.select("ai",providers.map(id => ({id,name:id})),"",false)}
+        ${this.select("ai",providers.map(id => ({id,name:this.friendly(id)})),"",false)}
         <label>${this.t("batch_size")}<input type="number" name="batch_size" min="1" max="20" value="5" required></label>
         <button>${this.t("queue_ai")}</button>
       </form>` : nothing}
@@ -648,12 +540,12 @@ class BasketPanel extends LitElement {
     </details>`;
   }
 
-  mapping(data: Row[]) {
+  mapping(data: Row[],bulk=false) {
     return html`
-      ${this.splitForm()}
+      ${bulk?nothing:this.splitForm()}
       ${this.queueForm()}
       ${this.view === "mapping" ? html`<details><summary>${this.t("history")}</summary>
-        ${this.table(this.mappingHistory.map(row => ({...row,previous_mapping:row.previous})), ["stamp","assignment","previous_mapping","current"], {action:"undo",run:row => void this.edit("undo",{change:row.id})})}
+        ${this.table(this.mappingHistory.map(row => ({...row,previous_mapping:this.lookup("product",row.previous),current:this.lookup("product",row.current)})), ["stamp","previous_mapping","current"], {action:"undo",run:row => void this.edit("undo",{change:row.id})})}
       </details>` : nothing}
       <details><summary>${this.t("product")}</summary>
         ${this.catalogEditor("product")}
@@ -666,7 +558,7 @@ class BasketPanel extends LitElement {
           <button>${this.t("merge_product")}</button>
         </form>
       </details>
-      ${this.table(data, ["name","retailer","occurrences","canonical_name"], {action:"edit", select:row => String(row.sample_item), run:row => {this.editor = {...row, kind:"assignment"}; this.aiResult = null; this.similarityRows = [];}})}
+      ${this.table(data, ["name","retailer","occurrences","canonical_name"], {action:"edit", select:row => String(row.sample_item), run:row => {this.assign(row);}})}
       ${this.checked.size ? html`<form @submit=${(event: SubmitEvent) => {
         const {product} = this.formData(event);
         void this.edit("assign",{assignments:[...this.checked].map(target => ({scope:"item",target,canonical:product}))});
@@ -674,7 +566,11 @@ class BasketPanel extends LitElement {
         ${this.select("product",this.directory.products ?? [],"",false)}
         <button class="primary">${this.t("bulk_mapping")} (${this.checked.size})</button>
       </form>` : nothing}
-      ${this.editor?.kind === "assignment" ? html`
+      `;
+  }
+  mappingDialog(){
+    return this.editor?.kind==="assignment"?html`<dialog id="assign" @close=${()=>this.editor=null}>
+        <div class="line"><h3>${this.t("mappings")}</h3><button @click=${()=>this.editor=null}>${this.t("close")}</button></div>
         <form @submit=${(event: SubmitEvent) => {
           const values = this.formData(event), row = this.editor!;
           const target = row[{item:"sample_item",retailer_product:"product",gtin:"gtin"}[values.scope] ?? ""];
@@ -683,15 +579,31 @@ class BasketPanel extends LitElement {
           <strong>${this.editor.name}</strong>
           ${this.select("scope", this.choices(["item", ...(this.editor.product ? ["retailer_product"] : []), ...(this.editor.gtin ? ["gtin"] : [])]), "item", false)}
           ${this.select("product", this.directory.products ?? [],
-            String(this.editor.canonical ?? this.directory.products?.find(row => String(row.name).toLowerCase().trim() === String(this.editor?.name).toLowerCase().trim())?.id ?? ""))}
+            String(this.editor.canonical ?? this.directory.products?.find(row => String(row.name).toLowerCase().trim() === String(this.editor?.name).toLowerCase().trim())?.id ?? ""),true,"no_mapping")}
           <button class="primary">${this.t("assignments")}</button>
         </form>
+        ${this.error?html`<p class="error" role="alert">${this.t("failed")}</p>`:nothing}
+        <details><summary>${this.t("new_product")}</summary><form @submit=${async(event:SubmitEvent)=>{
+          const {name,category,equivalent}=this.formData(event);
+          const clean=name.trim();
+          if(!clean)return;
+          const old=this.directory.products?.find(r=>String(r.name).toLocaleLowerCase("pl")===clean.toLocaleLowerCase("pl"));
+          const id=old?.id??await this.edit("catalog",{kind:"product",name:clean,category:category||null,equivalent:equivalent||null},false);
+          if(typeof id==="string"&&this.editor){
+            if(!old)this.directory={...this.directory,products:[...this.directory.products??[],{id,name:clean,category,equivalent}]};
+            this.editor={...this.editor,canonical:id};
+          }
+        }}>
+        <label>${this.t("name")}<input name="name" required maxlength="191" .value=${String(this.aiResult?.normalized_name??"")}></label>
+        ${this.select("category",this.directory.categories??[],String(this.directory.categories?.find(r=>r.name===this.aiResult?.category)?.id??""),true,"unmapped")}
+        ${this.select("equivalent",this.directory.groups??[],String(this.directory.groups?.find(r=>r.name===this.aiResult?.group)?.id??""),true,"unmapped")}
+        <button>${this.t("select_create")}</button></form></details>
         <button @click=${async () => {
           const rows = await this.edit("similarity",{item:this.editor?.sample_item},false);
           this.similarityRows = (rows as unknown as Row[]) ?? [];
         }}>${this.t("similarity")}</button>
         ${this.table(this.similarityRows.map(row => ({...row,reasons:String(row.reasons).split(", ").map(key => this.t(key)).join(", ")})),
-          ["name","score","reasons"])}
+          ["name","score","reasons"],{action:"choose",run:r=>{this.editor={...this.editor,canonical:r.id}}})}
         ${this.editor.product ? html`<details><summary>${this.t("package")}</summary>
           <form @submit=${(event: SubmitEvent) => {
             const values = this.formData(event);
@@ -709,11 +621,11 @@ class BasketPanel extends LitElement {
             const values = this.formData(event);
             this.aiResult = await this.edit("classify", {entity:values.ai,item:this.editor?.sample_item}, false) ?? null;
           }}>
-            ${this.select("ai", Object.keys(this.hass.states).filter(entity => entity.startsWith("ai_task.")).map(id => ({id, name:id})), "", false)}
+            ${this.select("ai", Object.keys(this.hass.states).filter(entity => entity.startsWith("ai_task.")).map(id => ({id, name:this.friendly(id)})), "", false)}
             <button>${this.t("ai_classify")}</button>
           </form>
           ${this.aiResult ? this.table([this.aiResult], ["normalized_name","category","group","model_confidence","explanation"]) : nothing}
-          </details>` : nothing}` : nothing}`;
+          </details>` : nothing}</dialog>` : nothing;
   }
 
   budget(data: Row[]) {
@@ -721,15 +633,16 @@ class BasketPanel extends LitElement {
       const {month} = this.formData(event); this.month = month; void this.load();
     }}><label>${this.t("date")}<input type="month" name="month" .value=${this.month}></label><button>${this.t("refresh")}</button></form>
     ${this.table(data, ["name","currency","scope","actual","remaining","utilized_percent","forecast","daily_allowance","expected_overspending"],
-      {money:true, action:"edit", run:row => {this.editor = row;}})}
+      {money:true, action:"edit", run:row => {this.scope="";this.editor = row;}})}
     <form @submit=${(event: SubmitEvent) => {
       const {amount, threshold, ...values} = this.formData(event);
-      void this.edit("budget", {...values, amount:Number(amount), threshold:Number(threshold)});
+      void this.edit("budget", {...values, amount:minor(amount), threshold:Number(threshold)});
     }}>
-      ${["name","currency","target"].map(key => html`<label>${this.t(key)}<input name=${key} .value=${String(this.editor?.[key] ?? "")} ?required=${key !== "target"}></label>`)}
-      ${this.select("scope", this.choices(["household","category","equivalent","product","member","retailer"]), String(this.editor?.scope ?? "household"), false)}
+      ${["name","currency"].map(key => html`<label>${this.t(key)}<input name=${key} .value=${String(this.editor?.[key] ?? (key==="name"?"Budżet domowy":"PLN"))} ?required=${key !== "target"}></label>`)}
+      ${this.select("scope", this.choices(["household","category","equivalent","product","member","retailer"]), String(this.scope||this.editor?.scope||"household"), false)}
+      ${(this.scope||this.editor?.scope||"household")!=="household"?this.select("target",this.targets(String(this.scope||this.editor?.scope)),String(this.editor?.target??""),false):nothing}
       <label>${this.t("period")}<input type="month" name="period" .value=${String(this.editor?.period ?? "")}></label>
-      <label>${this.t("amount_minor")}<input name="amount" type="number" min="1" .value=${String(this.editor?.amount ?? "")} required></label>
+      <label>${this.t("amount")}<input name="amount" type="number" min="0.01" step="0.01" .value=${this.editor?.amount?(Number(this.editor.amount)/100).toFixed(2):""} required></label>
       <label>${this.t("threshold")}<input name="threshold" type="number" min="1" max="100" .value=${String(this.editor?.threshold ?? 80)} required></label>
       <button class="primary">${this.t("save")}</button>
     </form>`;
@@ -743,7 +656,7 @@ class BasketPanel extends LitElement {
         const {ai, source} = this.formData(event);
         this.aiResult = await this.edit("receipt_image",{entity:ai,source},false) ?? null;
       }}>
-        ${this.select("ai",entities.map(id => ({id,name:id})),"",false)}
+        ${this.select("ai",entities.map(id => ({id,name:this.friendly(id)})),"",false)}
         <label>${this.t("source")}<input name="source" placeholder="media-source://media_source/local/receipt.jpg" maxlength="512" required></label>
         <button>${this.t("receipt_image")}</button>
       </form>
@@ -763,23 +676,23 @@ class BasketPanel extends LitElement {
       const fields = this.formData(event);
       const items = Array.from({length:this.manualLines}, (_, index) => ({
         name:fields[`name${index}`], quantity:fields[`quantity${index}`], unit:fields[`unit${index}`],
-        total:Number(fields[`total${index}`]), refund:fields[`refund${index}`] === "on",
+        total:minor(fields[`total${index}`]), refund:fields[`refund${index}`] === "on",
       }));
       void this.edit("import",{format:"json",source:JSON.stringify({
         external:fields.external,purchased:fields.purchased,currency:fields.currency.toUpperCase(),
-        total:Number(fields.total),items,
+        total:minor(fields.total),items,
       })});
     }}>
       <label>${this.t("external")}<input name="external" maxlength="191" required></label>
       <label>${this.t("date")}<input type="datetime-local" name="purchased" required></label>
-      <label>${this.t("currency")}<input name="currency" maxlength="3" pattern="[A-Za-z]{3}" required></label>
-      <label>${this.t("total")}<input type="number" step="1" name="total" required></label>
+      <label>${this.t("currency")}<input name="currency" value="PLN" maxlength="3" pattern="[A-Za-z]{3}" required></label>
+      <label>${this.t("total")}<input type="number" step="0.01" name="total" required></label>
       ${Array.from({length:this.manualLines}, (_, index) => html`
         <fieldset><legend>${this.t("item")} ${index + 1}</legend>
           <label>${this.t("name")}<input name=${`name${index}`} maxlength="191" required></label>
           <label>${this.t("quantity")}<input name=${`quantity${index}`} value="1" required></label>
           ${this.select(`unit${index}`,this.choices(["piece","g","kg","ml","l"]),"piece",false)}
-          <label>${this.t("amount")}<input type="number" step="1" name=${`total${index}`} required></label>
+          <label>${this.t("amount")}<input type="number" step="0.01" name=${`total${index}`} required></label>
           <label>${this.t("refund")}<input type="checkbox" name=${`refund${index}`}></label>
         </fieldset>`)}
       <button type="button" ?disabled=${this.manualLines >= 100} @click=${() => {this.manualLines++;}}>${this.t("add_line")}</button>
@@ -842,9 +755,9 @@ class BasketPanel extends LitElement {
           snooze_until:data.snooze_until,kinds:kinds.filter(kind => data[kind] === "on"),
         });
       }}>
-        <fieldset><legend>${this.t("recipients")}</legend>${entities.map(id => html`<label>${id}
+        <fieldset><legend>${this.t("recipients")}</legend>${entities.map(id => html`<label>${this.friendly(id)}
           <input type="checkbox" name=${id} .checked=${recipients.includes(id)}></label>`)}</fieldset>
-        ${scripts.length ? html`<fieldset><legend>${this.t("notify_scripts")}</legend>${scripts.map(id => html`<label>${id}
+        ${scripts.length ? html`<fieldset><legend>${this.t("notify_scripts")}</legend>${scripts.map(id => html`<label>${this.friendly(id)}
           <input type="checkbox" name=${id} .checked=${((settings.scripts ?? []) as string[]).includes(id)}></label>`)}</fieldset>` : nothing}
         <label>${this.t("grouped")}<input type="checkbox" name="grouped" .checked=${Boolean(settings.grouped)}></label>
         ${[["price_threshold","price",20,1000],["spending_threshold","spending",100,1000],["repeat_days","repeat_days",4,90],["coupon_days","coupon_days",1,30]].map(
@@ -890,7 +803,7 @@ class BasketPanel extends LitElement {
         const {ai, period} = this.formData(event);
         this.aiResult = await this.edit("explain", {entity:ai,period}, false) ?? null;
       }}>
-        ${this.select("ai",entities.map(id => ({id,name:id})),"",false)}
+        ${this.select("ai",entities.map(id => ({id,name:this.friendly(id)})),"",false)}
         ${this.select("period",this.choices(["week","month"]),"week",false)}
         <button>${this.t("ai_analysis")}</button>
       </form>
@@ -906,7 +819,8 @@ class BasketPanel extends LitElement {
     switch (this.view) {
       case "overview":
       case "analytics":
-        return html`
+        return html`${dashboard(this,result??{})}
+          ${this.view==="analytics"?html`<details><summary>${this.t("details")}</summary>
           ${this.table((result?.currency_totals ?? []) as Row[], ["currency","actual_paid","known_savings","receipts","average_basket","median_basket","incomplete"], {money:true,run:() => {}})}
           ${this.table((result?.expenditure ?? []) as Row[], ["currency","product_expenditure","analyzed_expenditure","excluded_expenditure","returns","unknown_lines"], {money:true,run:() => {}})}
           ${this.table((result?.reconciliation ?? []) as Row[], ["currency","reconciled","unreconciled"])}
@@ -916,74 +830,15 @@ class BasketPanel extends LitElement {
           ${this.view === "analytics" ? ["daily","weekly","monthly","annual"].map(key => html`
             <details><summary>${this.t(key)}</summary>${this.table((result?.[key] ?? []) as Row[], ["period","currency","actual_paid","receipts"], {money:true,run:() => {}})}</details>`) : nothing}
           ${this.view === "analytics" ? ["category","retailer","member","product","adjustments"].map(key => html`
-            <h3>${this.t(key)}</h3>${this.table((result?.[key] ?? []) as Row[], [key === "adjustments" ? "kind" : "target","currency","amount"], {money:true,run:() => {}})}`) : nothing}`;
-      case "receipts":
-        if (this.detail) return html`<section><button @click=${() => {this.detail = null;}}>${this.t("close")}</button>
-          <h3>${this.detail.purchased} · ${this.value(this.detail.total, "total", String(this.detail.currency ?? ""))}</h3>
-          <p>${[this.detail.account_name,this.detail.retailer,this.detail.store_name].filter(Boolean).join(" · ")}</p>
-          <p>${this.t(this.detail.complete ? "complete" : "incomplete")}</p>
-          ${this.detail.reconciliation ? this.table([{...(this.detail.reconciliation as Row),currency:this.detail.currency}],
-            ["status","difference","product_expenditure","deposits","returns"],{money:true,run:() => {}}) : nothing}
-          ${!this.detail.complete ? html`<button @click=${async () => {
-            const row = this.detail!;
-            await this.edit("retry_receipt",{account:row.account,external:row.external},false);
-            if (!this.error) await this.receipt(row);
-          }}>${this.t("retry")}</button>` : nothing}
-          ${!this.detail.document_html && !this.detail.document_pdf ? html`<p>${this.t("reconstructed")}</p>` : nothing}
-          ${this.table(((this.detail.items ?? []) as Row[]).map(row => ({...row,currency:this.detail?.currency})), ["name","quantity","unit","price","total","refund"], {money:true,action:"effective_rule",run:row => {this.editor = row; this.effective = null;}})}
-          ${this.editor?.id ? html`<form @submit=${async (event: SubmitEvent) => {
-            const values = this.formData(event);
-            if (values.effect === "inspect") {
-              this.effective = await this.edit("effective_rule",{item:this.editor?.id,purpose:values.purpose},false) ?? null;
-            } else {
-              await this.edit("rule",{scope:"item",target:this.editor?.id,purpose:values.purpose,
-                enabled:values.effect === "inherit" ? null : values.effect === "enabled"},false);
-              this.effective = await this.edit("effective_rule",{item:this.editor?.id,purpose:values.purpose},false) ?? null;
-            }
-          }}>
-            <strong>${this.editor.name}</strong>
-            ${this.select("purpose",this.choices(["spending","budgets","predictions","prices","todo","index","notifications","restricted"]),"spending",false)}
-            ${this.select("effect",this.choices(["inspect","enabled","excluded","inherit"]),"inspect",false)}
-            <button>${this.t("effective_rule")}</button>
-          </form>` : nothing}
-          ${this.effective ? this.table([this.effective],["purpose","included","scope","target"]) : nothing}
-          ${this.table((this.detail.adjustments ?? []) as Row[], ["kind","name","amount"])}
-          ${this.detail.document_pdf ? html`<details><summary>${this.t("original_pdf")}</summary>
-            <form @submit=${async (event: SubmitEvent) => {
-              const page = Number(this.formData(event).page_number);
-              const canvas = this.renderRoot.querySelector<HTMLCanvasElement>("#receipt-pdf");
-              const data = String(this.detail?.document_pdf ?? "");
-              if (!canvas || !data || this.busy) return;
-              this.busy = true;
-              this.error = false;
-              try {
-                const {renderPdf} = await import("./pdf");
-                this.pdfPages = await renderPdf(data,page,canvas);
-                canvas.hidden = false;
-              } catch { this.error = true; }
-              finally { this.busy = false; }
-            }}>
-              <label>${this.t("page_number")}<input name="page_number" type="number" value="1" min="1"
-                max=${this.pdfPages || 1} required></label>
-              <button>${this.t("render_pdf")}</button>
-              ${this.pdfPages ? html`<span>${this.pdfPages}</span>` : nothing}
-            </form>
-            <canvas id="receipt-pdf" hidden style="max-width:100%;height:auto"></canvas>
-            <button @click=${() => this.download(
-              Uint8Array.from(atob(String(this.detail?.document_pdf)), value => value.charCodeAt(0)),
-              "basketiq-receipt.pdf",
-            )}>${this.t("download_pdf")}</button>
-          </details>` : nothing}
-          ${this.detail.document_html ? html`<details><summary>${this.t("document_layout")}</summary>
-            <iframe title=${this.t("document_layout")} sandbox .srcdoc=${String(this.detail.document_html)} style="width:100%;height:24rem;border:0"></iframe>
-            <button @click=${() => {
-              this.download(String(this.detail?.document_html), "basketiq-receipt.html");
-            }}>${this.t("download_safe")}</button>
-          </details>` : nothing}
-          ${this.detail.document_text ? html`<details><summary>${this.t("document_text")}</summary><pre>${this.detail.document_text}</pre></details>` : nothing}</section>`;
-        return html`${this.manualForm()}${this.importForm()}${this.imageForm()}${this.table(data, ["purchased","account_name","retailer","total","complete"],
-          {money:true, action:"receipt", run:row => void this.receipt(row)})}`;
-      case "products":
+            <h3>${this.t(key)}</h3>${this.table(rows(result?.[key]).map(r=>({...r,target:this.lookup(key,r.target)})), [key === "adjustments" ? "kind" : "target","currency","amount"], {money:true,run:() => {}})}`) : nothing}</details>`:nothing}`;
+      case "receipts": return receiptView(this);
+      case "products":return html`${products(this,data)}${this.splitForm()}<details><summary>${this.t("mappings")}</summary>${this.mapping(data,true)}</details>`;
+      case "product_detail":return html`<section><h3>${this.selected?.canonical_name||this.selected?.name}</h3><small>${this.selected?.name}</small>
+        <div class="actions"><button @click=${()=>this.assign(this.selected!)}>${this.t("mapping")}</button>
+        ${this.selected?.canonical?html`<button @click=${()=>{this.scope="product";this.view="settings";this.editor={target:this.selected?.canonical};void this.load()}}>${this.t("rules")}</button>`:nothing}
+        ${this.directory.accounts?.some(r=>r.retailer==="biedronka"&&r.enabled)?html`<button @click=${()=>{this.priceBarcode=String(this.selected?.gtin??"");this.navigate("prices",this.filters)}}>${this.t("current_price")}</button>`:nothing}</div></section>
+        ${priceCharts(this,data)}${!data.length?html`<p>${this.t("insufficient_evidence")}</p>`:nothing}
+        ${this.splitForm()}<h3>${this.t("receipts")}</h3>${receiptList(this,rows(this.extra.purchases))}`;
       case "mapping": return this.mapping(data);
       case "categories": return html`
         <details><summary>${this.t("merge_category")}</summary>
@@ -996,12 +851,11 @@ class BasketPanel extends LitElement {
         ${this.catalogEditor("category")}
         ${this.table(this.directory.categories ?? [], ["name","parent","archived"], {action:"edit",run:row => {this.editor = {...row,kind:"category"};}})}
         ${this.catalogEditor("group")}
-        ${this.table(this.directory.groups ?? [], ["name","id"], {action:"edit",run:row => {this.editor = {...row,kind:"group"};}})}`;
-      case "coupons": return html`${this.couponFilter()}
-        ${this.table(data, ["title","status","start","end","kind"], {action:"coupon_link",run:row => {this.editor = row;}})}
-        ${this.editor ? html`<section><h3>${this.editor.title}</h3>
-          ${this.table((this.editor.matches ?? []) as Row[], ["scope","target"], {
-            action:"remove",run:row => void this.edit("coupon_link",{coupon:this.editor?.id,scope:row.scope,target:row.target,enabled:false})
+        ${this.table(this.directory.groups ?? [], ["name"], {action:"edit",run:row => {this.editor = {...row,kind:"group"};}})}`;
+      case "coupons": return html`${couponCards(this,data)}${this.couponFilter()}
+        ${this.editor ? html`<dialog id="coupon" @close=${()=>this.editor=null}><button @click=${()=>this.editor=null}>${this.t("close")}</button><h3>${this.editor.title}</h3>${this.error?html`<p role="alert" class="error">${this.t("failed")}</p>`:nothing}
+          ${this.table(rows(this.editor.matches).map(r=>({...r,key:r.target,target:this.lookup(String(r.scope),r.target)})), ["scope","target"], {
+            action:"remove",run:row => void this.edit("coupon_link",{coupon:this.editor?.id,scope:row.scope,target:row.key,enabled:false})
           })}
           ${Object.entries({product:"products",group:"groups",category:"categories"}).map(([scope, key]) => html`
             <form @submit=${(event: SubmitEvent) => {
@@ -1010,47 +864,10 @@ class BasketPanel extends LitElement {
             }}>
               ${this.select(scope,this.directory[key] ?? [],"",false)}<button>${this.t("coupon_link")}</button>
             </form>`)}
-        </section>` : nothing}`;
-      case "loyalty": return result ? this.table([result], ["card","balance"]) : html`<p>${this.t("empty")}</p>`;
-      case "prices": {
-        const accounts = (this.directory.accounts ?? []).filter(row => row.retailer === "biedronka");
-        return html`
-        ${accounts.length ? html`<details><summary>${this.t("current_price")}</summary>
-          <form @submit=${async (event: SubmitEvent) => {
-            const rows = await this.edit("product_search",this.formData(event),false);
-            this.priceProducts = (rows as unknown as Row[]) ?? [];
-          }}>
-            ${this.select("account",accounts,"",false)}
-            <label>${this.t("search")}<input name="query" maxlength="191" required></label>
-            <button>${this.t("product_search")}</button>
-          </form>
-          ${this.table(this.priceProducts,["name","ean","retailer_code"],{action:"current_price",run:row => {if (row.ean) this.priceBarcode = String(row.ean);}})}
-          <form @submit=${async (event: SubmitEvent) => {
-            this.priceResult = await this.edit("current_price",this.formData(event),false) ?? null;
-          }}>
-            ${this.select("account",accounts,"",false)}
-            <label>${this.t("store_name")}<input name="store" required maxlength="24"></label>
-            <label>${this.t("ean")}<input name="ean" .value=${this.priceBarcode} required inputmode="numeric" pattern="[0-9]{8,14}"></label>
-            <button>${this.t("current_price")}</button>
-          </form>
-          ${this.priceResult ? this.table([this.priceResult],["store","observed","currency","current","regular","promotional","available"],{money:true,run:() => {}}) : nothing}
-        </details>` : nothing}
-        <h3>${this.t("historical_prices")}</h3>
-        ${this.table(data, ["name","retailer","currency","unit","last_observed","last","min","max","median","average","change_percent","observations"],
-          {money:true,action:"history_price",run:row => {this.editor = row;}})}
-        ${this.editor?.history ? this.table((this.editor.history as Row[]).map(row => ({...row,currency:this.editor?.currency})),
-          ["date","price"],{money:true,run:() => {}}) : nothing}
-        <h3>${this.t("shrinkflation")}</h3>
-        ${this.shrinkage.length ? this.table(this.shrinkage,["name","status","unit","before","after","old_size","new_size","old_price","new_price"],
-          {action:"confirm_package",run:row => {this.editor = row;}}) : html`<p>${this.t("insufficient_evidence")}</p>`}
-        ${this.editor?.old_size ? html`<form @submit=${(event: SubmitEvent) => {
-          const {confirmed} = this.formData(event);
-          void this.edit("confirm_shrinkflation",{key:this.editor?.id,confirmed:confirmed === "on",filters:this.filters});
-        }}><label><input type="checkbox" name="confirmed" .checked=${this.editor.status === "confirmed_reduction"}>
-          ${this.t("confirm_replacement")}</label><button>${this.t("save")}</button></form>` : nothing}
-        <h3>${this.t("price_index")}</h3><p>${this.t("index_note")}</p>
-        ${this.table(this.indexResult, ["currency","reference_start","reference_end","index","coverage_percent","reference_products","comparable"])}`;
-      }
+        </dialog>` : nothing}`;
+      case "loyalty":return result?html`${this.table([result],["card","balance"])}<h3>${this.t("campaigns")}</h3>
+      <div class="cards">${rows(result.campaigns).map(r=>html`<section><h3>${r.name}</h3><p>${r.headline}</p>${this.t("balance")} · ${this.value(r.balance)}<small>${this.date(r.end_on)}</small></section>`)}</div>`:html`<p>${this.t("empty")}</p>`;
+      case "prices": return priceView(this,data);
       case "budgets": return this.budget(data);
       case "predictions": return html`<p>${this.t("model")}</p>
         ${this.table(data, ["name","unit","last_purchase","last_quantity","typical_interval_days","daily_consumption_estimate","next_purchase","suggested_quantity","status","confidence","purchase_days","seasonal_years"],
@@ -1065,68 +882,51 @@ class BasketPanel extends LitElement {
           <label>${this.t("interval")}<input name="interval" type="number" min="1" max="366"></label>
           <button>${this.t("save")}</button>
         </form>` : nothing}`;
-      case "suggestions": return html`${this.todoForm()}${this.automationForm()}<button class="primary" @click=${() => void this.edit("generate",{})}>${this.t("generate")}</button>
-        ${this.table(data, ["name","quantity","unit","predicted","status","destination","write_status","confidence"], {action:"edit",select:row => ["pending","accepted","snoozed"].includes(String(row.status)) ? String(row.id) : undefined,run:row => {this.editor = row;}})}
-        ${this.checked.size ? html`<form @submit=${(event: SubmitEvent) => {
-          const {status} = this.formData(event);
-          void this.edit("suggestions",{keys:[...this.checked],status});
-        }}>
-          ${this.select("status",this.choices(["accepted","rejected","added"]),"accepted",false)}
-          <button class="primary">${this.t("bulk_shopping")} (${this.checked.size})</button>
-        </form>` : nothing}
-        ${this.editor?.coupons ? html`<h3>${this.t("applicable_coupons")}</h3>
-          ${this.table(this.editor.coupons as Row[],["title","retailer","status","start","end"])}` : nothing}
-        ${this.editor && ["pending","accepted","snoozed"].includes(String(this.editor.status)) ? html`
-          <form @submit=${(event: SubmitEvent) => {
-            const values = this.formData(event);
-            void this.edit("suggestions",{keys:[this.editor?.id],name:values.name,quantity:values.quantity,status:values.status,...(values.todo_destination ? {destination:values.todo_destination} : {}),...(values.snooze ? {snooze:values.snooze} : {})});
-          }}>
-            <label>${this.t("name")}<input name="name" required maxlength="191" .value=${String(this.editor.name)}></label>
-            <label>${this.t("quantity")}<input name="quantity" required .value=${String(this.editor.quantity)}></label>
-            ${this.select("status", this.choices(["added","accepted","rejected","snoozed"]), "added", false)}
-            ${this.select("todo_destination",this.todoChoices())}
-            <label>${this.t("snoozed")}<input name="snooze" type="date"></label>
-            <button class="primary">${this.t("save")}</button>
-          </form>` : nothing}`;
-      case "settings": return html`${this.notificationForm()}
-        <button @click=${() => void this.action("export")}>${this.t("export")}</button>
+      case "shopping_items":return this.owned(result??{});
+      case "suggestions": return suggestionsView(this,data);
+      case "accounts":case "diagnostics":return accountCards(this);
+      case "database":return html`<section><button @click=${()=>void this.action("export")}>${this.t("export")}</button><p><a style="color:var(--link)" href="/config/integrations/integration/basketiq">${this.t("settings_ha")} →</a></p></section>`;
+      case "notifications":return this.notificationForm();
+      case "lists":return html`${this.todoForm()}${this.automationForm()}`;
+      case "intelligence":return Object.keys(this.hass.states).some(k=>k.startsWith("ai_task."))?html`${this.aiAnalysis()}${this.imageForm()}${this.mapping(data)}`:html`<p>${this.t("no_ai")}</p>`;
+      case "settings":return html`<p>${this.t("receipt_rule")}</p>
         <form @submit=${(event: SubmitEvent) => {
           const { enabled, ...values } = this.formData(event);
           void this.edit("rule", {...values,enabled:enabled === "inherit" ? null : enabled === "enabled"});
         }}>
-          ${this.select("scope", this.choices(["item","receipt","product","equivalent","category","account","retailer"]), "category", false)}
-          <label>${this.t("target")}<input name="target" required .value=${String(this.editor?.target ?? "")}></label>
+          ${this.select("scope", this.choices(["product","equivalent","category","account","retailer"]), this.scope||"category", false)}
+          ${this.select("target",this.targets(this.scope||"category"),String(this.editor?.target??""),false)}
           ${this.select("purpose", this.choices(["spending","budgets","frequency","inventory","predictions","todo","prices","index","notifications","restricted","ai"]), "spending", false)}
           ${this.select("enabled", this.choices(["enabled","excluded","inherit"]), "excluded", false)}
           <button class="primary">${this.t("save")}</button>
         </form>
-        ${this.table(data, ["scope","target","purpose","included"])}
-        <h3>${this.t("categories")}</h3>${this.table(this.directory.categories ?? [], ["id","name"])}
-        <h3>${this.t("products")}</h3>${this.table(this.directory.products ?? [], ["id","name"])}
-        <h3>${this.t("account")}</h3>${this.table(this.directory.accounts ?? [], ["id","name","retailer","member"])}`;
-      default:
-        return this.table((this.directory.freshness ?? []).map(row => ({...row,account:this.directory.accounts?.find(a => a.id === row.account)?.name ?? row.account})),
-          ["account","success","problem"]);
+        ${this.table(data.map(r=>({...r,target:this.lookup(String(r.scope),r.target)})), ["scope","target","purpose","included"])}`;
     }
   }
 
   render() {
-    const pageable = ["receipts","products","mapping","coupons","prices","predictions","suggestions","settings"].includes(this.view) && !this.detail;
-    return html`<header><ha-menu-button .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button><h1>BasketIQ</h1></header>
-      <nav aria-label="BasketIQ">${views.map(view => html`<button aria-current=${this.view === view ? "page" : "false"} @click=${() => this.navigate(view)}>${this.t(view)}</button>`)}</nav>
+    const pageable = ["receipts","products","product_detail","mapping","coupons","prices","predictions","suggestions","settings","intelligence","shopping_items"].includes(this.view) && !this.detail;
+    const top=sectionOf(this.view);
+    return html`<header><div><ha-menu-button .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button><img src="/basketiq_static/icon.png" alt=""><h1>BasketIQ</h1>
+      <nav aria-label="BasketIQ">${sections.map(view=>nav(this,view,true))}</nav>
+      <button title=${this.t("reload")} aria-label=${this.t("reload")} @click=${()=>void this.load(true)} ?disabled=${this.busy}>${icon("reload")}</button></div></header>
       <main aria-busy=${this.busy}>
-        <div class="actions"><h2>${this.t(this.view)}</h2><button @click=${() => void this.load()} ?disabled=${this.busy}>${this.t("refresh")}</button></div>
-        ${["receipts","products","mapping","prices","analytics","predictions"].includes(this.view) && !this.detail ? this.filtersForm() : nothing}
+        <div class="title"><h2>${this.t(top)}</h2>${["overview","analytics"].includes(this.view)?this.toolbar():nothing}
+        ${["overview","products"].includes(this.view)?this.quick():nothing}</div>
+        ${subnav(this)}
+        ${["receipts","products","mapping","prices","predictions"].includes(this.view)&&!this.detail?html`<details><summary>${this.t("filters")} · ${this.filters.start?this.date(this.filters.start):this.t("all_time")} ${this.filters.end?this.date(this.filters.end):""} ${this.filters.retailer?retailer(this.filters.retailer):""} ${this.filters.category?this.lookup("category",this.filters.category):""} ${this.filters.account?this.lookup("account",this.filters.account):""}</summary>${this.filtersForm()}</details>`:nothing}
+        ${this.mappingDialog()}
+        ${this.notice?html`<p role="status">${this.notice}</p>`:nothing}
         ${["coupons","loyalty"].includes(this.view) ? html`<form @change=${(event: Event) => {
           this.account = (event.target as HTMLSelectElement).value; this.offset = 0; void this.load();
-        }}>${this.select("account", this.directory.accounts ?? [], this.account, false)}</form>` : nothing}
+        }}>${this.select("account", (this.directory.accounts ?? []).filter(r=>r.retailer!=="manual"),this.account,false)}</form>` : nothing}
         ${this.error ? html`<p class="error" role="alert">${this.t("failed")}</p>` : nothing}
         ${this.busy ? html`<p role="status">${this.t("loading")}</p>` : nothing}
         ${this.aiPending ? html`<button @click=${() => void this.hass.callWS({type:"basketiq/edit",operation:"cancel_ai",data:{}})}>${this.t("cancel_ai")}</button>` : nothing}
         ${!this.busy || this.result ? this.content() : nothing}
-        ${pageable ? html`<div class="actions">
+        ${pageable && (this.offset>0||rows(this.result).length>=25||rows(this.extra.purchases).length>=25||rows((this.result as Row)?.items).length>=25) ? html`<div class="actions">
           <button ?disabled=${!this.offset || this.busy} @click=${() => {this.offset -= 25; void this.load();}}>${this.t("previous")}</button>
-          <button ?disabled=${!Array.isArray(this.result) || this.result.length < 25 || this.busy} @click=${() => {this.offset += 25; void this.load();}}>${this.t("next")}</button>
+          <button ?disabled=${(this.view==="product_detail"?rows(this.extra.purchases):rows(this.result)).length < 25 && rows((this.result as Row)?.items).length<25 || this.busy} @click=${() => {this.offset += 25; void this.load();}}>${this.t("next")}</button>
         </div>` : nothing}
       </main>`;
   }

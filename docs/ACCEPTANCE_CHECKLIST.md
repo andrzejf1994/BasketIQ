@@ -3,6 +3,9 @@
 | Area | State | Acceptance exercise |
 | --- | --- | --- |
 | Household and retailer adapters | Development-tested · live verification required | Configure authorized accounts. Confirm identity, history coverage, refunds, reauthentication, loyalty and activation behavior for each retailer and locale. |
+| v0.3.0 visual review | Synthetic browser checks · approval pending | Check all seven sections at 390, 768 and 1440 px in both themes. Filter by period and store, open a chart bar, inspect a receipt, select a product and review its mapping and price chart. |
+| Polish defaults | Development-tested · user review pending | Switch HA between English and Polish. Confirm that seeded terms stay Polish and customized categories, products and assignments keep their original names. Verify a zł budget after saving and reopening. |
+| Account refresh | Synthetic checks · live review pending | Compare panel reload with an explicit account synchronization. Inspect last feature successes, partial errors and retry deadlines without changing other accounts. |
 | Panel and permissions | Development-tested · user acceptance pending | Open the administrator panel in English and Polish on desktop and mobile. Check non-admin WebSocket and Assist rejection. |
 | Receipts and imports | Development-tested · live document fixtures required | Open Lidl HTML, download the sanitized layout, preview and download an embedded PDF, and inspect a labeled reconstructed receipt. Repeat a balanced import and reject a mismatched one. |
 | Ranking, corrections and splitting | Development-tested | Compare ranked evidence, approve a mapping, split selected lines, check prices and recurrence, then undo from split history. Exercise the explicit option to move all past and future matches for selected retailer codes. |

@@ -25,6 +25,8 @@ class Filters(TypedDict, total=False):
     minimum: int
     maximum: int
     search: str
+    retailer_product: str
+    label: str
 
 
 PURPOSES = (
@@ -165,11 +167,31 @@ def line_conditions(filters: Filters):
             yield column.in_(sa.select(descendants(filters[field]).c.id))
         elif field in filters:
             yield column == filters[field]
+    if "retailer_product" in filters:
+        yield s.items.c.product == filters["retailer_product"]
+    if "label" in filters:
+        yield s.items.c.name == filters["label"]
     if search := filters.get("search"):
-        yield sa.func.lower(s.items.c.name).contains(search.lower(), autoescape=True)
+
+        def folded(column):
+            value = sa.func.lower(column)
+            # SQLite lower() is ASCII-only by default.
+            for upper in "ĄĆĘŁŃÓŚŹŻ":
+                if upper.lower() in search.lower():
+                    value = sa.func.replace(value, upper, upper.lower())
+            return value
+
+        yield sa.or_(
+            *(
+                folded(column).contains(search.lower(), autoescape=True)
+                for column in (s.items.c.name, s.canonical.c.name)
+            )
+        )
 
 
-LINE_FILTERS = frozenset(("category", "product", "equivalent", "search"))
+LINE_FILTERS = frozenset(
+    ("category", "product", "equivalent", "search", "retailer_product", "label")
+)
 
 
 class Catalog:
@@ -177,7 +199,7 @@ class Catalog:
         self.db = db
 
     async def seed_categories(self):
-        defaults = {
+        legacy = {
             "food": ("Food", None),
             "dairy": ("Dairy", "food"),
             "meat": ("Meat and cold cuts", "food"),
@@ -198,12 +220,104 @@ class Catalog:
             "pets": ("Pets", None),
             "other": ("Other", None),
         }
+        defaults = {
+            "food": ("Żywność", None),
+            "dairy": ("Nabiał i jaja", "food"),
+            "meat": ("Mięso i wędliny", "food"),
+            "bakery": ("Pieczywo", "food"),
+            "vegetables": ("Warzywa", "food"),
+            "fruit": ("Owoce", "food"),
+            "dry_goods": ("Produkty sypkie", "food"),
+            "prepared": ("Produkty gotowe", "food"),
+            "snacks": ("Przekąski", "food"),
+            "sweets": ("Słodycze", "food"),
+            "beverages": ("Napoje", None),
+            "alcohol": ("Alkohol", "beverages"),
+            "hygiene": ("Higiena osobista", None),
+            "cosmetics": ("Kosmetyki", None),
+            "cleaning": ("Chemia gospodarcza", None),
+            "laundry": ("Pranie", None),
+            "paper": ("Artykuły papierowe", None),
+            "pets": ("Zwierzęta", None),
+            "other": ("Inne", None),
+            "fish": ("Ryby i owoce morza", "food"),
+            "frozen": ("Mrożonki", "food"),
+            "seasoning": ("Przyprawy i sosy", "food"),
+            "housekeeping": ("Sprzątanie", "cleaning"),
+            "dishes": ("Mycie naczyń", "cleaning"),
+            "care": ("Pielęgnacja", None),
+            "home": ("Dom i ogród", None),
+            "clothing": ("Odzież i obuwie", None),
+            "health": ("Zdrowie", None),
+            "electronics": ("Elektronika", None),
+            "unclassified": ("Niesklasyfikowane", None),
+        }
+        groups = dict(
+            milk="Mleko",
+            bread="Chleb",
+            eggs="Jaja",
+            butter="Masło",
+            cheese="Ser żółty",
+            cold_cuts="Wędlina",
+            toilet_paper="Papier toaletowy",
+            washing_powder="Proszek do prania",
+        )
         async with self.db.transaction() as conn:
-            if await conn.scalar(sa.select(s.categories.c.id).limit(1)):
-                return
+            from .imports import MANUAL
+
+            for table, generated_id in ((s.accounts, MANUAL), (s.retailers, "manual")):
+                await conn.execute(
+                    table.update()
+                    .where(table.c.id == generated_id, table.c.name == "Manual")
+                    .values(name="Zakupy ręczne")
+                )
+            current = {
+                row["id"]: row
+                for row in await rows(
+                    conn,
+                    sa.select(
+                        s.categories,
+                        s.category_options.c.parent,
+                        s.category_options.c.archived,
+                    ).outerjoin(
+                        s.category_options, s.category_options.c.id == s.categories.c.id
+                    ),
+                )
+            }
+            names = {
+                row["name"].strip().casefold(): key for key, row in current.items()
+            }
+            # Generated IDs are stable. Never rename UUID records or reparent an existing tree.
+            migrate = not any(key in current for key in defaults.keys() - legacy.keys())
+            if not current:
+                defaults.update(
+                    beverages=("Napoje", "food"), laundry=("Pranie", "cleaning")
+                )
             for key, (name, parent) in defaults.items():
+                if name.casefold() in names:
+                    continue
+                if key in current:
+                    row = current[key]
+                    if (
+                        migrate
+                        and row["archived"] is False
+                        and legacy.get(key) == (row["name"], row["parent"])
+                    ):
+                        await put(conn, s.categories, key, name=name)
+                    continue
+                if parent and parent not in current:
+                    parent = names.get(defaults[parent][0].casefold())
                 await put(conn, s.categories, key, name=name)
                 await put(conn, s.category_options, key, parent=parent, archived=False)
+                names[name.casefold()] = key
+            existing = await rows(conn, s.groups.select())
+            for key, name in groups.items():
+                if not any(
+                    row["id"] == key
+                    or row["name"].strip().casefold() == name.casefold()
+                    for row in existing
+                ):
+                    await put(conn, s.groups, key, name=name)
 
     async def receipts(self, filters: Filters, limit: int, offset: int, sort: str):
         listing = s.receipts.alias("receipt_listing")
@@ -216,6 +330,15 @@ class Catalog:
         query = (
             sa.select(
                 listing,
+                sa.select(sa.func.count())
+                .select_from(s.items)
+                .where(s.items.c.receipt == receipt.id)
+                .scalar_subquery()
+                .label("item_count"),
+                sa.select(s.stores.c.name)
+                .where(s.stores.c.id == receipt.store)
+                .scalar_subquery()
+                .label("store_name"),
                 s.accounts.c.name.label("account_name"),
                 s.accounts.c.retailer,
                 s.accounts.c.member,
@@ -235,8 +358,13 @@ class Catalog:
         async with self.db.transaction() as conn:
             return await rows(conn, query.limit(limit).offset(offset))
 
-    async def products(self, filters: Filters, limit: int, offset: int, unmapped: bool):
+    async def products(
+        self, filters: Filters, limit: int, offset: int, unmapped: bool, sort="newest"
+    ):
+        from .finance import signed_amount
+
         columns = (
+            s.receipts.c.currency,
             s.items.c.product,
             s.items.c.name,
             s.items.c.gtin,
@@ -251,17 +379,58 @@ class Catalog:
                 *columns,
                 sa.func.min(s.items.c.id).label("sample_item"),
                 sa.func.count().label("occurrences"),
+                sa.func.count(
+                    sa.distinct(sa.case((included("frequency"), s.receipts.c.id)))
+                ).label("visits"),
+                sa.func.max(s.receipts.c.purchased).label("last_purchase"),
+                sa.func.max(
+                    sa.case(
+                        (
+                            sa.func.length(s.products.c.image) <= 150000,
+                            s.products.c.image,
+                        )
+                    )
+                ).label("image"),
+                sa.func.sum(sa.case((included("spending"), signed_amount()))).label(
+                    "amount"
+                ),
             )
-            .select_from(line_source())
+            .select_from(
+                line_source().outerjoin(
+                    s.products, s.items.c.product == s.products.c.id
+                )
+            )
             .where(*receipt_conditions(filters), *line_conditions(filters))
         )
         if unmapped:
             query = query.where(s.canonical.c.id.is_(None))
         async with self.db.transaction() as conn:
-            return await rows(
+            records = await rows(
                 conn,
-                query.group_by(*columns).order_by(*columns).limit(limit).offset(offset),
+                query.group_by(*columns)
+                .order_by(
+                    {
+                        "newest": sa.desc("last_purchase"),
+                        "oldest": sa.asc("last_purchase"),
+                        "frequent": sa.desc("visits"),
+                        "highest": sa.desc("amount"),
+                    }[sort],
+                    *columns,
+                )
+                .limit(limit)
+                .offset(offset),
             )
+
+        for row in records:
+            # Never initiate a remote image request from purchase history.
+            if not re.fullmatch(
+                r"data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+",
+                row.get("image") or "",
+            ):
+                row.pop("image", None)
+            if row["amount"] is not None:
+                row["amount"] = int(row["amount"])
+        return records
 
     async def directory(self):
         async with self.db.transaction() as conn:

@@ -131,8 +131,14 @@ def parse(source, format):
 async def import_receipts(db, purchases):
     inserted = 0
     async with db.transaction() as conn:
-        await put(conn, s.retailers, "manual", name="Manual")
-        await put(conn, s.accounts, MANUAL, retailer="manual", name="Manual")
+        if not await conn.scalar(
+            sa.select(s.retailers.c.id).where(s.retailers.c.id == "manual")
+        ):
+            await put(conn, s.retailers, "manual", name="Zakupy ręczne")
+        if not await conn.scalar(
+            sa.select(s.accounts.c.id).where(s.accounts.c.id == MANUAL)
+        ):
+            await put(conn, s.accounts, MANUAL, retailer="manual", name="Zakupy ręczne")
         for receipt, fingerprint in purchases:
             existing = await conn.scalar(
                 sa.select(s.receipts.c.fingerprint).where(

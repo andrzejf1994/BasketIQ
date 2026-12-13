@@ -10,3 +10,10 @@
 - AI Task is optional. Queued rows retain progress across restart and use one provider request per scheduler tick. Cancelled in-flight output is discarded when it returns. Individual fallback is used after unsupported or incomplete batch responses. Image drafts and provider-specific acceptance require a compatible live AI Task entity.
 
 - The reported live Biedronka failure has not been reproduced. When it recurs, download diagnostics from that account. The synchronization report contains sanitized exception codes, HTTP status, stages, timings and retry deadlines. Enable DEBUG for `custom_components.basketiq.core.sync` to see stage timing in the logs.
+
+## Visual review
+
+- Synthetic browser fixtures exercise the bundle outside the live Home Assistant shell. Verify the actual host theme, timezone, sidebar, external list providers, AI output and activation on authorized accounts.
+- Images require local embedded raster data. The panel never loads remote purchase images. Retailer names identify stores. The normalized coupon model has titles and validity data, with no separate verified artwork or description field.
+- Product rankings group matching retailer labels and identifiers within a currency. Historical charts use up to 30 observations per series. Only comparable quantities with a known effective amount are charted. The catalog selector retains its existing 500-product limit. Period comparisons are limited to one year.
+- AI output depends on the selected provider. Existing catalog names are matched locally and manual approval is still required. Existing user-supplied names and ambiguous legacy records remain unchanged.

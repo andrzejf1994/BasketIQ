@@ -283,3 +283,66 @@ async def test_ai_receipt_draft_is_validated_without_committing():
         provider.await_args.kwargs["attachments"][0]["media_content_type"]
         == "image/png"
     )
+
+
+@pytest.mark.asyncio
+async def test_polish_upgrade_and_catalog_search(tmp_path):
+    from custom_components.basketiq.ai import POLISH_LABELS, prefer_existing
+
+    db = await Store.open({"engine": "sqlite"}, tmp_path / "upgrade.db")
+    try:
+        catalog = Catalog(db)
+        await catalog.edit("category", "Food", "food")
+        await catalog.edit("category", "Dairy", "dairy", parent="food")
+        await catalog.edit("category", "My bread", "bakery", parent="food")
+        await catalog.edit("category", "Fruit", "fruit", parent="food", archived=True)
+        custom = await catalog.edit("category", "Dairy")
+        group = await catalog.edit("group", "mleko")
+        product = await catalog.edit(
+            "product", "Mleko pełne", category="dairy", equivalent=group
+        )
+        await catalog.seed_categories()
+        state = await db.snapshot()
+        await catalog.seed_categories()
+        assert await db.snapshot() == state
+        directory = await catalog.directory()
+        names = {r["id"]: r["name"] for r in directory["categories"]}
+        assert names["food"] == "Żywność"
+        assert names["dairy"] == "Nabiał i jaja"
+        assert names["bakery"] == "My bread"
+        assert names["fruit"] == "Fruit"
+        assert names[custom] == "Dairy"
+        assert [
+            r["id"] for r in directory["groups"] if r["name"].casefold() == "mleko"
+        ] == [group]
+        assert "Masło" in {r["name"] for r in directory["groups"]}
+        assert "Polish" in POLISH_LABELS
+        async with db.transaction() as conn:
+            match = await prefer_existing(
+                conn,
+                dict(
+                    normalized_name="mleko pełne",
+                    category="Dairy",
+                    group="Milk",
+                ),
+            )
+            assert match == dict(
+                normalized_name="Mleko pełne", category="Nabiał i jaja", group="mleko"
+            )
+        await import_receipts(
+            db,
+            parse(
+                '[{"external":"1","purchased":"2026-01-02","currency":"PLN","total":429,"items":[{"name":"ML 1L","quantity":"1","unit":"l","total":429}]}]',
+                "json",
+            ),
+        )
+        await catalog.assign([("item", uid(uid(MANUAL, "1"), 0), product)])
+        (line,) = await catalog.products({"search": "mleko"}, 25, 0, False, "highest")
+        assert line["amount"] == 429 and line["name"] == "ML 1L"
+        (receipt,) = await catalog.receipts({"search": "mleko"}, 25, 0, "newest")
+        assert receipt["item_count"] == 1 and receipt["total"] == line["amount"]
+        (series,) = await Purchases(db).prices({"product": product})
+        assert series["history"][0]["price"] == dict(numerator=429, denominator=1)
+        assert series["history"][0]["external"] == "1"
+    finally:
+        await db.close()

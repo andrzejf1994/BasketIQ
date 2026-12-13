@@ -167,6 +167,57 @@ async def test_lifecycle(tmp_path):
                 return_response=True,
             )
             assert response == {"receipts": []}
+
+            async def panel_read(view, **kwargs):
+                admin.reset_mock()
+                query(
+                    hass,
+                    admin,
+                    dict(
+                        id=20,
+                        view=view,
+                        filters={},
+                        sort="newest",
+                        limit=25,
+                        offset=0,
+                        **kwargs,
+                    ),
+                )
+                await hass.async_block_till_done(wait_background_tasks=True)
+                admin.send_error.assert_not_called()
+                return admin.send_result.call_args.args[1]
+
+            directory = await panel_read("directory")
+            row = next(
+                row for row in directory["accounts"] if row["id"] == account.unique_id
+            )
+            assert row["sync"]["features"]["receipts"]["last_success"]
+            assert "password" not in str(directory)
+            assert (await panel_read("shopping_items"))["entity"].startswith("todo.")
+            assert (await panel_read("upcoming"))["coupons"] == []
+            from custom_components.basketiq.database.imports import (
+                MANUAL,
+                import_receipts,
+                parse,
+            )
+
+            await import_receipts(
+                home.runtime_data.db,
+                parse(
+                    '[{"external":"panel-test","purchased":"2026-07-12","currency":"PLN","total":698,"items":[{"name":"MLEKO","quantity":"2","unit":"l","total":698}]}]',
+                    "json",
+                ),
+            )
+            receipt = await panel_read("receipt", account=MANUAL, external="panel-test")
+            assert receipt["items"][0]["paid"] == 698
+            assert receipt["items"][0]["effective_price"] == {
+                "numerator": 349,
+                "denominator": 1,
+            }
+            assert (await panel_read("products"))[0]["amount"] == 698
+            assert (await panel_read("overview"))["currency_totals"][0][
+                "actual_paid"
+            ] == 698
             refresh_id = er.async_get(hass).async_get_entity_id(
                 "button", "basketiq", f"{account.unique_id}_refresh"
             )

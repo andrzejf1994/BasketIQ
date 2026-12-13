@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.0 • Unreleased · visual review
+
+- Organize the Lit panel into seven bilingual sections with accessible local charts, responsive layouts, period filters and receipt drill-downs.
+- Search original or mapped names, compare historical unit prices by retailer and inspect mappings from purchases. Keep live price checks separate.
+- Present coupon eligibility, loyalty campaigns, shopping suggestions, native To-do items and per-account synchronization diagnostics in context.
+- Seed Polish catalog and purchasing group names, migrate unchanged English defaults and request Polish classifications. Retain source labels and approved assignments.
+- Enter budget, manual receipt and filter amounts in major currency units. Storage and import formats remain unchanged.
+
 ## v0.2.3 development pre-release
 
 - Track receipt, coupon and loyalty synchronization independently. Preserve the last successful data and expose sanitized stage failures, HTTP status, timings and retry deadlines.

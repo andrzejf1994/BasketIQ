@@ -49,6 +49,8 @@ async def test_storage(kind, tmp_path):
         await catalog.seed_categories()
         product = await catalog.edit("product", "Tea", category="dry_goods")
         await catalog.assign([("retailer_product", uid("rossmann", "42"), product)])
+        (ranked,) = await catalog.products({"search": "tea"}, 10, 0, False, "frequent")
+        assert ranked["occurrences"] == 2 and ranked["amount"] is None
         assert len(await catalog.receipts({"category": "food"}, 20, 0, "newest")) == 2
         (line,) = await catalog.split_items(product, 1, 0)
         assert (await catalog.similarity(line["id"]))[0]["id"] == product

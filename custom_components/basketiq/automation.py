@@ -123,7 +123,7 @@ async def deliver(hass, home, kind, claim):
 
 async def send(hass, home, settings, counts):
     now = dt_util.now()
-    language = hass.config.language.startswith("pl")
+
     entities = settings.get("entities") or [settings.get("entity")]
     for entity in dict.fromkeys([*entities, *settings.get("scripts", [])]):
         if not entity or not hass.states.get(entity):
@@ -148,9 +148,7 @@ async def send(hass, home, settings, counts):
                     kind=f"delivery_{kind}",
                     stamp=stamp(),
                 )
-                lines.append(
-                    LABELS[kind][language] + (f" ({count})" if count > 1 else "")
-                )
+                lines.append(LABELS[kind][1] + (f" ({count})" if count > 1 else ""))
         if lines:
             message = "BasketIQ · " + "\n".join(lines)
             domain = entity.split(".")[0]

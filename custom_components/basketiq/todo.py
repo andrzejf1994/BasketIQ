@@ -24,7 +24,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class ShoppingList(TodoListEntity):
     _attr_unique_id = "basketiq_household_shopping"
-    _attr_name = "BasketIQ"
+    _attr_name = "Lista zakupów"
     _attr_should_poll = False
     _attr_supported_features = (
         TodoListEntityFeature.CREATE_TODO_ITEM

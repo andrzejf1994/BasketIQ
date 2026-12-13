@@ -1,6 +1,10 @@
 # Development status · 2026-12-13
 
-Branch `work` started clean at `2c283a1`, the partial phase 3–5 implementation. Its parent is the recovered phase 1–2 revision `2f1172c`. The current development changes are in the working tree.
+v0.2.3 is the published development pre-release. Its synchronization checks passed on GitHub, including Hassfest and configured HACS checks. The reported retailer-side Biedronka failure still needs an authorized reproduction.
+
+## v0.3.0 visual review
+
+The `frontend-redesign` branch contains the new seven-section panel and compiled assets. Local synthetic tests cover Polish default migration, mapped search, receipt reconciliation and price history, HA WebSocket reads, theme switching and browser navigation. Approval, live Home Assistant review and retailer checks remain pending. No deployment or release is planned before approval.
 
 ## Functional acceptance build
 
@@ -12,11 +16,11 @@ Branch `work` started clean at `2c283a1`, the partial phase 3–5 implementation
 
 | Current development check | Result |
 | --- | --- |
-| Backend | 30 passed, 3 external parametrizations skipped by default, 7 warnings. Includes isolated Home Assistant and native external To-do service coverage. |
-| Frontend | TypeScript/Vite production build and mobile Chromium smoke test passed. The browser test covers receipt viewing and pagination, PDF rendering, Biedronka lookup and split form submission. |
+| Backend | 50 passed, 3 external cases skipped by default, 12 warnings. The external cases passed individually. |
+| Frontend | TypeScript, Vite and Chromium passed. Synthetic screenshots cover nine views at 390, 768 and 1440 px in light and dark themes. |
 | Static analysis | Ruff check and formatting, configured mypy (two files), Git whitespace checks passed. |
-| Integration validation | Official Hassfest reported 1 integration and 0 invalid. The local Marketplace parser passed in pytest. |
-| Portable storage | Revision 11 passed on SQLite, PostgreSQL 17 Alpine, MariaDB 11 and MySQL 8.4 with isolated loopback databases. The expanded storage suite passed separately on each engine. The MySQL rerun used a disposable memory-backed data directory and reduced test-only InnoDB settings after the default container exited. |
+| Integration validation | Local Marketplace parser passed. Hassfest and configured HACS passed for v0.2.3. No redesign release qualification. |
+| Portable storage | Revision 12 passed on SQLite, PostgreSQL 17, MariaDB 11 and MySQL 8.4 including the new product query. The MySQL retry used the same image filesystem flattened to fit Docker storage. |
 
 Authorized retailer accounts, selected To-do and AI providers, and user functional acceptance remain pending. See [functional acceptance](ACCEPTANCE_CHECKLIST.md) and [known limitations](KNOWN_LIMITATIONS.md).
 

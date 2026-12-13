@@ -3,6 +3,8 @@
 import asyncio
 import json
 from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 
 import probatio as vol
@@ -18,8 +20,8 @@ from .const import DOMAIN
 from .core.receipt_document import extract, layout, pdf
 from .core.reconcile import reconcile
 from .database import schema as s
-from .database.catalog import PURPOSES, SCOPES, Catalog
-from .database.finance import Finance
+from .database.catalog import PURPOSES, SCOPES, Catalog, line_source
+from .database.finance import Finance, rational, signed_amount
 from .database.imports import import_receipts, parse
 from .database.offers import Offers
 from .database.purchases import Purchases, normalized
@@ -44,10 +46,12 @@ FILTERS = vol.Schema(
                 "category",
                 "equivalent",
                 "product",
+                "retailer_product",
             )
         },
         vol.Optional("currency"): CURRENCY,
         vol.Optional("search"): TEXT,
+        vol.Optional("label"): TEXT,
         vol.Optional("start"): vol.All(str, date.fromisoformat, date.isoformat),
         vol.Optional("end"): vol.All(str, date.fromisoformat, date.isoformat),
         vol.Optional("minimum"): MONEY,
@@ -82,6 +86,8 @@ async def run_ai(hass, home, function, **data):
                 "shrinkflation",
                 "todo_destinations",
                 "overview",
+                "upcoming",
+                "shopping_items",
                 "directory",
                 "receipts",
                 "receipt",
@@ -102,7 +108,9 @@ async def run_ai(hass, home, function, **data):
         vol.Optional("filters", default={}): FILTERS,
         vol.Optional("account"): KEY,
         vol.Optional("external"): TEXT,
-        vol.Optional("sort", default="newest"): vol.In(("newest", "oldest", "highest")),
+        vol.Optional("sort", default="newest"): vol.In(
+            ("newest", "oldest", "highest", "frequent", "increase", "decrease")
+        ),
         vol.Optional("limit", default=25): vol.All(int, vol.Range(min=1, max=100)),
         vol.Optional("offset", default=0): vol.All(
             int, vol.Range(min=0, max=1_000_000)
@@ -122,6 +130,13 @@ async def query(hass, connection, msg):
     filters = msg["filters"]
     limit, offset = msg["limit"], msg["offset"]
     try:
+        if msg.get("sort", "newest") not in {"newest", "highest", "oldest"} and not (
+            view in ("products", "mapping")
+            and msg["sort"] == "frequent"
+            or view == "prices"
+            and msg["sort"] in ("increase", "decrease")
+        ):
+            raise ValueError("Invalid sort for this view")
         if view == "ai_queue":
             async with db.transaction() as conn:
                 queue = await rows(
@@ -166,6 +181,67 @@ async def query(hass, connection, msg):
             }
         elif view == "directory":
             result = await Catalog(db).directory()
+            for row in result["accounts"]:
+                account = runtime.get("accounts", {}).get(row["id"])
+                row["enabled"] = bool(account and account.enabled)
+                if account:
+                    row["activation"] = account.sync.client.caps.activation
+                    row["sync"] = account.sync.report
+                    row["busy"] = account.sync.lock.locked()
+        elif view == "shopping_items":
+            async with db.transaction() as conn:
+                result = {
+                    "entity": getattr(home.shopping_list, "entity_id", None),
+                    "items": await rows(
+                        conn,
+                        s.todo_items.select()
+                        .order_by(
+                            s.todo_items.c.status.desc(),
+                            s.todo_items.c.created.desc(),
+                            s.todo_items.c.id,
+                        )
+                        .offset(offset)
+                        .limit(limit),
+                    ),
+                }
+        elif view == "upcoming":
+            today = dt_util.now().date()
+            coupons = s.coupons.c
+            offers = (
+                sa.select(
+                    coupons.account, coupons.title, coupons.end, s.accounts.c.retailer
+                )
+                .join(s.accounts)
+                .where(
+                    coupons.status.in_(("active", "available")),
+                    coupons.end >= today.isoformat(),
+                    coupons.end < (today + timedelta(days=8)).isoformat(),
+                )
+                .order_by(coupons.end)
+            )
+            for key, column in [
+                ("account", coupons.account),
+                ("retailer", s.accounts.c.retailer),
+            ]:
+                if key in filters:
+                    offers = offers.where(column == filters[key])
+            async with db.transaction() as conn:
+                result = {
+                    "coupons": await rows(conn, offers.limit(5)),
+                    "suggestions": await rows(
+                        conn,
+                        sa.select(
+                            s.suggestions.c.name,
+                            s.suggestions.c.predicted,
+                            s.suggestions.c.quantity,
+                            s.suggestions.c.unit,
+                        )
+                        .where(s.suggestions.c.status.in_(("pending", "accepted")))
+                        .order_by(s.suggestions.c.predicted)
+                        .limit(5),
+                    ),
+                }
+
         elif view == "receipts":
             result = await Catalog(db).receipts(filters, limit, offset, msg["sort"])
         elif view == "receipt":
@@ -192,12 +268,45 @@ async def query(hass, connection, msg):
                     result["document_html"] = await hass.async_add_executor_job(
                         layout, raw
                     )
+            if result:
+                async with db.transaction() as conn:
+                    lines = await rows(
+                        conn,
+                        sa.select(
+                            s.items.c.id,
+                            s.canonical.c.id.label("canonical"),
+                            s.canonical.c.name.label("canonical_name"),
+                            signed_amount().label("paid"),
+                            s.line_discounts.c.amount.label("allocated"),
+                        )
+                        .select_from(line_source())
+                        .where(s.items.c.receipt == result["id"]),
+                    )
+                by_id = {row["id"]: row for row in lines}
+                for item in result["items"]:
+                    item.update(by_id.get(item["id"], {}))
+                    try:
+                        quantity = Decimal(
+                            (item.get("quantity") or "0").replace(",", ".")
+                        )
+                    except InvalidOperation:
+                        continue
+                    if (
+                        item.get("paid") is not None
+                        and quantity.is_finite()
+                        and 0 < quantity <= 1000000
+                        and quantity.as_tuple().exponent >= -9
+                    ):
+                        item["effective_price"] = rational(
+                            Fraction(item["paid"]) / Fraction(quantity)
+                        )
+
             for item in result.get("items", ()):
                 item.pop("image", None)
                 item.pop("link", None)
         elif view in ("products", "mapping"):
             result = await Catalog(db).products(
-                filters, limit, offset, view == "mapping"
+                filters, limit, offset, view == "mapping", msg["sort"]
             )
         elif view == "overview":
             finance = Finance(db)
@@ -246,6 +355,22 @@ async def query(hass, connection, msg):
                 if view == "prices"
                 else purchases.predictions(today, filters)
             )
+            if view == "prices" and msg["sort"] in ("increase", "decrease"):
+
+                def change(row):
+                    value = row["change_percent"]
+                    return (
+                        Fraction(value["numerator"], value["denominator"])
+                        if value
+                        else 0
+                    )
+
+                sign = 1 if msg["sort"] == "increase" else -1
+                result = sorted(
+                    (r for r in result if sign * change(r) > 0),
+                    key=change,
+                    reverse=sign > 0,
+                )
             result = result[offset : offset + limit]
         elif view == "loyalty":
             result = await db.loyalty(msg["account"])

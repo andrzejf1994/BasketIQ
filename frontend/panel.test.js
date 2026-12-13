@@ -91,6 +91,8 @@ const checks = [
   !root.querySelector("#receipt-pdf").hidden,
   root.querySelector("#receipt-pdf").getContext("2d").getImageData(25,340,1,1).data[0] === 0,
 ];
+click("Produkty");
+await tick();
 click("Ceny");
 await tick();
 const lookup = root.querySelector('input[name="ean"]').form;
@@ -118,9 +120,20 @@ checks.push(seen.some(msg => msg.operation === "split" && msg.data.destination =
 document.body.dataset.result = checks.every(Boolean) ? "pass" : JSON.stringify(checks);
 </script>`;
 
-test("Polish mobile panel, receipt rendering, current price and split submission", async () => {
+test("Responsive bilingual dashboard, filters, charts, receipt PDF, prices, budget and splitting", async () => {
   const assetDir = new URL("../custom_components/basketiq/frontend/", import.meta.url);
   const server = createServer(async (request, response) => {
+    if(request.url==="/preview.js"){
+      response.setHeader("Content-Type","text/javascript");
+      response.end(await readFile(new URL("preview.js",import.meta.url)));return;
+    }
+    if(request.url==="/visual"){
+      response.setHeader("Content-Type","text/html");
+      response.end(`<!doctype html><meta charset="utf-8"><body style="margin:0"><script type=module>
+        import "/basketiq_static/panel.js";import {preview} from "/preview.js";
+        window.p=document.createElement("basketiq-panel");window.seen=preview(p);p.updateComplete.then(()=>window.root=p.shadowRoot);
+      </script>`);return;
+    }
     const asset = /^\/basketiq_static\/((?:assets\/)?[\w.-]+\.js)$/.exec(request.url)?.[1];
     if (asset) {
       try {
@@ -171,6 +184,62 @@ test("Polish mobile panel, receipt rendering, current price and split submission
       expression:"document.body?.dataset.result", returnByValue:true,
     })).result.value);
     assert.equal(result, "pass");
+    await command("Page.navigate",{url:`http://127.0.0.1:${server.address().port}/visual`});
+    const evaluate=async expression=>{
+      const response=await command("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+      if(response.exceptionDetails)throw Error(response.exceptionDetails.exception?.description);
+      return response.result.value;
+    };
+    await waitFor(()=>evaluate("window.p?.shadowRoot?.querySelector('.kpi')?.textContent"));
+    for(const width of [390,768,1440]){
+      await command("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false});
+      for(const darkMode of [true,false]){
+        assert.equal(await evaluate(`(async()=>{
+          p.hass={...p.hass,themes:{darkMode:${darkMode}}};
+          await p.updateComplete;
+          return p.hasAttribute("dark")===${darkMode}&&document.documentElement.scrollWidth<=innerWidth&&root.querySelectorAll("nav button").length===7;
+        })()`),true);
+      }
+    }
+    await command("Emulation.setDeviceMetricsOverride",{width:390,height:844,deviceScaleFactor:1,mobile:false});
+    const checks=await evaluate(`(async()=>{
+      const tick=()=>new Promise(resolve=>setTimeout(resolve,30));
+      const checks=[root.textContent.includes("983,92"),root.textContent.includes("75,69")];
+      const period=root.querySelector(".tools select");
+      period.value="last30";period.dispatchEvent(new Event("change"));await tick();
+      checks.push(seen.filter(m=>m.view==="directory").length===1);
+      const option=root.querySelectorAll(".tools select")[1];
+      option.value="biedronka";option.dispatchEvent(new Event("change"));await tick();
+      checks.push(seen.some(m=>m.view==="overview"&&m.filters.retailer==="biedronka"));
+      root.querySelector(".bars button").click();await tick();
+      checks.push(p.view==="receipts"&&p.filters.start===p.filters.end&&p.filters.currency==="PLN");
+      root.querySelector("tbody button").click();await tick();
+      checks.push(p.detail.total===10212);
+      const first=root.querySelector("td button.link");first.click();await tick();
+      checks.push(p.view==="product_detail",root.querySelectorAll(".pricechart polyline").length===2);
+      root.querySelector("section button").click();await tick();
+      checks.push(root.querySelector("dialog").open);
+      root.querySelector("dialog").close();await tick();
+      p.navigate("products");await tick();
+      const input=root.querySelector(".quick input");
+      for(const value of ["ml","mle","mleko"]){input.value=value;input.dispatchEvent(new Event("input"))}
+      await new Promise(resolve=>setTimeout(resolve,400));
+      checks.push(seen.filter(m=>m.view==="products"&&m.filters.search).length===1);
+      p.navigate("suggestions");await tick();
+      checks.push(root.querySelector(".shop span:last-of-type").getBoundingClientRect().width>100);
+      root.querySelector(".shop .row button:last-child").click();await tick();
+      checks.push(root.querySelector("#suggestion").open);
+      root.querySelector("#suggestion").close();await tick();
+      p.navigate("budgets");await tick();
+      const amount=root.querySelector('input[name="amount"]');amount.value="123.45";
+      amount.form.requestSubmit();await tick();
+      checks.push(seen.some(m=>m.operation==="budget"&&m.data.amount===12345));
+      p.hass={...p.hass,language:"en"};p.navigate("overview");await tick();
+      checks.push(root.textContent.includes("Overview"),root.textContent.includes("Nabiał i jaja"));
+      return checks;
+    })()`);
+    assert.ok(checks.every(Boolean),JSON.stringify(checks));
+
   } finally {
     socket?.close();
     browser.kill();

@@ -45,3 +45,7 @@ uv run python -m custom_components.basketiq.database.restore export.json < desti
 Use a private JSON file with engine sqlite and an absolute path, or engine postgresql, mariadb or mysql and keys host, port, username, password, database and tls. Use a fresh database. Restore checks schema version and emptiness, inserts in foreign key order and compares every table to the export before commit. Export and restore materialize the snapshot in memory. Keep the source. After verification disable the account entries, reconfigure the household to the target, then re-enable accounts. Changing the database setting alone does not copy data.
 
 Use Store.receipts, detail, coupons and loyalty for reads. Store.save, coupon_state and transaction handle writes. Store.snapshot and restore provide the same transfer mechanism programmatically.
+
+## Polish defaults
+
+v0.3.0 retains revision 12. During catalog seeding the upgrade recognizes old fixed IDs with matching English names, original parents and active category options. It skips manually generated UUIDs, modified and archived entries, and duplicate Polish names. Existing trees retain their parent links. New categories and groups use stable IDs. The generated manual account name is localized only if it still has the original default. Receipt text, canonical products, assignments and budgets are unchanged.

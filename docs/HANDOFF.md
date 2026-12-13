@@ -1,6 +1,6 @@
 # BasketIQ handoff
 
-Branch `work` is based on phase 3–5 implementation commit `2c283a1`, which follows the recovered phase 1–2 commit `2f1172c`. Read [status](PROJECT_STATUS.md), [functional acceptance](ACCEPTANCE_CHECKLIST.md) and [known limitations](KNOWN_LIMITATIONS.md) before testing live integrations.
+Branch `frontend-redesign` starts at the published v0.2.3 hotfix (`b26f384`). Keep v0.3.0 on this branch until visual approval. Read [status](PROJECT_STATUS.md), [functional acceptance](ACCEPTANCE_CHECKLIST.md) and [known limitations](KNOWN_LIMITATIONS.md) before testing live integrations.
 
 ## Start here
 
