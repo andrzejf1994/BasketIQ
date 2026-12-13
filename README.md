@@ -12,7 +12,7 @@ Use **Home Assistant Core 2026.12.2 or newer**. [v0.2.0](https://github.com/andr
 
 1. Open **Marketplace → ⋮ → Custom repositories**. Connect GitHub from the Marketplace integration settings if prompted.
 2. Add `https://github.com/andrzejf1994/BasketIQ` and open **BasketIQ**.
-3. Enable **Pre-release** for BasketIQ so the state reads **Pre-releases preferred**. Select **Install** and verify the version is `v0.2.0`.
+3. On the BasketIQ repository page, choose **⋮ → Include pre-releases** and confirm. Select **Install** and verify the version is `v0.2.0`.
 4. Restart Home Assistant when prompted.
 
 ### HACS
