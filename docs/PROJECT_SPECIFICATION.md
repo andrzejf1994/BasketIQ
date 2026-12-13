@@ -4,8 +4,8 @@ BasketIQ aggregates household purchases under one local-first Home Assistant dom
 
 1. Foundation covers HA lifecycle, household and account setup, isolated credentials, database migrations, portable backups, diagnostics and repairs.
 2. Retailer integration covers Biedronka, Lidl Plus, Rossmann and Kaufland. Import available receipt history, track line items, refunds and discounts, maintain loyalty and coupon data, verify eligible activations and expose useful entities and admin actions.
-3. Proposed next scope covers read models, authenticated WebSocket access, a panel, canonical product matching and categories.
-4. Proposed next scope covers analytics, comparable prices, savings and budgets with precise unit and currency handling.
-5. Proposed next scope covers purchase predictions, shopping suggestions, To-do links, notifications, Assist and opt-in AI with explicit privacy boundaries.
+3. The application adds an authenticated administrator panel, local receipt import, catalog editing, mapping audit and purpose-specific exclusions over preserved source receipts.
+4. Financial tools expose separate currency series, exact minor-unit reconciliation, historical comparable prices, a weighted household price index and recurring scoped budgets with monthly overrides.
+5. The shopping workflow combines approved equivalent groups, quantity-aware recurrence, persistent suggestions and native BasketIQ To-do. AI Task classification is optional, and the Assist API limits access to authenticated administrators.
 
-The sequencing of phases 3–5 is provisional. No additional retailers, advanced panel, budgets, predictions, To-do or AI belong in this implementation. Final release qualification is separate.
+The remaining items and acceptance status are tracked in [ACCEPTANCE_CHECKLIST.md](ACCEPTANCE_CHECKLIST.md). Additional retailers and final release qualification are outside this development work.

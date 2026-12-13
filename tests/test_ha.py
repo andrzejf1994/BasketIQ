@@ -1,11 +1,15 @@
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant import bootstrap, loader
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError, Unauthorized
 
+from custom_components.basketiq.assist import BasketTool
+from custom_components.basketiq.panel import edit, query
 from custom_components.basketiq.retailers.rossmann.api import RossmannApi
 from custom_components.basketiq.retailers.rossmann.auth import RossmannAuth
 
@@ -43,6 +47,28 @@ async def test_lifecycle(tmp_path):
         home = result["result"]
         assert home.state == ConfigEntryState.LOADED
         assert any("household" in e for e in hass.states.async_entity_ids("sensor"))
+        assert hass.states.async_entity_ids("todo")
+        non_admin = SimpleNamespace(user=SimpleNamespace(is_admin=False))
+        with pytest.raises(Unauthorized):
+            query(hass, non_admin, {"id": 1})
+        with pytest.raises(Unauthorized):
+            edit(hass, non_admin, {"id": 2})
+        tool = BasketTool("basketiq_spending", "Read spending")
+        with pytest.raises(
+            HomeAssistantError, match="Administrator authorization required"
+        ):
+            await tool.async_call(
+                hass, None, SimpleNamespace(context=SimpleNamespace(user_id=None))
+            )
+        admin = Mock(user=SimpleNamespace(is_admin=True))
+        query(
+            hass,
+            admin,
+            {"id": 3, "view": "directory", "filters": {}, "limit": 25, "offset": 0},
+        )
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert admin.send_result.call_args.args[0] == 3
+        assert admin.send_result.call_args.args[1]["categories"]
         with (
             patch.object(
                 RossmannAuth,

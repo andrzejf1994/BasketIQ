@@ -4,6 +4,8 @@ import pytest
 
 from custom_components.basketiq.core.models import Coupon, Product, Receipt, money
 from custom_components.basketiq.database import schema as s
+from custom_components.basketiq.database.catalog import Catalog
+from custom_components.basketiq.database.finance import Finance
 from custom_components.basketiq.database.store import Store, uid
 
 
@@ -43,6 +45,15 @@ async def test_storage(kind, tmp_path):
             assert len((await db.detail(account, "abc"))["items"]) == 1
         assert len(await db.list_rows(s.receipts)) == 2
         assert not await db.detail("other", "abc")
+        catalog = Catalog(db)
+        await catalog.seed_categories()
+        product = await catalog.edit("product", "Tea", category="dry_goods")
+        await catalog.assign([("retailer_product", uid("rossmann", "42"), product)])
+        assert len(await catalog.receipts({"category": "food"}, 20, 0, "newest")) == 2
+        await catalog.rule("product", product, "spending", False)
+        result = await Finance(db).summary({"retailer": "rossmann"})
+        assert result["currency_totals"][0]["actual_paid"] == 58
+        assert result["expenditure"][0]["unknown_lines"] == 2
         data = await db.snapshot()
         assert "SECRET" not in str(data)
         await target.restore(data)

@@ -67,3 +67,26 @@ shake:
       selector:
         text: {}
 export: {}
+analytics:
+  fields:
+    filters:
+      selector:
+        object:
+budgets:
+  fields:
+    month:
+      selector:
+        text:
+predictions:
+  fields:
+    filters:
+      selector:
+        object:
+generate_suggestions:
+add_suggestions:
+  fields:
+    suggestions:
+      required: true
+      selector:
+        text:
+          multiple: true

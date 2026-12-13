@@ -222,3 +222,6 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 .ha/
+
+# Frontend dependencies
+frontend/node_modules/

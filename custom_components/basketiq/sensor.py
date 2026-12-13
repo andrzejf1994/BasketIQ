@@ -11,9 +11,21 @@ async def async_setup_entry(hass, entry, async_add_entities):
 class Item(Entity, SensorEntity):
     def __init__(self, c, key):
         super().__init__(c, key)
-        if key in ("today", "week", "month", "year", "savings", "spending"):
+        if key in (
+            "today",
+            "week",
+            "month",
+            "year",
+            "savings",
+            "spending",
+            "average_basket",
+            "budget_remaining",
+            "forecast_spending",
+        ):
             self._attr_device_class = "monetary"
             self._attr_native_unit_of_measurement = c.currency
+        if key == "budget_utilization":
+            self._attr_native_unit_of_measurement = "%"
         if key in ("last_purchase", "last_sync"):
             self._attr_device_class = "timestamp"
         if key == "status":

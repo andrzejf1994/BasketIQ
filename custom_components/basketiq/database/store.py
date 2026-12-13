@@ -11,6 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from ..core.models import Coupon, Receipt, clean
+from ..core.reconcile import reconcile, signed_line
 from . import schema as s
 
 
@@ -36,6 +37,51 @@ async def put(conn, table, key, **data):
 
 async def rows(conn, query):
     return [dict(row) for row in (await conn.execute(query)).mappings()]
+
+
+async def allocate_receipt(conn, receipt, items, adjustments):
+    check = reconcile({**receipt, "items": items, "adjustments": adjustments})
+    if not check["allocated_discount"]:
+        return
+    for item, analyzed in zip(items, check["analyzed_lines"], strict=True):
+        amount = signed_line(item) - analyzed
+        if amount:
+            await put(conn, s.line_discounts, item["id"], amount=amount)
+
+
+async def backfill_discounts(conn):
+    latest = ""
+    while True:
+        batch = await rows(
+            conn,
+            sa.select(s.receipts)
+            .where(
+                s.receipts.c.id > latest,
+                sa.select(s.adjustments.c.id)
+                .where(
+                    s.adjustments.c.receipt == s.receipts.c.id,
+                    s.adjustments.c.kind == "discount",
+                )
+                .exists(),
+            )
+            .order_by(s.receipts.c.id)
+            .limit(100),
+        )
+        if not batch:
+            break
+        for receipt in batch:
+            key = receipt["id"]
+            items = await rows(
+                conn,
+                s.items.select()
+                .where(s.items.c.receipt == key)
+                .order_by(s.items.c.position),
+            )
+            adjustments = await rows(
+                conn, s.adjustments.select().where(s.adjustments.c.receipt == key)
+            )
+            await allocate_receipt(conn, receipt, items, adjustments)
+        latest = batch[-1]["id"]
 
 
 class Store:
@@ -91,16 +137,35 @@ class Store:
         async with self.transaction() as conn:
             await conn.run_sync(s.version.create, checkfirst=True)
             revision = await conn.scalar(sa.select(s.version.c.revision))
+            extensions = {table for tables in s.MIGRATIONS.values() for table in tables}
             if revision is None:
-                await conn.run_sync(s.meta.create_all)
+                await conn.run_sync(
+                    s.meta.create_all,
+                    tables=[
+                        table
+                        for table in s.meta.sorted_tables
+                        if table not in extensions
+                    ],
+                )
                 await put(conn, s.version, "schema", revision=1)
                 revision = 1
             if revision == 1:
                 for table in s.meta.sorted_tables:
-                    for index in table.indexes:
-                        await conn.run_sync(index.create, checkfirst=True)
+                    if table not in extensions:
+                        for index in table.indexes:
+                            await conn.run_sync(index.create, checkfirst=True)
                 await put(conn, s.version, "schema", revision=2)
-            elif revision != 2:
+                revision = 2
+            for number, tables in s.MIGRATIONS.items():
+                if revision == number - 1:
+                    await conn.run_sync(s.meta.create_all, tables=tables)
+                    if number == 3:
+                        await conn.run_sync(s.purchase_date.create, checkfirst=True)
+                    if number == 7:
+                        await backfill_discounts(conn)
+                    await put(conn, s.version, "schema", revision=number)
+                    revision = number
+            if revision != s.REVISION:
                 raise ValueError("Unsupported database revision")
             for table in s.meta.sorted_tables:
                 await conn.execute(table.select().limit(0))
@@ -125,85 +190,105 @@ class Store:
     async def save(
         self, account: str, retailer: str, r: Receipt, fingerprint: str
     ) -> bool:
-        key = uid(account, r.external)
         async with self.transaction() as conn:
-            if not r.items and await conn.scalar(
-                sa.select(s.receipts.c.complete).where(s.receipts.c.id == key)
-            ):
-                return False
-            store = uid(retailer, r.store) if r.store else None
-            if store:
-                await put(conn, s.stores, store, retailer=retailer, name=r.store)
-            new = await put(
-                conn,
-                s.receipts,
-                key,
-                account=account,
-                external=r.external,
-                store=store,
-                purchased=r.purchased,
-                currency=r.currency,
-                total=r.total,
-                net=r.net,
-                savings=r.savings,
-                complete=bool(r.items),
-                fingerprint=fingerprint,
+            return await self.save_receipt(conn, account, retailer, r, fingerprint)
+
+    async def save_receipt(self, conn, account, retailer, r, fingerprint):
+        key = uid(account, r.external)
+        if not r.items and await conn.scalar(
+            sa.select(s.receipts.c.complete).where(s.receipts.c.id == key)
+        ):
+            return False
+        store = uid(retailer, r.store) if r.store else None
+        if store:
+            await put(conn, s.stores, store, retailer=retailer, name=r.store)
+        new = await put(
+            conn,
+            s.receipts,
+            key,
+            account=account,
+            external=r.external,
+            store=store,
+            purchased=r.purchased,
+            currency=r.currency,
+            total=r.total,
+            net=r.net,
+            savings=r.savings,
+            complete=bool(r.items),
+            fingerprint=fingerprint,
+        )
+        await put(conn, s.raw, key, receipt=key, payload=dump(clean(r.raw)))
+        await conn.execute(
+            s.line_discounts.delete().where(
+                s.line_discounts.c.id.in_(
+                    sa.select(s.items.c.id).where(s.items.c.receipt == key)
+                )
             )
-            await put(conn, s.raw, key, receipt=key, payload=dump(clean(r.raw)))
-            for table in (s.items, s.adjustments):
-                await conn.execute(table.delete().where(table.c.receipt == key))
-            for index, p in enumerate(r.items):
-                product = None
-                if p.external or p.gtin:
-                    product = uid(retailer, p.external or f"gtin:{p.gtin}")
+        )
+        for table in (s.items, s.adjustments):
+            await conn.execute(table.delete().where(table.c.receipt == key))
+        for index, p in enumerate(r.items):
+            product = None
+            if p.external or p.gtin:
+                product = uid(retailer, p.external or f"gtin:{p.gtin}")
+                await put(
+                    conn,
+                    s.products,
+                    product,
+                    retailer=retailer,
+                    external=p.external,
+                    name=p.name,
+                    brand=p.brand,
+                    image=p.image,
+                    link=p.link,
+                    package=p.package,
+                )
+                if p.gtin:
                     await put(
                         conn,
-                        s.products,
-                        product,
-                        retailer=retailer,
-                        external=p.external,
-                        name=p.name,
-                        brand=p.brand,
-                        image=p.image,
-                        link=p.link,
-                        package=p.package,
+                        s.identifiers,
+                        uid(product, p.gtin),
+                        product=product,
+                        kind="gtin",
+                        value=p.gtin,
                     )
-                    if p.gtin:
-                        await put(
-                            conn,
-                            s.identifiers,
-                            uid(product, p.gtin),
-                            product=product,
-                            kind="gtin",
-                            value=p.gtin,
-                        )
-                await put(
-                    conn,
-                    s.items,
-                    uid(key, index),
-                    receipt=key,
-                    product=product,
-                    name=p.name,
-                    quantity=p.quantity,
-                    unit=p.unit,
-                    price=p.price,
-                    total=p.total,
-                    net=p.net,
-                    refund=p.refund,
-                    gtin=p.gtin,
-                    position=index,
-                )
-            for i, (kind, name, amount) in enumerate(r.adjustments):
-                await put(
-                    conn,
-                    s.adjustments,
-                    uid(key, i),
-                    receipt=key,
-                    kind=kind,
-                    name=name,
-                    amount=amount,
-                )
-            return new
+            await put(
+                conn,
+                s.items,
+                uid(key, index),
+                receipt=key,
+                product=product,
+                name=p.name,
+                quantity=p.quantity,
+                unit=p.unit,
+                price=p.price,
+                total=p.total,
+                net=p.net,
+                refund=p.refund,
+                gtin=p.gtin,
+                position=index,
+            )
+        for i, (kind, name, amount) in enumerate(r.adjustments):
+            await put(
+                conn,
+                s.adjustments,
+                uid(key, i),
+                receipt=key,
+                kind=kind,
+                name=name,
+                amount=amount,
+            )
+        if any(kind == "discount" for kind, _, _ in r.adjustments):
+            await allocate_receipt(
+                conn,
+                {"complete": bool(r.items), "total": r.total},
+                [
+                    {"id": uid(key, index), **vars(item)}
+                    for index, item in enumerate(r.items)
+                ],
+                [{"kind": kind, "amount": amount} for kind, _, amount in r.adjustments],
+            )
+        return new
 
     async def list_rows(
         self,
@@ -221,6 +306,21 @@ class Store:
             query = query.limit(limit).offset(offset)
         async with self.transaction() as conn:
             return await rows(conn, query)
+
+    async def fingerprints(self, account, keys):
+        if not keys:
+            return {}
+        receipt = s.receipts.c
+        async with self.transaction() as conn:
+            return {
+                row["external"]: row
+                for row in await rows(
+                    conn,
+                    sa.select(
+                        receipt.external, receipt.complete, receipt.fingerprint
+                    ).where(receipt.account == account, receipt.external.in_(keys)),
+                )
+            }
 
     async def receipts(
         self, account: str | None = None, limit: int = 50, offset: int = 0
@@ -241,9 +341,18 @@ class Store:
         async with self.transaction() as conn:
             result = await rows(
                 conn,
-                s.receipts.select().where(
-                    s.receipts.c.id == key, s.receipts.c.account == account
-                ),
+                sa.select(
+                    s.receipts,
+                    s.accounts.c.name.label("account_name"),
+                    s.accounts.c.retailer,
+                    s.stores.c.name.label("store_name"),
+                )
+                .select_from(
+                    s.receipts.join(s.accounts).outerjoin(
+                        s.stores, s.stores.c.id == s.receipts.c.store
+                    )
+                )
+                .where(s.receipts.c.id == key, s.receipts.c.account == account),
             )
             if not result:
                 return {}
@@ -306,10 +415,26 @@ class Store:
             }
 
     async def restore(self, data: dict):
-        if set(data) != set(s.meta.tables) or data[s.version.name] != [
-            {"id": "schema", "revision": 2}
-        ]:
+        version = data.get(s.version.name)
+        absent = {
+            rev: tuple(
+                table
+                for number, tables in s.MIGRATIONS.items()
+                if number > rev
+                for table in tables
+            )
+            for rev in range(2, s.REVISION + 1)
+        }
+        revision = next(
+            (rev for rev in absent if version == [{"id": "schema", "revision": rev}]),
+            None,
+        )
+        if revision is None:
             raise ValueError("Invalid snapshot")
+        missing = {table.name for table in absent[revision]}
+        if set(data) != set(s.meta.tables) - missing:
+            raise ValueError("Invalid snapshot")
+        data = {**data, **{name: [] for name in missing}}
         async with self.transaction() as conn:
             for t in s.meta.sorted_tables:
                 if t is s.version:
@@ -320,3 +445,5 @@ class Store:
                     await conn.execute(t.insert(), data[t.name])
                 if await rows(conn, t.select().order_by(t.c.id)) != data[t.name]:
                     raise ValueError("Verification failed")
+            if s.line_discounts.name in missing:
+                await backfill_discounts(conn)

@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from custom_components.basketiq.core.models import Coupon, money
+from custom_components.basketiq.core.models import Coupon, Receipt, money
 from custom_components.basketiq.core.sync import Sync
 from custom_components.basketiq.database import schema as s
 from custom_components.basketiq.database.store import Store, uid
@@ -259,6 +259,16 @@ async def test_committed_event_and_cancel(tmp_path):
         row["sum"] = 49
         await sync.sync(historical=True)
         assert len(events) == 1 and (await db.detail(key, "n"))["total"] == 49
+        await db.save(
+            key,
+            "kaufland",
+            Receipt("retry", row["timestamp"], "PLN", 49, [], {}),
+            "old",
+        )
+        api.page.return_value = [{**row, "id": "retry"}]
+        await sync.retry_receipt("retry")
+        assert (await db.detail(key, "retry"))["complete"]
+        assert len(events) == 1
         entered = asyncio.Event()
 
         async def hold(cursor):

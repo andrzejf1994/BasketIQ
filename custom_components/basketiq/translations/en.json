@@ -82,6 +82,24 @@
   },
   "entity": {
     "sensor": {
+      "forecast_spending": {
+        "name": "Forecast monthly spending"
+      },
+      "budget_utilization": {
+        "name": "Budget utilization"
+      },
+      "budget_remaining": {
+        "name": "Budget remaining"
+      },
+      "pending_suggestions": {
+        "name": "Pending suggestions"
+      },
+      "unmapped_products": {
+        "name": "Unmapped products"
+      },
+      "average_basket": {
+        "name": "Average basket value"
+      },
       "receipts": {
         "name": "Receipt count"
       },
@@ -154,6 +172,9 @@
       }
     },
     "binary_sensor": {
+      "analytics_available": {
+        "name": "Analytics available"
+      },
       "connected": {
         "name": "Connected"
       },
@@ -180,6 +201,50 @@
     }
   },
   "services": {
+    "add_suggestions": {
+      "name": "Add shopping suggestions",
+      "description": "Add selected suggestions to the BasketIQ To-do list.",
+      "fields": {
+        "suggestions": {
+          "name": "Suggestion IDs",
+          "description": "IDs of suggestions to add."
+        }
+      }
+    },
+    "generate_suggestions": {
+      "name": "Generate shopping suggestions",
+      "description": "Generate persistent suggestions from purchase predictions."
+    },
+    "predictions": {
+      "name": "Read purchase predictions",
+      "description": "Read estimated replenishment dates for mapped purchasing groups.",
+      "fields": {
+        "filters": {
+          "name": "Filters",
+          "description": "Date, retailer, product or currency filters."
+        }
+      }
+    },
+    "budgets": {
+      "name": "Read monthly budgets",
+      "description": "Read limits and spending for a selected month.",
+      "fields": {
+        "month": {
+          "name": "Month",
+          "description": "YYYY-MM"
+        }
+      }
+    },
+    "analytics": {
+      "name": "Read household analytics",
+      "description": "Read receipt and product expenditure by currency.",
+      "fields": {
+        "filters": {
+          "name": "Filters",
+          "description": "Date, retailer, product or currency filters."
+        }
+      }
+    },
     "refresh": {
       "name": "Refresh",
       "description": "Refresh.",

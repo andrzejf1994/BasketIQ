@@ -117,3 +117,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Lit
+
+The distributable panel bundles Lit, Lit HTML, Lit Element and Reactive Element. Their BSD 3-Clause notice is included with the [panel distribution](custom_components/basketiq/frontend/LICENSE.lit.txt).

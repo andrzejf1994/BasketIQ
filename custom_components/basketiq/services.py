@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -5,9 +6,14 @@ import probatio as vol
 from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.service import async_register_admin_service
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .database.finance import Finance
+from .database.purchases import Purchases
+from .database.shopping import Shopping
 from .database.store import dump
+from .panel import FILTERS, KEY
 
 
 def export(path, data):
@@ -101,6 +107,58 @@ def register(hass):
             DOMAIN,
             name,
             handle,
+            schema=vol.Schema(fields),
+            supports_response=response,
+        )
+
+    async def advanced(call):
+        if not (home := hass.data[DOMAIN].get("home")):
+            raise ServiceValidationError("Household unavailable")
+        today = dt_util.now().date()
+        filters = dict(call.data.get("filters", {}))
+        try:
+            if call.service == "analytics":
+                return await Finance(home.db).summary(filters)
+            if call.service == "budgets":
+                month = call.data.get("month", today.strftime("%Y-%m"))
+                return {"budgets": await Finance(home.db).budgets(month, today)}
+            if call.service == "predictions":
+                filters.setdefault("start", (today - timedelta(days=366)).isoformat())
+                return {
+                    "predictions": await Purchases(home.db).predictions(today, filters)
+                }
+            shopping = Shopping(home.db)
+            if call.service == "generate_suggestions":
+                await shopping.generate(today)
+            else:
+                await shopping.feedback(
+                    call.data["suggestions"], "added", today.isoformat()
+                )
+                await home.shopping_list.async_refresh_list()
+            home.async_set_updated_data(await home.read())
+        except (ValueError, KeyError) as exc:
+            raise ServiceValidationError(str(exc)) from exc
+
+    for name, fields, response in (
+        ("analytics", {vol.Optional("filters"): FILTERS}, SupportsResponse.ONLY),
+        (
+            "budgets",
+            {vol.Optional("month"): vol.Match(r"^\d{4}-(0[1-9]|1[0-2])$")},
+            SupportsResponse.ONLY,
+        ),
+        ("predictions", {vol.Optional("filters"): FILTERS}, SupportsResponse.ONLY),
+        ("generate_suggestions", {}, SupportsResponse.NONE),
+        (
+            "add_suggestions",
+            {vol.Required("suggestions"): vol.All([KEY], vol.Length(min=1, max=100))},
+            SupportsResponse.NONE,
+        ),
+    ):
+        async_register_admin_service(
+            hass,
+            DOMAIN,
+            name,
+            advanced,
             schema=vol.Schema(fields),
             supports_response=response,
         )

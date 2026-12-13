@@ -43,8 +43,14 @@ def keys(c, platform):
                 "savings",
                 "active",
                 "last_sync",
+                "average_basket",
+                "unmapped_products",
+                "pending_suggestions",
+                "budget_remaining",
+                "budget_utilization",
+                "forecast_spending",
             ],
-            "binary_sensor": ["problems"],
+            "binary_sensor": ["problems", "analytics_available"],
             "button": ["refresh"],
         }.get(platform, [])
     caps = c.sync.client.caps

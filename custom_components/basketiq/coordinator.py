@@ -3,12 +3,15 @@ import logging
 from datetime import datetime, timedelta
 from decimal import Decimal
 
+import sqlalchemy as sa
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .database import schema as s
+from .database.catalog import line_source
+from .database.finance import Finance
 from .repairs import database_issue
 from .retailers.adapters import AUTH_ERRORS
 
@@ -76,9 +79,60 @@ class Coordinator(DataUpdateCoordinator[dict]):
         if not self.sync:
             states = [row for row in states if row["account"] in connected]
             coupons = [row for row in coupons if row["account"] in connected]
-        return await self.hass.async_add_executor_job(
+        data = await self.hass.async_add_executor_job(
             self.calculate, receipts, states, coupons, loyalty
         )
+        if not self.sync:
+            today = dt_util.now().date()
+            async with self.db.transaction() as conn:
+                unmapped = await conn.scalar(
+                    sa.select(sa.func.count()).select_from(
+                        sa.select(s.items.c.product, s.items.c.name)
+                        .select_from(line_source())
+                        .where(s.canonical.c.id.is_(None))
+                        .distinct()
+                        .subquery()
+                    )
+                )
+                pending = await conn.scalar(
+                    sa.select(sa.func.count())
+                    .select_from(s.suggestions)
+                    .where(s.suggestions.c.status == "pending")
+                )
+                paid, count = (
+                    await conn.execute(
+                        sa.select(
+                            sa.func.sum(s.receipts.c.total),
+                            sa.func.count(s.receipts.c.total),
+                        ).where(s.receipts.c.currency == self.currency)
+                    )
+                ).one()
+            month = today.strftime("%Y-%m")
+            budgets = await Finance(self.db).budgets(month, today)
+            budget = next(
+                (
+                    row
+                    for row in budgets
+                    if row["scope"] == "household" and row["currency"] == self.currency
+                ),
+                None,
+            )
+            data.update(
+                average_basket=Decimal(paid) / (100 * count) if count else None,
+                unmapped_products=unmapped,
+                pending_suggestions=pending,
+                budget_remaining=Decimal(budget["remaining"]) / 100 if budget else None,
+                budget_utilization=Decimal(budget["utilized_percent"]["numerator"])
+                / budget["utilized_percent"]["denominator"]
+                if budget
+                else None,
+                forecast_spending=Decimal(budget["forecast"]["numerator"])
+                / (100 * budget["forecast"]["denominator"])
+                if budget and budget["forecast"]
+                else None,
+                analytics_available=True,
+            )
+        return data
 
     def calculate(self, receipts, states, coupons, loyalty):
         now = dt_util.now()

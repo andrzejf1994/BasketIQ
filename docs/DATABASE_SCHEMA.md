@@ -1,6 +1,6 @@
 # BasketIQ database
 
-The authoritative SQLAlchemy Core definitions are in `database/schema.py`. Revision 1 creates the tables and revision 2 ensures unique line position, raw receipt and account state indexes plus coupon and identifier indexes. Opening the store checks the revision and queries every declared column. A later unknown revision fails closed.
+The authoritative SQLAlchemy Core definitions are in `database/schema.py`. Revision 1 creates the tables and revision 2 ensures unique line position, raw receipt and account state indexes plus coupon and identifier indexes. Revisions 3–10 extend the existing schema. Opening the store checks the revision and queries every declared column. A later unknown revision fails closed.
 
 | Tables | Relationships and semantics |
 | --- | --- |
@@ -12,6 +12,23 @@ The authoritative SQLAlchemy Core definitions are in `database/schema.py`. Revis
 | sync_state, sync_runs, audit | Account cursor, success timestamp, error class, runs and connection records. |
 
 Amounts are signed integer hundredths in the source currency. Missing amounts remain SQL NULL. Quantity is exact source text. Units, package, GTIN, original names, net and gross values are nullable. Source purchase timestamps retain offsets where provided. Totals use receipt totals only. Reimport replaces line sets within a transaction. The database is dedicated to one BasketIQ household and one writer process.
+
+| Revision | Additions |
+| --- | --- |
+| 3 | Category parents and archive state, scoped assignments, mapping history, rules and a purchase-date index. |
+| 4 | Currency-specific recurring budget limits and month overrides. |
+| 5 | Suggestion status and linked item IDs, owned To-do entries, and versioned AI classification cache keys. |
+| 6 | Notification claims and per-group automatic To-do policies. |
+| 7 | Derived basket discount allocations keyed by line ID. A bounded backfill runs during upgrade. |
+| 8 | User-confirmed package size, unit and multipack count keyed by retailer product. |
+| 9 | Administrator-confirmed links between coupon records and canonical products, purchasing groups or categories. |
+| 10 | User-entered stock snapshots and interval overrides per purchasing group and normalized unit. |
+
+Canonical assignment priority is receipt item, retailer product and verified GTIN. Corrections can restore a prior mapping while keeping the audit trail. The application reads mappings and rules at query time so a correction affects historical reports. Purpose rules resolve in item, receipt, product, group, category, account and retailer order. Descendant categories are included when filtering by a parent category. Category exclusions apply to the assigned category itself.
+
+For reconciliation, net line value takes precedence over total line value. Refund lines contribute negative charges. A discount-kind adjustment reduces the basket total by its magnitude. If known line charges plus explicit adjustments equal the paid total, unattributed discounts are allocated to positive lines with no net value. Allocation uses proportional line value, integer floors and largest remainders with receipt line order breaking ties. Unknown or unreconciled amounts stay visible. Allocations do not overwrite source rows. Monthly budgets use known allocated product charges and count unknown lines separately.
+
+Revision 2 and later logical snapshots can be restored to an empty current database. The receiver reconstructs missing derived discount allocations. Perform offline restoration before setting up the destination household, which seeds the category directory.
 
 ## Backup and migration
 

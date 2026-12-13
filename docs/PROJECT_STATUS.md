@@ -1,6 +1,33 @@
 # Development status • 2026-12-13
 
-Local working tree based on e3b1f32. Phase 1–2 implementation is available for development testing. Production installation and live retailer calls remain pending.
+The working tree extends the recovered phase 1–2 implementation. Production installation and live retailer calls remain pending.
+
+
+## Phase 3–5 development build
+
+The workspace started at `e3b1f32`. The phase 1–2 implementation was recovered by fast-forwarding to the upstream `basketiq/phases-1-2` branch at `2f1172c`. The current branch contains local phase 3–5 changes. The implementation is partial and is available for scoped functional acceptance.
+
+- Phase 3 has an administrator panel with real receipt data, paginated filters, validated local JSON and CSV import, hierarchical categories, assignment approval and audit, mapping corrections, catalog packages and editable purpose rules.
+- Phase 4 has currency-separated receipt and line aggregations, signed receipt reconciliation, exact largest-remainder discount allocation, historical unit prices, a weighted household index, scoped recurring budgets and native events for selected budget and mapping notifications.
+- Phase 5 has quantity-aware recurrence, stored suggestions with feedback, the owned To-do list with opt-in automatic additions, manually verified coupon associations, optional AI Task classification and period explanations, and bounded Assist queries and a separate owned-list approval tool.
+
+See [functional acceptance](ACCEPTANCE_CHECKLIST.md), [development test plan](TEST_PLAN.md) and [known limitations](KNOWN_LIMITATIONS.md). Retailer, AI-provider and user acceptance remain pending.
+
+
+### Consolidated development validation
+
+| Check | Result |
+| --- | --- |
+| Original baseline | 15 passed, 3 external cases skipped. |
+| Current backend suite | 21 passed, 3 external cases skipped, 7 warnings. Includes isolated Core 2026.12.2 setup and unload. |
+| Frontend | TypeScript/Vite production build and Chromium smoke test passed. The built panel is distributed with the integration. |
+| Static analysis | Ruff check and format, configured mypy for two files, and Git whitespace checks passed. |
+| Local integration validation | Official Hassfest reported 1 integration and 0 invalid. The Core Marketplace manifest parser passed as part of pytest. |
+| SQLite, PostgreSQL 17 and MariaDB 11 | Current schema storage, catalog and finance cases passed. PostgreSQL used the official Alpine image after the default image hit the Docker disk limit. |
+| MySQL 8.4 | Earlier expanded storage, catalog and finance cases passed. The current schema rerun hit the Docker disk limit during container creation. |
+| GitHub/HACS and live acceptance | Pending. Final release qualification was not run. |
+
+## Phase 1–2 handoff record
 
 ## Implemented and exercised
 
@@ -34,4 +61,4 @@ Retailer authentication and refresh, Supervisor discovery, real CAPTCHA and MFA 
 - Lidl stops at an empty previous year or a repeated page. A changed detail with an unchanged summary needs historical refresh. Biedronka fallback covers missing fiscal lines. Dedicated deposit parsing, certain pricing and discount breakdowns and complete wallet histories lack verified source fields. Ambiguous statuses remain unknown.
 - No verified Kaufland coupon operations or separate points or card endpoints. No reliable cross-account identity for automatic merging.
 - Backoff is in memory. Summary calculations and snapshot transfer currently read full result sets. Account removal keeps purchases. Household changes require unloading account entries first.
-- Future phases cover the advanced UI, product matching, analytics, budgets, predictions, To-do and AI.
+- Later phases extend the read layer and UI. See the current implementation and remaining limits above.

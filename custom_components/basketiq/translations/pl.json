@@ -82,6 +82,24 @@
   },
   "entity": {
     "sensor": {
+      "forecast_spending": {
+        "name": "Prognozowane wydatki miesięczne"
+      },
+      "budget_utilization": {
+        "name": "Wykorzystanie budżetu"
+      },
+      "budget_remaining": {
+        "name": "Pozostały budżet"
+      },
+      "pending_suggestions": {
+        "name": "Oczekujące sugestie"
+      },
+      "unmapped_products": {
+        "name": "Niezmapowane produkty"
+      },
+      "average_basket": {
+        "name": "Średnia wartość koszyka"
+      },
       "receipts": {
         "name": "Liczba paragonów"
       },
@@ -154,6 +172,9 @@
       }
     },
     "binary_sensor": {
+      "analytics_available": {
+        "name": "Dostępność analiz"
+      },
       "connected": {
         "name": "Połączenie"
       },
@@ -180,6 +201,50 @@
     }
   },
   "services": {
+    "add_suggestions": {
+      "name": "Dodaj sugestie zakupowe",
+      "description": "Dodaje wybrane sugestie do listy zadań BasketIQ.",
+      "fields": {
+        "suggestions": {
+          "name": "Identyfikatory sugestii",
+          "description": "Identyfikatory sugestii do dodania."
+        }
+      }
+    },
+    "generate_suggestions": {
+      "name": "Utwórz sugestie zakupowe",
+      "description": "Zapisuje sugestie na podstawie prognoz zakupów."
+    },
+    "predictions": {
+      "name": "Odczytaj prognozy zakupów",
+      "description": "Odczytuje szacowane terminy uzupełnienia zapasów grup zakupowych.",
+      "fields": {
+        "filters": {
+          "name": "Filtry",
+          "description": "Filtry daty, sieci, produktu lub waluty."
+        }
+      }
+    },
+    "budgets": {
+      "name": "Odczytaj budżety miesięczne",
+      "description": "Odczytuje limity i wydatki dla wybranego miesiąca.",
+      "fields": {
+        "month": {
+          "name": "Miesiąc",
+          "description": "YYYY-MM"
+        }
+      }
+    },
+    "analytics": {
+      "name": "Odczytaj analizy gospodarstwa",
+      "description": "Odczytuje wydatki z paragonów i pozycji według waluty.",
+      "fields": {
+        "filters": {
+          "name": "Filtry",
+          "description": "Filtry daty, sieci, produktu lub waluty."
+        }
+      }
+    },
     "refresh": {
       "name": "Odśwież",
       "description": "Odśwież.",

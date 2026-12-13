@@ -5,6 +5,7 @@
     "@andrzejf1994"
   ],
   "config_flow": true,
+  "dependencies": ["frontend", "http", "todo", "websocket_api"],
   "documentation": "https://github.com/andrzejf1994/BasketIQ",
   "integration_type": "hub",
   "iot_class": "cloud_polling",

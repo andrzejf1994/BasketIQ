@@ -6,6 +6,7 @@ from uuid import uuid4
 import sqlalchemy as sa
 
 from ..database import schema as s
+from ..database.offers import Offers
 from ..database.store import Store, dump, put, stamp, uid
 from ..retailers.adapters import AUTH_ERRORS, Adapter, Biedronka
 from ..retailers.transport import RateLimited
@@ -43,6 +44,7 @@ class Sync:
                 )
             self.task = asyncio.current_task()
             run = uuid4().hex
+            last = {}
             try:
                 state = await self.db.list_rows(s.state, self.key)
                 last = state[0] if state else {}
@@ -139,14 +141,52 @@ class Sync:
                     await put(
                         conn, s.state, self.key, account=self.key, problem=problem
                     )
+                if last.get("success") and not historical:
+                    self.emit("sync_problem", problem)
                 raise
             finally:
                 self.task = None
 
+    async def retry_receipt(self, external):
+        """Refetch one incomplete stored receipt through the normal adapter."""
+        async with self.lock:
+            if self.stopped or self.retry and datetime.now(UTC) < self.retry:
+                raise ValueError("Account is unavailable for retry")
+            self.task = asyncio.current_task()
+            try:
+                old = await self.db.detail(self.key, external)
+                if not old or old["complete"]:
+                    raise ValueError("No matching incomplete receipt")
+                async with asyncio.timeout(90):
+                    profile = await self.client.profile()
+                    if (
+                        not profile.user_id
+                        or uid(self.name, profile.user_id) != self.key
+                    ):
+                        raise ValueError("Account mismatch")
+                    cursor = 0
+                    for _ in range(100):
+                        batch, next_cursor = await self.client.page(cursor)
+                        for row in batch:
+                            if self.client.key(row) != external:
+                                continue
+                            receipt = await self.client.detail(row)
+                            if receipt.external != external or not receipt.items:
+                                raise ValueError(
+                                    "The retailer did not return complete receipt details"
+                                )
+                            await self.db.save(
+                                self.key, self.name, receipt, uid(clean(row))
+                            )
+                            return
+                        if next_cursor is None or next_cursor <= cursor:
+                            break
+                        cursor = next_cursor
+                raise ValueError("Receipt unavailable in the retry window")
+            finally:
+                self.task = None
+
     async def receipts(self, cursor, silent, force, last):
-        known = {
-            r["external"]: r for r in await self.db.list_rows(s.receipts, self.key)
-        }
         seen = set()
         while True:
             async with asyncio.timeout(60):
@@ -155,6 +195,7 @@ class Sync:
             if keys and keys in seen:
                 break
             seen.add(keys)
+            known = await self.db.fingerprints(self.key, keys) if not force else {}
             for key, row in zip(keys, batch, strict=True):
                 fingerprint = uid(clean(row))
                 old = known.get(key)
@@ -210,6 +251,10 @@ class Sync:
             if not offer or not offer.evaluate(self.client.zone).eligible:
                 continue
             key = uid(self.key, external)
+            if target is None and not await Offers(self.db).permits_automatic(
+                self.key, key
+            ):
+                continue
             async with self.db.transaction() as conn:
                 tried = await conn.scalar(
                     sa.select(s.history.c.stamp)
