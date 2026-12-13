@@ -141,6 +141,7 @@ test("Polish mobile panel, receipt rendering, current price and split submission
     "--disable-dev-shm-usage", "--remote-debugging-port=0",
     `--user-data-dir=${profile}`, "about:blank",
   ], {stdio:"ignore"});
+  const browserClosed = new Promise(resolve => browser.once("close", resolve));
   let socket;
   try {
     const portFile = await waitFor(() => readFile(join(profile, "DevToolsActivePort"), "utf8"));
@@ -173,7 +174,8 @@ test("Polish mobile panel, receipt rendering, current price and split submission
   } finally {
     socket?.close();
     browser.kill();
+    await browserClosed;
     await new Promise(resolve => server.close(resolve));
-    await rm(profile, {recursive:true, force:true});
+    await rm(profile, {recursive:true, force:true, maxRetries:5, retryDelay:100});
   }
 });
