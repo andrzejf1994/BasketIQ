@@ -13,11 +13,12 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/andrzejf1994/BasketIQ/issues",
   "requirements": [
+    "pypdf==7.4.0",
     "greenlet==3.5.6",
     "aiosqlite==0.22.1",
     "asyncpg==0.32.0",
     "asyncmy==0.3.0",
     "ha-browser-companion==0.1.1"
   ],
-  "version": "0.3.0"
+  "version": "0.3.1"
 }

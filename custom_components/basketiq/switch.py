@@ -15,11 +15,13 @@ class Item(Entity, SwitchEntity):
             self.coordinator.enabled
             if self.key == "enabled"
             else self.coordinator.automatic
+            if self.key in ("auto", "auto_shake")
+            else self.coordinator.entry.options.get(self.key, False)
         )
 
     async def change(self, value):
         c = self.coordinator
-        key = "enabled" if self.key == "enabled" else "auto"
+        key = "auto" if self.key == "auto_shake" else self.key
         self.hass.config_entries.async_update_entry(
             c.entry, options={**c.entry.options, key: value}
         )

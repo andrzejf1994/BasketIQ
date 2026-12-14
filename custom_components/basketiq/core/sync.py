@@ -30,10 +30,12 @@ class Sync:
         self.lock = asyncio.Lock()
         self.stopped = False
         self.failures = 0
-        self.retry = None
+        self.retry: datetime | None = None
         self.retry_reason = "backoff"
-        self.report = {}
-        self.task = None
+        self.report: dict = {}
+        self.task: asyncio.Task | None = None
+        self.cancel_history = False
+        self.options: dict = {}
 
     async def stop(self):
         self.stopped = True
@@ -148,19 +150,25 @@ class Sync:
                             status="running",
                         )
 
+                previous_status = self.report.get("status", "pending")
                 initial = not last.get("success")
                 silent = initial or historical
                 profile = await run_feature("profile", self.profile)
                 if profile is not None:
                     if activate is None:
-                        cursor = 0 if historical else last.get("cursor") or 0
+                        self.client.historical = historical
+                        self.cancel_history = False
+                        job = await self.db.job(
+                            self.key, "history" if historical else "current"
+                        )
+                        cursor = job.get("cursor") or 0 if historical else 0
                         await run_feature(
-                            "receipts",
+                            "history" if historical else "receipts",
                             lambda: self.receipts(
                                 cursor, silent, historical, last.get("success")
                             ),
                         )
-                        if "receipts" in successes:
+                        if not historical and "receipts" in successes:
                             async with (
                                 self.step("database"),
                                 self.db.transaction() as conn,
@@ -173,32 +181,115 @@ class Sync:
                                     success=features["receipts"]["last_success"],
                                     cursor=0,
                                 )
+                    if (
+                        self.name == "action"
+                        and not historical
+                        and activate is None
+                        and self._can_continue(errors)
+                    ):
+
+                        async def weekly():
+                            data = await self.client.api.weekly()
+                            await self.db.job(
+                                self.key,
+                                "weekly",
+                                **data,
+                                stamp=stamp(),
+                            )
+
+                        await run_feature("weekly", weekly)
                     caps = self.client.caps
                     if (
                         self._can_continue(errors)
                         and activate is None
+                        and not historical
                         and (caps.card or caps.balance or caps.transactions)
                     ):
                         await run_feature("loyalty", lambda: self.loyalty(profile))
-                    if self._can_continue(errors) and self.client.caps.coupons:
+                    if (
+                        not historical
+                        and self._can_continue(errors)
+                        and self.client.caps.coupons
+                    ):
                         offers = await run_feature(
                             "coupons", lambda: self.coupons(silent)
                         )
-                        if offers is not None and (automatic or activate is not None):
+                        if offers is not None and (
+                            automatic is True
+                            or self.name == "biedronka"
+                            and self.options.get("auto_shakeomarka") is True
+                            or activate is not None
+                        ):
                             await run_feature(
                                 "activation",
                                 lambda: self.activate_offers(offers, activate),
                             )
 
+                if (
+                    profile
+                    and not historical
+                    and activate is None
+                    and self.name == "lidl_plus"
+                    and self.client.api.country == "PL"
+                ):
+                    from .actions import rewards
+
+                    for kind in ("gift", "scratch"):
+                        enabled = self.options.get("auto_" + kind) is True
+                        identifier = getattr(
+                            self.client.api,
+                            "reward_user" if kind == "gift" else "lottery",
+                            None,
+                        )
+                        if self._can_continue(errors) and (
+                            isinstance(identifier, (str, int))
+                            and identifier
+                            or (
+                                kind == "scratch"
+                                and (await self.db.job(self.key, "scratch_offers")).get(
+                                    "lottery"
+                                )
+                            )
+                        ):
+                            await run_feature(
+                                kind, lambda: rewards(self, kind, automatic=enabled)
+                            )
                 result = self.finish_report(
                     features, errors, successes, server_wait, started, activate
                 )
+                if activate is None:
+                    job_name = "history" if historical else "current"
+                    auth = (
+                        "reauth_required"
+                        if self._problem(errors) == "auth"
+                        else ("connected" if profile is not None else "pending")
+                    )
+                    await self.db.job(
+                        self.key,
+                        job_name,
+                        auth=auth,
+                        **(
+                            {
+                                "status": "paused"
+                                if historical and self.cancel_history
+                                else "partial_history"
+                                if historical
+                                else result["status"]
+                            }
+                            if profile is None
+                            or ("history" if historical else "receipts") in errors
+                            else {}
+                        ),
+                    )
+                if historical:
+                    self.report = {**self.report, "status": previous_status}
                 async with self.step("database"), self.db.transaction() as conn:
                     await put(conn, s.runs, run, status=result["status"])
                     problem = self._problem(errors)
-                    await put(
-                        conn, s.state, self.key, account=self.key, problem=problem
-                    )
+                    if not historical:
+                        await put(
+                            conn, s.state, self.key, account=self.key, problem=problem
+                        )
                     await put(
                         conn,
                         s.sync_reports,
@@ -327,8 +418,19 @@ class Sync:
         return profile
 
     async def loyalty(self, profile):
+        if self.name == "biedronka":
+            saved = await self.db.job(self.key, "wallet")
+            self.client.wallet_retry = {
+                k: datetime.fromisoformat(v) for k, v in saved.items()
+            }
         async with asyncio.timeout(180):
             await self.client.loyalty(profile)
+        if self.name == "biedronka" and self.client.wallet_retry:
+            await self.db.job(
+                self.key,
+                "wallet",
+                **{k: v.isoformat() for k, v in self.client.wallet_retry.items()},
+            )
         async with self.step("database"), self.db.transaction() as conn:
             await put(
                 conn,
@@ -363,6 +465,7 @@ class Sync:
                 async with asyncio.timeout(90):
                     async with self.step("profile"):
                         await self.profile()
+                    self.client.historical = self.name != "biedronka"
                     cursor = 0
                     for _ in range(100):
                         batch, next_cursor = await self.client.page(cursor)
@@ -381,7 +484,11 @@ class Sync:
                                 self.key, self.name, receipt, uid(clean(row))
                             )
                             return
-                        if next_cursor is None or next_cursor <= cursor:
+                        if next_cursor is None or next_cursor == cursor:
+                            if self.name == "biedronka" and not self.client.historical:
+                                self.client.historical = True
+                                cursor = 0
+                                continue
                             break
                         cursor = next_cursor
                 raise ValueError("Receipt unavailable in the retry window")
@@ -396,10 +503,24 @@ class Sync:
     async def receipts(self, cursor, silent, force, last):
         seen = set()
         incomplete = False
-        while True:
+        job = "history" if force else "current"
+        saved = await self.db.job(self.key, job)
+        head = None
+        count = saved.get("count", 0) if cursor else 0
+        await self.db.job(self.key, job, status="running", count=count)
+        processed = set()
+        cursors = {cursor}
+        for _ in range(250):
+            if force and self.cancel_history:
+                await self.db.job(self.key, job, status="paused")
+                raise ValueError("partial_history")
             async with asyncio.timeout(60):
                 batch, next_cursor = await self.client.page(cursor)
+            if self.name == "zabka":
+                await self.db.job(self.key, "savings", total=self.client.api.savings)
             keys = tuple(self.client.key(row) for row in batch)
+            if head is None and keys:
+                head = keys[0]
             if keys and keys in seen:
                 # The year-based Lidl API can repeat the last available year.
                 if self.client.caps.history != "year":
@@ -408,7 +529,14 @@ class Sync:
             seen.add(keys)
             async with self.step("database"):
                 known = await self.db.fingerprints(self.key, keys)
+            dans: set[str] = set()
             for key, row in zip(keys, batch, strict=True):
+                if force and self.cancel_history:
+                    raise ValueError("partial_history")
+                if key in processed:
+                    continue
+                processed.add(key)
+                count += 1
                 fingerprint = uid(clean(row))
                 old = known.get(key)
                 previous_complete = old and old["complete"] and old["total"] is not None
@@ -419,15 +547,68 @@ class Sync:
                 ):
                     continue
                 async with self.step("receipt_details"), asyncio.timeout(60):
-                    receipt = await self.client.detail(row)
+                    if self.name == "biedronka":
+                        from ..retailers.web import original
+
+                        try:
+                            receipt = await self.client.detail(
+                                row,
+                                await original(self.db, self.key, key) if old else {},
+                            )
+                        except Exception as exc:
+                            # Keep a verified summary even if authorization or a
+                            # rate limit interrupts the independent document reads.
+                            receipt = self.client.parse(
+                                row, {"summary": row}, [], False, {}, {}
+                            )
+                            receipt.source = "archive" if force else "mobile"
+                            if str(exc) == "source_conflict":
+                                receipt.conflict = "identity"
+                            if receipt.total is not None:
+                                await self.db.save(
+                                    self.key, self.name, receipt, fingerprint
+                                )
+                            raise
+                    elif self.name in ("action", "zabka"):
+                        from ..retailers import action, zabka
+
+                        try:
+                            receipt = await self.client.detail(row)
+                        except Exception as exc:
+                            receipt = (
+                                action if self.name == "action" else zabka
+                            ).parse(row, {})
+                            if str(exc) == "source_conflict":
+                                receipt.conflict = "identity"
+                            if not isinstance(
+                                exc, (ValueError, KeyError, TimeoutError)
+                            ) or str(exc) in (
+                                "operation_unavailable",
+                                "source_conflict",
+                            ):
+                                await self.db.save(
+                                    self.key, self.name, receipt, fingerprint
+                                )
+                                raise
+                    else:
+                        receipt = await self.client.detail(row)
                     if receipt.external != key:
                         raise ValueError("invalid_response")
-                detail_missing = not receipt.items or receipt.total is None
-                incomplete |= detail_missing
+                detail_missing = (
+                    not receipt.items
+                    and self.name not in ("lidl_plus", "dm", "biedronka")
+                ) or receipt.total is None
+                # Summary-only upstream records are valid checkpoints. Per-source
+                # parser=0 keeps them individually retryable without blocking older pages.
+                incomplete |= detail_missing and self.name not in ("action", "zabka")
                 if detail_missing and previous_complete:
                     continue
                 async with self.step("database"):
                     new = await self.db.save(self.key, self.name, receipt, fingerprint)
+                    if self.name in ("dm", "action") and not receipt.conflict:
+                        dans.update(p.external for p in receipt.items if p.external)
+                if force:
+                    await asyncio.sleep(0.1)
                 if (
                     new
                     and not detail_missing
@@ -443,14 +624,59 @@ class Sync:
                         date = date.replace(tzinfo=self.client.zone)
                     if date > datetime.fromisoformat(last):
                         self.emit("new_receipt", key)
-            if next_cursor is None:
+            if dans:
+                # A catalog timeout or token expiry must not roll back eBons.
+                async with self.step("catalog"), asyncio.timeout(60):
+                    await self.client.api.enrich(dans)
+                    await self.db.catalog(
+                        self.name,
+                        {
+                            dan: self.client.api.cache[dan]
+                            for dan in dans
+                            if dan in self.client.api.cache
+                        },
+                    )
+            if getattr(self.client, "partial", False):
+                raise ValueError("partial_history")
+            if next_cursor is None or (
+                not force
+                and (
+                    self.name == "rossmann"
+                    and saved.get("head") in keys
+                    or self.client.caps.history == "opaque"
+                    and (not saved.get("head") or saved["head"] in keys)
+                )
+            ):
                 break
-            if next_cursor <= cursor:
+            if next_cursor in cursors or (
+                self.client.caps.history != "opaque"
+                and isinstance(cursor, int)
+                and isinstance(next_cursor, int)
+                and next_cursor <= cursor
+            ):
                 raise ValueError("invalid_pagination")
             cursor = next_cursor
-            if not incomplete and not force:
-                async with self.step("database"), self.db.transaction() as conn:
-                    await put(conn, s.state, self.key, account=self.key, cursor=cursor)
+            cursors.add(cursor)
+            if not incomplete and force:
+                await self.db.job(
+                    self.key, job, status="running", cursor=cursor, count=count
+                )
+            if force:
+                await asyncio.sleep(0.2)
+        else:
+            raise ValueError("partial_history")
+        if not incomplete:
+            await self.db.job(
+                self.key,
+                job,
+                status="limited"
+                if self.name == "lidl_plus"
+                or (self.name in ("biedronka", "action", "zabka") and not force)
+                else "success",
+                cursor=None,
+                count=count,
+                head=head,
+            )
         if incomplete:
             async with self.step("receipt_details"):
                 raise ValueError("incomplete_receipt")
@@ -463,6 +689,9 @@ class Sync:
             }
         async with self.step("database"):
             created = await self.db.coupon_state(self.key, list(offers.values()))
+        from .actions import recover_coupons
+
+        await recover_coupons(self, offers)
         if not silent:
             for external in created:
                 self.emit("new_coupon", external)
@@ -484,23 +713,66 @@ class Sync:
                 self.key, key
             ):
                 continue
-            async with self.step("database"), self.db.transaction() as conn:
-                tried = await conn.scalar(
-                    sa.select(s.history.c.stamp)
-                    .where(s.history.c.coupon == key, s.history.c.status == "attempt")
+            from .actions import confirm, reserve
+            from .policy import decision
+
+            if target is None and offer.kind == "shake":
+                enabled = (
+                    self.options.get("auto_shakeomarka", False)
+                    if offer.source == "SHAKEOMARKA"
+                    else self.options.get("auto_shake", False)
+                )
+                if enabled is not True:
+                    continue
+            if self.name in ("lidl_plus", "rossmann"):
+                before = offer.metadata.get("blocked")
+                async with asyncio.timeout(30):
+                    await self.client.check_offer(offer)
+                    if before:
+                        offer.metadata["blocked"] = before
+                async with self.db.transaction() as conn:
+                    await put(
+                        conn,
+                        s.offer_details,
+                        key,
+                        coupon=key,
+                        payload=dump(clean(offer.metadata)),
+                    )
+                    await put(
+                        conn,
+                        s.coupons,
+                        key,
+                        free=offer.eligible
+                        and offer.metadata.get("verified_zero") is True,
+                        products=dump(offer.products),
+                    )
+            why = decision(self.name, offer, automatic=target is None)
+            identity = uid(external, offer.start, offer.end)
+            async with self.db.transaction() as conn:
+                last = await conn.scalar(
+                    sa.select(s.history.c.status)
+                    .where(
+                        s.history.c.coupon == key,
+                        s.history.c.status.in_(("attempt", "verified", "unconfirmed")),
+                    )
                     .order_by(s.history.c.stamp.desc())
                     .limit(1)
                 )
-                if tried and datetime.fromisoformat(tried) > datetime.now(
-                    UTC
-                ) - timedelta(hours=1):
-                    continue
+            if last in ("attempt", "unconfirmed"):
+                continue
+            action = await reserve(self, offer.kind, external, identity, why)
+            if not action:
+                if why and target == external:
+                    raise ValueError("ineligible_coupon")
+                continue
+            async with self.step("database"), self.db.transaction() as conn:
                 await self.db.record(conn, key, "attempt")
             async with asyncio.timeout(60):
                 await self.client.activate(offer)
             offers = await self.coupons()
             verified = (
-                external not in offers
+                "personal_" + external.removeprefix("shake_") in offers
+                and external not in offers
                 if offer.kind == "shake"
                 else external in offers and offers[external].status == "active"
             )
@@ -508,5 +780,7 @@ class Sync:
                 await self.db.record(
                     conn, key, "verified" if verified else "unconfirmed"
                 )
+            if verified:
+                await confirm(self, action, external, {"status": "verified"})
             if not verified:
                 raise ValueError("activation_unconfirmed")

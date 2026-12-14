@@ -59,6 +59,20 @@ def register(hass):
         if name in ("refresh", "historical"):
             await account.refresh(name == "historical")
             return
+        if name in [
+            "open_gift",
+            "reveal_scratch",
+            "gift_status",
+            "scratch_status",
+            "action_search",
+            "coupon_products",
+        ]:
+            from .core.actions import manual
+
+            try:
+                return await manual(account, name, data.get("external"))
+            except Exception:
+                raise ServiceValidationError("Retailer operation unavailable") from None
         caps = account.sync.client.caps
         if name == "coupons" and caps.coupons:
             return {"coupons": await home.db.coupons(key)}
@@ -75,6 +89,12 @@ def register(hass):
         "receipts",
         "receipt",
         "coupons",
+        "open_gift",
+        "reveal_scratch",
+        "gift_status",
+        "scratch_status",
+        "action_search",
+        "coupon_products",
         "activate",
         "activate_all",
         "shake",
@@ -88,7 +108,16 @@ def register(hass):
                 else vol.Required
             )
             fields[marker("account")] = vol.Match("^[a-f0-9]{64}$")
-        if name in ("activate", "receipt"):
+        if name == "scratch_status":
+            fields[vol.Optional("external")] = vol.All(str, vol.Length(min=1, max=191))
+        if name in (
+            "activate",
+            "receipt",
+            "action_search",
+            "open_gift",
+            "reveal_scratch",
+            "coupon_products",
+        ):
             fields[vol.Required("external")] = vol.All(str, vol.Length(min=1, max=191))
         if name == "receipts":
             fields.update(
@@ -99,7 +128,18 @@ def register(hass):
             )
         response = (
             SupportsResponse.ONLY
-            if name in ("receipts", "receipt", "coupons")
+            if name
+            in (
+                "receipts",
+                "receipt",
+                "coupons",
+                "open_gift",
+                "reveal_scratch",
+                "gift_status",
+                "scratch_status",
+                "action_search",
+                "coupon_products",
+            )
             else SupportsResponse.NONE
         )
         async_register_admin_service(
@@ -117,6 +157,28 @@ def register(hass):
         today = dt_util.now().date()
         filters = dict(call.data.get("filters", {}))
         try:
+            if call.service == "nearby_stock":
+                from .retailers.adapters import gtin
+                from .retailers.price import query_product
+
+                account = hass.data[DOMAIN]["accounts"].get(call.data["account"])
+                if (
+                    not account
+                    or not account.enabled
+                    or account.sync.name != "biedronka"
+                    or not gtin(call.data["ean"])
+                ):
+                    raise ServiceValidationError("Invalid account or EAN")
+                return {
+                    "stores": await query_product(
+                        account.sync,
+                        "product_stock_nearby",
+                        ean=call.data["ean"],
+                        latitude=call.data["latitude"],
+                        longitude=call.data["longitude"],
+                        user_store=call.data.get("user_store"),
+                    )
+                }
             if call.service == "analytics":
                 return await Finance(home.db).summary(filters)
             if call.service == "budgets":
@@ -125,7 +187,9 @@ def register(hass):
             if call.service == "predictions":
                 filters.setdefault("start", (today - timedelta(days=366)).isoformat())
                 return {
-                    "predictions": await Purchases(home.db).predictions(today, filters)
+                    "predictions": await Purchases(home.db).predictions(
+                        today, filters, occurrences=True
+                    )
                 }
             shopping = Shopping(home.db)
             if call.service == "generate_suggestions":
@@ -140,6 +204,21 @@ def register(hass):
             raise ServiceValidationError(str(exc)) from exc
 
     for name, fields, response in (
+        (
+            "nearby_stock",
+            {
+                vol.Required("account"): KEY,
+                vol.Required("ean"): str,
+                vol.Required("latitude"): vol.All(
+                    vol.Coerce(float), vol.Range(min=-90, max=90)
+                ),
+                vol.Required("longitude"): vol.All(
+                    vol.Coerce(float), vol.Range(min=-180, max=180)
+                ),
+                vol.Optional("user_store"): vol.Match(r"^\d{1,12}$"),
+            },
+            SupportsResponse.ONLY,
+        ),
         ("analytics", {vol.Optional("filters"): FILTERS}, SupportsResponse.ONLY),
         (
             "budgets",

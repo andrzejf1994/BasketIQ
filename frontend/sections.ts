@@ -50,6 +50,56 @@ export function subnav(p: BasketPanel) {
   )[sectionOf(p.view)];
   return items ? html`<div class="sub">${items.map((v) => nav(p, v))}</div>` : nothing;
 }
+function catalogCards(p:BasketPanel, products:Row[]) {
+  return products.map(product=>{
+    const price=product.price as Row | undefined;
+    const value=typeof price==="object"?price?.amount??price?.value:price;
+    const image=product.image??(Array.isArray(product.images)?product.images[0]:null);
+    return html`<div class="row">
+      ${typeof image==="string"&&/^https:\/\/([a-z0-9-]+\.)*action\.(com|eu)\//i.test(image)?html`<a href=${image} target="_blank" rel="noopener noreferrer">${p.t("catalog_image")} ↗</a>`:nothing}
+      <span>${product.name??product.title??product.code}<small>${typeof product.category==="string"?product.category:""}</small></span>
+      <b>${value??"—"} ${price?.currency??product.currency??""}</b></div>`;
+  });
+}
+
+function accountOffers(p:BasketPanel,r:Row,disabled:boolean) {
+  const account=String(r.id);
+  if(r.retailer==="action"){
+    const weekly=(r.weekly??{}) as Row;
+    return html`<small>${p.t("action_login")}</small>
+      <form @submit=${async(e:SubmitEvent)=>{
+        const external=p.formData(e).external;
+        const result=await p.edit("action_search",{account,external},false);
+        if(result)p.inbox={...p.inbox,[account]:rows(result.products)};
+      }}>
+        <input name="external" required maxlength="191" aria-label=${p.t("action_search")}>
+        <button ?disabled=${disabled}>${p.t("action_search")}</button>
+      </form>
+      ${account in p.inbox?html`<h4>${p.t("catalog_price")}</h4>${catalogCards(p,p.inbox[account])}`:nothing}
+      ${["current","upcoming"].map(period=>rows(weekly[period]).length?html`
+        <details><summary>${p.t("week_"+period)} · ${p.date(weekly.stamp)}</summary>
+        ${catalogCards(p,rows(weekly[period]))}</details>`:nothing)}`;
+  }
+  return html`${"gift" in r?html`
+    <p>${p.t("reward_settings")}</p>
+    <button ?disabled=${disabled} @click=${()=>p.edit("gift_status",{account})}>${p.t("gift_status")}</button>
+    <form @submit=${(e:SubmitEvent)=>{
+      const external=p.formData(e).external;
+      void p.edit("scratch_status",external?{account,external}:{account});
+    }}>
+      <input name="external" maxlength="191" placeholder=${p.t("lottery_id")} aria-label=${p.t("lottery_id")}>
+      <button ?disabled=${disabled}>${p.t("scratch_status")}</button>
+    </form>
+    ${["gift","scratch"].map(kind=>rows(r[kind]).map(choice=>{
+      const op=kind==="gift"?"open_gift":"reveal_scratch";
+      return html`<p>${p.t(kind)} · ${choice.id} ${choice.blocked?p.t(String(choice.blocked)):html`
+        <button ?disabled=${disabled||rows(r.actions).some(a=>a.kind===kind&&["pending","confirmed"].includes(String(a.state))&&a.external===choice.id)}
+          @click=${()=>p.edit(op,{account,external:choice.id})}>${p.t(op)}</button>`}</p>`;
+    }))}`:nothing}
+    ${rows(r.actions).map(a=>html`<small>${p.t(String(a.kind))} · ${p.t(a.state==="pending"?"pending_confirmation":String(a.state))}
+      ${a.state==="blocked"?p.t(String(a.decision)):p.date(a.confirmed??a.requested)}</small>`)}`;
+}
+
 export function accountCards(p: BasketPanel) {
   const accounts = (p.directory.accounts ?? []).filter((r) => r.retailer !== "manual");
   return html`<div class="cards">
@@ -63,10 +113,17 @@ export function accountCards(p: BasketPanel) {
             <h3>${r.name}</h3>
             <b>${p.t(busy ? "syncing" : !r.enabled ? "paused" : String(sync.status ?? "pending"))}</b>
           </div>
+          ${Object.entries((r.jobs as Row) ?? {}).map(([name,v])=>{
+            const job=v as Row;
+            return html`<p>${p.t("job_"+name)} · ${p.t(String(job.status??"pending"))} ${job.count??""} ${job.expected!=null?"/ "+job.expected:""} ${job.auth?p.t(String(job.auth)):""}</p>`;
+          })}
+          ${accountOffers(p,r,!!busy||!r.enabled||waiting||p.busy)}
+          ${r.retailer==="dm"?html`<small>${p.t("dm_login")}</small>`:nothing}
+          ${["lidl_plus","biedronka"].includes(String(r.retailer))?html`<small>${p.t("portal_login")}</small>`:nothing}
           ${Object.entries(sync.features ?? {}).map(([name, value]) => {
             const row = value as Row;
             return html`<div class="row">
-              <span>${p.t(name)}<small>${p.t("last_success")} · ${p.date(row.last_success)}</small></span
+              <span>${p.t(name==="history"?"job_history":name)}<small>${p.t("last_success")} · ${p.date(row.last_success)}</small></span
               >${p.t(String(row.status))}
             </div>`;
           })}
@@ -88,6 +145,11 @@ export function accountCards(p: BasketPanel) {
           >
             ${p.t("synchronize")}
           </button>
+          <button ?disabled=${!!busy||!r.enabled||waiting} @click=${()=>p.edit("history",{account:r.id})}>${p.t("job_history")}</button>
+          ${r.retailer==="lidl_plus"?html`<button ?disabled=${!!busy||!r.enabled} @click=${()=>p.edit("repair",{account:r.id})}>${p.t("job_repair")}</button>`:nothing}
+          ${busy?html`<button @click=${()=>p.edit("pause_history",{account:r.id})}>${p.t("pause_history")}</button>`:nothing}
+          ${r.retailer==="biedronka"?html`<button @click=${async()=>{const result=await p.edit("inbox",{account:r.id},false);p.inbox={...p.inbox,[String(r.id)]:rows(result)};}}>${p.t("inbox")}</button>
+          ${(p.inbox[String(r.id)]??[]).map(m=>html`<p><b>${m.title}</b> ${m.message}</p>`)}`:nothing}
         </section>`;
       })}
     </div>
@@ -105,6 +167,7 @@ export function couponCards(p: BasketPanel, data: Row[]) {
               ${data
                 .filter((r) => r.status === status)
                 .map((r) => {
+                  const info=(r.metadata??{}) as Row;
                   const eligible =
                     r.free === true &&
                     (!r.end || Date.parse(String(r.end)) > Date.now()) &&
@@ -117,14 +180,19 @@ export function couponCards(p: BasketPanel, data: Row[]) {
                     <small>${p.t(String(r.kind))} · ${account?.name}</small>
                     <h3>${r.title || "—"}</h3>
                     <p>${p.t("end")} · ${p.date(r.end)}</p>
+                    ${info.description?html`<p>${info.description}</p>`:nothing}
+                    ${info.points!=null?html`<p>${p.t("points")} · ${info.points}</p>`:nothing}
+                    ${info.blocked?html`<small>${p.t(String(info.blocked))}</small>`:status==="available"&&info.verified_zero!==true?html`<small>${p.t("unknown_cost")}</small>`:nothing}
+                    ${account?.retailer==="rossmann"?html`<button @click=${()=>p.edit("coupon_products",{account:p.account,external:r.external})}>${p.t("coupon_products")}</button>`:nothing}
+                    ${Array.isArray(r.products)&&r.products.length?html`<small>${(r.products as unknown[]).join(", ")}</small>`:nothing}
                     ${eligible
-                      ? html`<small>${p.t("eligible")}</small
+                      ? html`<small>${info.verified_zero===true?p.t("eligible"):p.t("verify_free")}</small
                           ><button
                             class="primary"
                             ?disabled=${p.busy}
                             @click=${() => p.action("activate", { account: p.account, external: r.external })}
                           >
-                            ${p.t("activate")}
+                            ${p.t(info.verified_zero===true?"activate":"activate_if_free")}
                           </button>`
                       : html`<small>${p.t(status === "available" ? "unavailable" : status)}</small>`}
                     <button
@@ -168,7 +236,10 @@ export function lineItems(p: BasketPanel, r: Row) {
                 ${p.value(item.quantity, "quantity")}
                 ${item.unit === "piece" ? p.t("pcs") : p.t(String(item.unit ?? ""))}
               </td>
-              <td data-label=${p.t("price")}>${money(item.price)}</td>
+              <td data-label=${p.t("price")}>${money(item.price)}
+                ${item.regular_price!=null?html`<small>${p.t("regular_price")} · ${money(item.regular_price)}</small>`:nothing}
+                ${item.catalog?html`<small>${p.t("catalog_price")} · ${p.date((item.catalog as Row).stamp)}</small>${catalogCards(p,[item.catalog as Row])}`:nothing}
+              </td>
               <td data-label=${p.t("per_unit")}>${money(item.effective_price)}</td>
               <td data-label=${p.t("allocated")}>${money(item.allocated)}</td>
               <td data-label=${p.t("paid")}>

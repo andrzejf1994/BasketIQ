@@ -14,10 +14,11 @@ from homeassistant.helpers.aiohttp_client import (
 )
 
 from .auth.browser import callback_value, discover, session_failure
-from .const import DOMAIN, HOUSE, RETAILERS
+from .const import DOMAIN, HOUSE
 from .database.store import Store, uid
+from .retailers import action, dm
 from .retailers.adapters import ADAPTERS, AUTH_ERRORS, adapter
-from .retailers.biedronka.auth import KeycloakLogin
+from .retailers.biedronka.auth import KeycloakLogin, auth_code_from_redirect
 from .retailers.biedronka.const import COMPANION_WAIT as B_WAIT
 from .retailers.kaufland import Kaufland, Login
 from .retailers.lidl_plus.auth import OAuthLogin
@@ -32,6 +33,9 @@ _DISPLAY_NAMES = {
     "biedronka": "Biedronka",
     "lidl_plus": "Lidl Plus",
     "rossmann": "Rossmann",
+    "dm": "dm",
+    "action": "Action",
+    "zabka": "Żabka",
     "kaufland": "Kaufland",
 }
 password = selector.TextSelector(
@@ -84,6 +88,8 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                     }
                 ),
             )
+        if user_input["retailer"] == "zabka":
+            return self.async_abort(reason="app_check")
         self.data = {"retailer": user_input["retailer"], "country": "PL"}
         return await self.async_step_account()
 
@@ -109,14 +115,41 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_show_form(
                 step_id="account",
                 data_schema=vol.Schema(
-                    settings(user_input or {"name": self.default_account_name()})
+                    {
+                        **settings(user_input or {"name": self.default_account_name()}),
+                        **(
+                            {optional("manual_code", default=False): bool}
+                            if self.data["retailer"] == "biedronka"
+                            else {}
+                        ),
+                    }
                 ),
                 errors={"name": "invalid_name"} if user_input else None,
             )
         self.data.update({**user_input, "name": name})
+        if self.data.pop("manual_code", False) and self.data["retailer"] == "biedronka":
+            self.login = KeycloakLogin(async_get_clientsession(self.hass))
+            return await self.async_step_manual_code()
         if self.data["retailer"] in ("lidl_plus", "kaufland"):
             return await self.async_step_region()
         return await self.authenticate()
+
+    async def async_step_manual_code(self, user_input=None):
+        if user_input is None:
+            return self.async_show_form(
+                step_id="manual_code",
+                description_placeholders={"url": self.login.prepare()},
+                data_schema=vol.Schema({required("code"): password}),
+            )
+        try:
+            code = auth_code_from_redirect(user_input["code"])
+        except AUTH_ERRORS:
+            return self.async_abort(reason="invalid_auth")
+        from urllib.parse import urlencode
+
+        return await self.async_companion_finish(
+            {"url": "app://callback?" + urlencode({"code": code})}
+        )
 
     async def async_step_database(self, user_input=None):
         if user_input is None:
@@ -127,11 +160,6 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                         required("engine", default="sqlite"): vol.In(
                             ["sqlite", *ports]
                         ),
-                        **{
-                            required("auto_" + r, default=False): bool
-                            for r in RETAILERS
-                            if r != "kaufland"
-                        },
                     }
                 ),
             )
@@ -311,6 +339,9 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_companion_start(self):
         session = async_get_clientsession(self.hass)
+        if self.data["retailer"] == "dm":
+            self.login = dm.Login(session)
+            return CompanionStart(start_url=self.login.prepare(), wait=dm.WAIT)
         lidl = self.data["retailer"] == "lidl_plus"
         self.login = (
             OAuthLogin(
@@ -328,7 +359,8 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             code = callback_value(captured, "code")
             state = callback_value(captured, "state")
             if not code or (
-                isinstance(self.login, OAuthLogin) and state != self.login.state
+                isinstance(self.login, (OAuthLogin, dm.Login))
+                and state != self.login.state
             ):
                 return self.async_abort(reason="invalid_auth")
             self.data.update(await self.login.exchange_code(code, self.login.verifier))
@@ -358,6 +390,16 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                 ),
             )
         try:
+            if self.data["retailer"] == "action":
+                tokens = await action.login(
+                    async_get_clientsession(self.hass),
+                    user_input["username"],
+                    user_input["password"],
+                )
+                self.data.pop("expiry", None)
+                self.data.pop("refresh_token", None)
+                self.data.update(tokens)
+                return await self.finish(tokens["user_id"])
             if self.data["retailer"] == "rossmann":
                 session = async_get_clientsession(self.hass)
                 auth = RossmannAuth(session)
@@ -405,6 +447,7 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         if self.existing:
             if self.existing.unique_id != key:
                 return self.async_abort(reason="wrong_account")
+            self.data.pop("login_required", None)
             return self.async_update_reload_and_abort(self.existing, data=self.data)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(title=self.data["name"], data=self.data)
@@ -424,12 +467,30 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             ):
                 return self.async_abort(reason="accounts_loaded")
             return await self.async_step_database()
+        retailer = self.existing.data["retailer"]
+        web = (
+            retailer in ("lidl_plus", "biedronka")
+            and self.existing.data.get("country", "PL") == "PL"
+        )
+        if user_input and user_input.pop("login_again", False):
+            self.data = dict(self.existing.data)
+            return await self.authenticate()
+        if web and user_input and user_input.pop("web_import", False):
+            return await self.async_step_web_import()
         name = user_input["name"].strip() if user_input else ""
         if not 1 <= len(name) <= 120:
             defaults = user_input or {**self.existing.data, "name": self.existing.title}
             return self.async_show_form(
                 step_id="reconfigure",
-                data_schema=vol.Schema(settings(defaults)),
+                data_schema=vol.Schema(
+                    {
+                        **settings(defaults),
+                        optional("login_again", default=False): bool,
+                        **(
+                            {optional("web_import", default=False): bool} if web else {}
+                        ),
+                    }
+                ),
                 errors={"name": "invalid_name"} if user_input else None,
             )
         data = dict(self.existing.data)
@@ -437,3 +498,43 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         return self.async_update_reload_and_abort(
             self.existing, title=name, data={**data, **user_input, "name": name}
         )
+
+    async def async_step_web_import(self, user_input=None):
+        from datetime import date
+
+        from .core.maintenance import maintain
+        from .retailers.web import Portal, backfill
+
+        if user_input is None:
+            return self.async_show_form(
+                step_id="web_import",
+                data_schema=vol.Schema(
+                    {
+                        required("session"): password,
+                        required("confirm_account"): bool,
+                        optional("start", default="2020-11-01"): str,
+                    }
+                ),
+            )
+        account = self.existing.runtime_data
+        sync = account.sync
+        if not user_input["confirm_account"]:
+            return self.async_abort(reason="wrong_account")
+        if sync.lock.locked() or not account.enabled:
+            return self.async_abort(reason="busy")
+        try:
+            start = date.fromisoformat(user_input["start"]).isoformat()
+            portal = Portal(
+                async_get_clientsession(self.hass),
+                user_input["session"],
+                sync.name,
+                start,
+            )
+        except ValueError:
+            return self.async_abort(reason="invalid_auth")
+        self.existing.async_create_background_task(
+            self.hass,
+            maintain(sync, "web", lambda: backfill(sync, portal)),
+            "BasketIQ portal import",
+        )
+        return self.async_abort(reason="web_started")

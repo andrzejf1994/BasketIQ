@@ -1,4 +1,15 @@
-# Development status · 2026-12-13
+# Development status · 2026-12-14
+
+The [retailer branch](RETAILER_UPGRADE.md) supersedes the older retailer and validation notes below. Revision 14 on `dev/retailer-sources-dm` extends 3e292e0. It is pending owner acceptance. No release is authorized.
+
+## Current candidate
+
+* Implemented and exercised offline — overlapping current and archived Biedronka history, original reuse, v8 compatibility, summary and budget handling, Action receipt pagination, separate catalog observations, persistent reward requests, duplicate suppression, delayed confirmation, point-cost rejection and account controls.
+* Requiring independent acceptance — Biedronka v8 and archived documents, Action sign-in and GraphQL response shapes, Lidl promotion and reward fields, Rossmann coupon products and application token roles. The accepted Biedronka MIT implementation remains the mobile baseline.
+* Blocked — Żabka production login and receipt partner authorization, independent dm mobile credentials, Action refresh and the Rossmann external JWT type. No inferred mutation amounts, mobile client keys or replay mechanisms are provided.
+* Owner Lab evidence from earlier work covers Biedronka credential rotation, Rossmann JWT replacement across restart and dm web sign-in and history. The owner observed Lidl mobile authorization but forced renewal failed. See the [acceptance commands and validation record](RETAILER_UPGRADE.md) for what this branch actually exercised.
+
+## Previous baseline · 2026-12-13
 
 v0.2.3 introduced the synchronization hotfix. Its synchronization checks passed on GitHub, including Hassfest and configured HACS checks. The reported retailer-side Biedronka failure still needs an authorized reproduction.
 

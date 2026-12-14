@@ -483,3 +483,43 @@ Object.assign(labels, {
 });
 
 Object.assign(labels,{new_product:["New canonical product","Nowy produkt kanoniczny"],choose:["Select","Wybierz"],select_create:["Create or select existing","Utwórz lub wybierz istniejący"]});
+
+Object.assign(labels,{
+  job_web_offers:["Portal promotions","Promocje z portalu"],web_offer:["Portal offer","Oferta z portalu"],
+  fiscal_total:["Fiscal total","Suma fiskalna"],receipt_points:["Points on this receipt","Punkty na tym paragonie"],
+  pdf_candidate:["Estimated from PDF text","Odczyt z tekstu PDF do weryfikacji"],
+  job_history:["Mobile backfill","Pobierz historię mobilną"],job_current:["Current sync","Bieżąca synchronizacja"],
+  job_repair:["Repair Lidl receipts","Napraw paragony Lidl"],job_web:["Portal import","Import z portalu"],
+  pause_history:["Pause backfill or repair","Wstrzymaj import lub naprawę"],
+  reauth_required:["Sign in again","Zaloguj ponownie"],connected:["Connected","Połączono"],
+  dm_login:["On demand only. In Home Assistant choose Reconfigure → Sign in again.","Tylko na żądanie. W Home Assistant wybierz Zmień konfigurację → Zaloguj ponownie."],
+  portal_login:["For portal history choose Reconfigure → Import from web portal.","Aby pobrać historię z portalu, wybierz Zmień konfigurację → Import z portalu."],
+  limited:["Limited history","Ograniczona historia"],partial_history:["Partial history","Częściowa historia"],
+  amount_known:["Payment amount known","Znana kwota płatności"], identified:["Products identified","Zidentyfikowane produkty"],
+  quantities:["Quantities known","Znane ilości"],known_unit_prices:["Historical unit prices known","Znane historyczne ceny jednostkowe"],
+  metadata:["GTINs available","Dostępne kody GTIN"],html:["Original HTML","Oryginalny HTML"],pdf:["Original PDF","Oryginalny PDF"],
+  fiscal_json:["Fiscal JSON","Fiskalny JSON"],source_conflict:["Source conflict","Konflikt źródeł"],
+  occurrence_only:["Based on dates only","Tylko na podstawie dat"],inbox:["Inbox","Wiadomości"],
+  available_rewards:["Available rewards","Dostępne nagrody"],opening_time:["Opens","Otwarcie"],closing_time:["Closes","Zamknięcie"],
+  account_mismatch:["Account mismatch","Niezgodność konta"],invalid_pagination:["Uncertain page boundary","Niepewna granica stron"],
+  incomplete:["Missing receipt details","Brak szczegółów paragonu"],
+});
+
+Object.assign(labels, {
+  regular_price:["Regular unit price","Cena regularna za jednostkę"],validity_unknown:["Validity unconfirmed","Niepotwierdzony okres ważności"],
+  catalog_image:["Product image","Zdjęcie produktu"],verify_free:["Details will be checked","Szczegóły zostaną sprawdzone"],activate_if_free:["Check and activate if free","Sprawdź i aktywuj, jeśli bezpłatny"],
+  action_login:["Sign in again when the Action session expires. Automatic renewal is unverified.","Po wygaśnięciu sesji Action zaloguj się ponownie. Automatyczne odnawianie nie jest potwierdzone."],
+  gift:["Lidl gift","Prezent Lidl"],scratch:["Scratch card","Zdrapka"],
+  gift_status:["Check gifts","Sprawdź prezenty"],scratch_status:["Check scratch card","Sprawdź zdrapkę"],
+  open_gift:["Open free gift","Otwórz bezpłatny prezent"],reveal_scratch:["Reveal free scratch card","Odkryj bezpłatną zdrapkę"],
+  lottery_id:["Lottery ID","Identyfikator loterii"],reward_settings:["Free coupons, gifts and scratch cards each have a separate switch on the account device.","Bezpłatne kupony, prezenty i zdrapki mają osobne przełączniki w urządzeniu konta."],
+  confirmed:["Confirmed","Potwierdzono"],blocked:["Blocked","Zablokowano"],
+  point_cost:["Requires points. Use the official app.","Wymaga punktów. Użyj oficjalnej aplikacji."],
+  unknown_cost:["Free activation unconfirmed","Nie potwierdzono bezpłatnej aktywacji"],
+  selection_required:["Selection required","Wymagany wybór"],restricted:["Restricted","Ograniczenia oferty"],
+  ineligible_coupon:["Not eligible","Niedostępna oferta"],points:["Points","Punkty"],
+  action_search:["Search Action catalog","Szukaj w katalogu Action"],
+  coupon_products:["Related products","Powiązane produkty"],
+  week_current:["This week","W tym tygodniu"],week_upcoming:["Next week","W przyszłym tygodniu"],
+  catalog_price:["Current catalog","Bieżący katalog"],returning_period:["Return period","Okres zwrotu"],warranty_years:["Warranty (years)","Gwarancja (lata)"]
+});

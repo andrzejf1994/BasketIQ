@@ -50,7 +50,7 @@ panel.hass = {
   callWS: async message => {
     seen.push(message);
     if (message.view === "directory") return {
-      accounts: [{id:"account",name:"Test",retailer:"biedronka"}],
+      accounts: [{id:"account",name:"Test",retailer:"biedronka"},{id:"store",name:"Action",retailer:"action",enabled:true,weekly:{current:[{name:"Tea"}],upcoming:[{name:"Coffee"}]}},{id:"lidl",name:"Lidl Plus",retailer:"lidl_plus",enabled:true,gift:[{id:"x"}],scratch:[],actions:[{kind:"gift",state:"pending",external:"x"}]}],
       products: [{id:"old",name:"Herbata"},{id:"new",name:"Zielona herbata"}],
     };
     if (["price_index","prices","shrinkflation","products","split_history"].includes(message.view)) return [];
@@ -62,7 +62,7 @@ panel.hass = {
         currency:"PLN",total:i === 0 ? 123 : 200,complete:true, account:"account", external:String(i)}));
     }
     if (message.view === "receipt") return {purchased:"2026-01-01",currency:"PLN",total:123,
-      complete:true,document_pdf:"${receiptPdf()}",
+      coverage:{quantities:false,known_unit_prices:false,amount_known:true},complete:true,document_pdf:"${receiptPdf()}",
       document_html:"<table><tr><td>Bezpieczny paragon</td></tr></table>",items:[{name:"<svg onload=alert(1)>",quantity:"1",unit:"l",total:123}]};
     return {currency_totals: []};
   },
@@ -88,6 +88,8 @@ const checks = [
   !root.querySelector("td svg"),
   root.textContent.includes("Zamknij"),
   root.querySelector("iframe").hasAttribute("sandbox"),
+  root.querySelector("iframe").style.colorScheme==="light",
+  root.textContent.includes("Znane ilości · Nie"),
   !root.querySelector("#receipt-pdf").hidden,
   root.querySelector("#receipt-pdf").getContext("2d").getImageData(25,340,1,1).data[0] === 0,
 ];
@@ -117,6 +119,12 @@ destination.value = "new";
 destination.form.requestSubmit();
 await tick();
 checks.push(seen.some(msg => msg.operation === "split" && msg.data.destination === "new" && msg.data.items[0] === "line"));
+panel.navigate("accounts");await tick();
+checks.push(root.textContent.includes("W tym tygodniu"),root.textContent.includes("W przyszłym tygodniu"));
+checks.push(root.textContent.includes("Oczekuje na potwierdzenie"));
+checks.push([...root.querySelectorAll("button")].some(b=>b.disabled && b.textContent.trim()==="Otwórz bezpłatny prezent"));
+checks.push(!seen.some(m=>["open_gift","reveal_scratch"].includes(m.operation)));
+checks.push(document.documentElement.scrollWidth<=innerWidth);
 document.body.dataset.result = checks.every(Boolean) ? "pass" : JSON.stringify(checks);
 </script>`;
 

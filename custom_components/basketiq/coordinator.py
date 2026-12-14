@@ -61,7 +61,9 @@ class Coordinator(DataUpdateCoordinator[dict]):
             _LOGGER,
             name=name,
             config_entry=entry,
-            update_interval=timedelta(minutes=entry.data.get("minutes", 5)),
+            update_interval=None
+            if entry.data.get("retailer") == "dm"
+            else timedelta(minutes=entry.data.get("minutes", 5)),
         )
         self.db = db
         self.sync = sync
@@ -77,10 +79,8 @@ class Coordinator(DataUpdateCoordinator[dict]):
 
     @property
     def automatic(self):
-        default = self.hass.data[DOMAIN]["home"].entry.data.get(
-            "auto_" + self.entry.data["retailer"], False
-        )
-        return self.entry.options.get("auto", default)
+        # A household default is not an individual account's consent.
+        return self.entry.options.get("auto") is True
 
     @property
     def currency(self):
@@ -140,6 +140,15 @@ class Coordinator(DataUpdateCoordinator[dict]):
                 data["connected"] = data["status"] == "ready" or (
                     data["status"] == "partial"
                     and features.get("receipts", {}).get("status") == "success"
+                )
+            if (
+                self.entry.data.get("login_required")
+                or self.sync.name == "dm"
+                and self.sync.client.api.expired
+            ):
+                data.update(
+                    connected=False,
+                    status="authentication_failure" if self.enabled else "paused",
                 )
         if not self.sync:
             today = dt_util.now().date()
@@ -276,15 +285,34 @@ class Coordinator(DataUpdateCoordinator[dict]):
         }
 
     async def _sync_account(self, *, historical=False, target=None):
+        self.sync.options = {**self.entry.options, "auto_shake": self.automatic}
         result = await self.sync.sync(
             historical=historical,
             automatic=target is None and self.automatic,
             activate=target,
         )
-        if result and any(
-            error["category"] == "authentication_failure"
-            for error in result["errors"].values()
+        if (
+            self.entry.data.get("retailer") != "dm"
+            and result
+            and any(
+                error["category"] == "authentication_failure"
+                for error in result["errors"].values()
+            )
         ):
+            if any(
+                error["code"]
+                in (
+                    "invalid_grant",
+                    "invalid_auth",
+                    "unauthorized",
+                    "token_rejected",
+                    "account_mismatch",
+                )
+                for error in result["errors"].values()
+            ):
+                self.hass.config_entries.async_update_entry(
+                    self.entry, data={**self.entry.data, "login_required": True}
+                )
             self.entry.async_start_reauth(self.hass)
         if home := self.hass.data[DOMAIN].get("home"):
             try:
@@ -295,7 +323,12 @@ class Coordinator(DataUpdateCoordinator[dict]):
         return result
 
     async def _async_update_data(self):
-        if self.sync and self.enabled:
+        if (
+            self.sync
+            and self.enabled
+            and not self.entry.data.get("login_required")
+            and not (self.sync.name == "dm" and self.sync.client.api.expired)
+        ):
             try:
                 await self._sync_account()
             except SyncBlocked:

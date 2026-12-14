@@ -128,14 +128,28 @@ class BasketTool(llm.Tool):
                     ]
                 }
             offers = await Offers(db).list(account, 20, 0)
+            from .core.actions import overview
+
+            runtime = hass.data[DOMAIN].get("accounts", {}).get(account)
+            extra = await overview(runtime.sync) if runtime else {}
             return {
+                "actions": extra.get("actions", []),
+                "weekly": {
+                    k: [p.get("name") or p.get("title") for p in products[:10]]
+                    for k, products in extra.get("weekly", {}).items()
+                    if k in ("current", "upcoming")
+                },
                 "coupons": [
                     {
-                        key: row[key]
-                        for key in ("title", "status", "start", "end", "kind")
+                        **{
+                            key: row[key]
+                            for key in ("title", "status", "start", "end", "kind")
+                        },
+                        "points": row["metadata"].get("points"),
+                        "blocked": row["metadata"].get("blocked"),
                     }
                     for row in offers
-                ]
+                ],
             }
         if self.name == "basketiq_compare_periods":
             return {"comparison": await Finance(db).compare(filters, start, end)}

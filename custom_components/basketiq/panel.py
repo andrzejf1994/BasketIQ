@@ -188,6 +188,12 @@ async def query(hass, connection, msg):
                     row["activation"] = account.sync.client.caps.activation
                     row["sync"] = account.sync.report
                     row["busy"] = account.sync.lock.locked()
+                    from .core.maintenance import statuses
+
+                    row["jobs"] = await statuses(account.sync)
+                    from .core.actions import overview
+
+                    row.update(await overview(account.sync))
         elif view == "shopping_items":
             async with db.transaction() as conn:
                 result = {
@@ -260,7 +266,7 @@ async def query(hass, connection, msg):
                 if (
                     document
                     and len(document) <= 500_000
-                    and result["retailer"] == "lidl_plus"
+                    and result["retailer"] in ("lidl_plus", "zabka")
                 ):
                     result["document_text"] = await hass.async_add_executor_job(
                         extract, raw
@@ -353,7 +359,7 @@ async def query(hass, connection, msg):
             result = await (
                 purchases.prices(filters)
                 if view == "prices"
-                else purchases.predictions(today, filters)
+                else purchases.predictions(today, filters, occurrences=True)
             )
             if view == "prices" and msg["sort"] in ("increase", "decrease"):
 
@@ -458,7 +464,17 @@ async def query(hass, connection, msg):
                 "explain",
                 "receipt_image",
                 "import",
+                "open_gift",
+                "reveal_scratch",
+                "gift_status",
+                "scratch_status",
+                "action_search",
+                "coupon_products",
                 "retry_receipt",
+                "repair",
+                "history",
+                "pause_history",
+                "inbox",
                 "automation",
                 "notification_settings",
                 "undo",
@@ -767,6 +783,72 @@ async def edit(hass, connection, msg):
             async with home.db.transaction() as conn:
                 await put(conn, s.automation, data["equivalent"], **data)
             result = None
+        elif operation in ("repair", "history", "pause_history", "inbox"):
+            from .core.maintenance import maintain, repair
+
+            data = vol.Schema({vol.Required("account"): KEY})(msg["data"])
+            account = hass.data[DOMAIN]["accounts"].get(data["account"])
+            if not account or not account.enabled:
+                raise ValueError("Account unavailable")
+            sync = account.sync
+            result = None
+            if operation == "pause_history":
+                sync.cancel_history = True
+            elif operation == "inbox" and sync.name == "biedronka":
+                sync.check_available()
+                async with sync.lock:
+                    from .core.models import clean
+                    from .retailers.biedronka.models import localized_text
+
+                    payload = await sync.client.api.notifications()
+                    messages = (
+                        payload.get("notifications", [])
+                        if isinstance(payload, dict)
+                        else payload
+                    )
+                    result = clean(
+                        [
+                            {
+                                k: localized_text(m.get(k))
+                                for k in ("title", "message", "created_at")
+                            }
+                            for m in messages[:50]
+                            if isinstance(m, dict)
+                        ]
+                    )
+            elif operation == "repair" and sync.name == "lidl_plus":
+                account.entry.async_create_background_task(
+                    hass,
+                    maintain(sync, "repair", lambda: repair(sync)),
+                    "BasketIQ repair",
+                )
+            elif operation == "history":
+                account.entry.async_create_background_task(
+                    hass, account.refresh(True), "BasketIQ history"
+                )
+            else:
+                raise ValueError("Unsupported operation")
+        elif operation in [
+            "open_gift",
+            "reveal_scratch",
+            "gift_status",
+            "scratch_status",
+            "action_search",
+            "coupon_products",
+        ]:
+            from .core.actions import manual
+
+            data = vol.Schema(
+                {
+                    vol.Required("account"): KEY,
+                    vol.Optional("external"): vol.All(str, vol.Length(min=1, max=191)),
+                }
+            )(msg["data"])
+            account = hass.data[DOMAIN]["accounts"].get(data["account"])
+            try:
+                result = await manual(account, operation, data.get("external"))
+            except Exception:
+                raise HomeAssistantError("Retailer operation unavailable") from None
         elif operation == "retry_receipt":
             data = vol.Schema(
                 {
