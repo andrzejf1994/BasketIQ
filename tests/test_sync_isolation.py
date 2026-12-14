@@ -139,7 +139,8 @@ async def test_biedronka_pagination_amounts_and_content_type():
     }
     assert await adapter.page(0) == ([], 4)
     api.transactions.assert_awaited_once_with(1)
-    assert await adapter.page(4) == ([], 4)
+    with pytest.raises(ValueError, match="partial_history"):
+        await adapter.page(4)
     api.transactions.assert_awaited_with(4)
     api.transactions.return_value = {
         "transactions": [],

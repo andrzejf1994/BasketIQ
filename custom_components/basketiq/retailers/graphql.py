@@ -2,6 +2,9 @@
 
 import asyncio
 import json
+from urllib.parse import urlencode
+
+from yarl import URL
 
 from .documents import bounded
 from .transport import check_rate
@@ -42,23 +45,33 @@ def extract(response):
 async def execute(session, endpoint, operation, token=None, *, read=False):
     if endpoint not in (ACTION, SUPER, ZAPPKA):
         raise ValueError("unsupported_authorization")
-    options = (
-        {"json": operation}
-        if not read
-        else {
-            "params": {
-                k: v if isinstance(v, str) else json.dumps(v, separators=(",", ":"))
-                for k, v in operation.items()
+    headers = {"Accept": "application/graphql-response+json, application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    options = {"json": operation}
+    if read:
+        # Encode the three persisted-query parameters once, including opaque
+        # offsets containing reserved URL characters. A bodyless Apollo request
+        # needs a preflight header when the gateway enforces CSRF prevention.
+        query = urlencode(
+            {
+                "operationName": operation["operationName"],
+                "variables": json.dumps(operation["variables"], separators=(",", ":")),
+                "extensions": json.dumps(
+                    operation["extensions"], separators=(",", ":")
+                ),
             }
-        }
-    )
+        )
+        endpoint = URL(f"{endpoint}?{query}", encoded=True)
+        headers["Apollo-Require-Preflight"] = "true"
+        options = {}
     async with (
         asyncio.timeout(25),
         session.request(
             "GET" if read else "POST",
             endpoint,
             allow_redirects=False,
-            headers={"Authorization": "Bearer " + token} if token else {},
+            headers=headers,
             **options,
         ) as response,
     ):

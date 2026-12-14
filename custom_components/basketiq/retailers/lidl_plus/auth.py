@@ -182,7 +182,7 @@ async def _token_request(
                 raise LidlPlusCannotConnect(
                     "invalid_token_response", status=resp.status
                 )
-            if resp.status >= 400:
+            if resp.status >= 300:
                 error = payload.get("error")
                 if error not in (
                     "invalid_grant",

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.2 pre-release
+
+- Correct Action persisted GET encoding and preflight signaling. Preserve receipt summaries and report detail failures with sanitized HTTP status.
+- Detach Kaufland's login session without closing Home Assistant's shared connector.
+- Automatically resume mobile backfills, report stored receipt coverage and reject invalid continuation. Biedronka archive documents work independently of the web portal.
+- Harden Rossmann JWT expiry and Lidl refresh handling. Preserve Rossmann coupon product associations.
+- Action refresh, independent dm mobile renewal and coupons, and live Żabka authorization remain blocked. Lidl history beyond the documented mobile window uses the optional portal import.
+
 ## v0.3.1 pre-release
 
 - Add Biedronka mobile archive backfill and Action receipt imports, catalog search and weekly promotions.

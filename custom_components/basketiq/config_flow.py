@@ -66,7 +66,7 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
     _companion_captured = None
     _companion_failure = "companion_session_failed"
     existing = None
-    session = None
+    _kaufland_session = None
     login = None
 
     async def async_step_user(self, user_input=None):
@@ -315,7 +315,7 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         task = self._companion_task
         if task and not task.done() and not task.cancelling():
             task.cancel()
-        if self.hass.data.get(_BROWSER_LOCK) == self.flow_id or self.session:
+        if self.hass.data.get(_BROWSER_LOCK) == self.flow_id or self._kaufland_session:
             self.hass.async_create_task(self._close_login(task))
 
     async def _close_login(self, task=None):
@@ -329,9 +329,10 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                         await self._companion_client.delete_session(session_id)
                 except Exception:
                     _LOGGER.debug("Browser Companion session cleanup failed")
-            if self.session:
-                session, self.session = self.session, None
-                await session.close()
+            if self._kaufland_session is not None:
+                # The flow owns the cookie jar, while HA owns the connector.
+                session, self._kaufland_session = self._kaufland_session, None
+                session.detach()
         finally:
             self.login = self._companion_captured = self._companion_client = None
             if self.hass.data.get(_BROWSER_LOCK) == self.flow_id:
@@ -407,8 +408,10 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                 user = await RossmannApi(session, auth).get_user()
                 self.data.update(token=auth.token, expiry=auth.expiry)
                 return await self.finish(str(user["id"]))
-            self.session = async_create_clientsession(self.hass, auto_cleanup=False)
-            self.login = Login(self.session, self.data["country"])
+            self._kaufland_session = async_create_clientsession(
+                self.hass, auto_cleanup=False, connector_owner=False
+            )
+            self.login = Login(self._kaufland_session, self.data["country"])
             return await self.kaufland(
                 await self.login.begin(user_input["username"], user_input["password"])
             )
@@ -435,7 +438,7 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         async def update(values):
             self.data.update(values)
 
-        profile = await Kaufland(self.session, self.data, update).profile()
+        profile = await Kaufland(self._kaufland_session, self.data, update).profile()
         return await self.finish(profile["sub"])
 
     async def finish(self, identity):

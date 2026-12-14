@@ -177,15 +177,23 @@ class LidlPlusApi:
     async def ensure_fresh_token(self) -> None:
         payload = jwt_payload(self._access_token)
         exp = payload.get("exp")
-        if isinstance(exp, (int, float)):
-            if exp - 60 > time.time():
-                return
-        await self._refresh()
+        if isinstance(exp, (int, float)) and exp - 60 > time.time():
+            return
+        try:
+            await self._refresh(self._access_token)
+        except (LidlPlusAuthError, LidlPlusCannotConnect) as err:
+            if (
+                not isinstance(exp, (int, float))
+                or exp <= time.time()
+                or err.status != 400
+            ):
+                raise
+            # Keep using a still-valid access token after an early refresh rejection.
 
-    async def _refresh(self) -> None:
-        previous = self._refresh_token
+    async def _refresh(self, previous_access: str | None = None) -> None:
+        previous = previous_access or self._access_token
         async with self._rotation:
-            if previous != self._refresh_token:
+            if previous != self._access_token:
                 return
             tokens = await refresh_tokens(self._session, self._refresh_token)
             if self._save_tokens:
@@ -240,8 +248,9 @@ class LidlPlusApi:
             "Accept-Language": api_accept_language(self.language, self.country),
             "Accept": "application/json",
         }
+        access = self._access_token
         if auth:
-            headers["Authorization"] = f"Bearer {self._access_token}"
+            headers["Authorization"] = f"Bearer {access}"
         if extra_headers:
             headers.update(extra_headers)
         try:
@@ -255,7 +264,7 @@ class LidlPlusApi:
             ) as response:
                 check_rate(response)
                 if response.status == 401 and retry and auth:
-                    await self._refresh()
+                    await self._refresh(access)
                     return await self._request_once(
                         method,
                         url,
@@ -319,7 +328,21 @@ class LidlPlusApi:
                 "Accept-Language": api_accept_language(self.language, self.country),
             },
         )
-        return as_ticket_list(result)
+        tickets = as_ticket_list(result)
+        if not tickets:
+            # Unknown or partially malformed envelopes cannot prove termination.
+            while isinstance(result, dict):
+                result = next(
+                    (
+                        result[key]
+                        for key in ("tickets", "items", "data", "results")
+                        if isinstance(result.get(key), (dict, list))
+                    ),
+                    None,
+                )
+            if result != []:
+                raise LidlPlusError("invalid_response")
+        return tickets
 
     async def ticket(self, ticket_id: str) -> dict[str, Any]:
         result = await self.request(

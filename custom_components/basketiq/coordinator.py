@@ -330,7 +330,18 @@ class Coordinator(DataUpdateCoordinator[dict]):
             and not (self.sync.name == "dm" and self.sync.client.api.expired)
         ):
             try:
-                await self._sync_account()
+                current = await self._sync_account()
+                if (
+                    self.sync.name
+                    in ("biedronka", "action", "kaufland", "rossmann", "lidl_plus")
+                    and current
+                    and current["features"].get("receipts", {}).get("status")
+                    == "success"
+                    and not self.entry.data.get("login_required")
+                ):
+                    history = await self.db.job(self.key, "history")
+                    if history.get("status") not in ("success", "paused", "limited"):
+                        await self._sync_account(historical=True)
             except SyncBlocked:
                 # The last completed synchronization and cached data remain visible.
                 pass

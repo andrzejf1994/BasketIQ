@@ -503,10 +503,14 @@ class Sync:
     async def receipts(self, cursor, silent, force, last):
         seen = set()
         incomplete = False
+        detail_failure = None
+        duplicates = saved_duplicates = 0
         job = "history" if force else "current"
         saved = await self.db.job(self.key, job)
         head = None
         count = saved.get("count", 0) if cursor else 0
+        if cursor:
+            saved_duplicates = saved.get("duplicates", 0)
         await self.db.job(self.key, job, status="running", count=count)
         processed = set()
         cursors = {cursor}
@@ -521,12 +525,14 @@ class Sync:
             keys = tuple(self.client.key(row) for row in batch)
             if head is None and keys:
                 head = keys[0]
-            if keys and keys in seen:
-                # The year-based Lidl API can repeat the last available year.
-                if self.client.caps.history != "year":
-                    raise ValueError("invalid_pagination")
-                break
-            seen.add(keys)
+            page_ids = frozenset(keys)
+            duplicates += len(keys) - len(page_ids - processed)
+            if page_ids and page_ids in seen:
+                await self.db.job(
+                    self.key, job, duplicates=saved_duplicates + duplicates
+                )
+                raise ValueError("invalid_pagination")
+            seen.add(page_ids)
             async with self.step("database"):
                 known = await self.db.fingerprints(self.key, keys)
             dans: set[str] = set()
@@ -578,6 +584,10 @@ class Sync:
                             receipt = (
                                 action if self.name == "action" else zabka
                             ).parse(row, {})
+                            if detail_failure is None:
+                                detail_failure = describe_error(
+                                    exc, "receipt_details", 0
+                                )
                             if str(exc) == "source_conflict":
                                 receipt.conflict = "identity"
                             if not isinstance(
@@ -590,6 +600,16 @@ class Sync:
                                     self.key, self.name, receipt, fingerprint
                                 )
                                 raise
+                    elif self.name == "lidl_plus":
+                        try:
+                            receipt = await self.client.detail(row)
+                        except Exception:
+                            summary = self.client.parse(row, {})
+                            if summary.total is not None:
+                                await self.db.save(
+                                    self.key, self.name, summary, fingerprint
+                                )
+                            raise
                     else:
                         receipt = await self.client.detail(row)
                     if receipt.external != key:
@@ -659,7 +679,12 @@ class Sync:
             cursors.add(cursor)
             if not incomplete and force:
                 await self.db.job(
-                    self.key, job, status="running", cursor=cursor, count=count
+                    self.key,
+                    job,
+                    status="running",
+                    cursor=cursor,
+                    count=count,
+                    duplicates=saved_duplicates + duplicates,
                 )
             if force:
                 await asyncio.sleep(0.2)
@@ -675,8 +700,11 @@ class Sync:
                 else "success",
                 cursor=None,
                 count=count,
+                duplicates=saved_duplicates + duplicates,
                 head=head,
             )
+        if detail_failure is not None:
+            raise StageFailure(detail_failure)
         if incomplete:
             async with self.step("receipt_details"):
                 raise ValueError("incomplete_receipt")

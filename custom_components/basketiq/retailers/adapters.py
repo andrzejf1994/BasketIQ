@@ -224,7 +224,11 @@ class Rossmann(Adapter):
         if len(rows) == size:
             # Exclusion at lastDate could hide the first record on the next page.
             probe = await fetch(size + 1)
-            if probe[:size] != rows or (
+
+            def identity(row):
+                return (rm.order_key(row), row.get("orderDate"))
+
+            if list(map(identity, probe[:size])) != list(map(identity, rows)) or (
                 len(probe) > size
                 and datetime.fromisoformat(probe[size]["orderDate"])
                 >= datetime.fromisoformat(next_date)
@@ -572,7 +576,12 @@ class Biedronka(Adapter):
         if (
             next_page is None
             and int(data.get("page_count") or 1) > page
-            and data["transactions"]
+            or next_page is not None
+            and (
+                type(next_page) not in (int, str)
+                or not str(next_page).isdigit()
+                or int(next_page) <= page
+            )
         ):
             raise ValueError("partial_history")
         return data["transactions"], int(next_page) if next_page else None

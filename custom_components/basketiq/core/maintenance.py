@@ -89,7 +89,9 @@ async def statuses(sync):
             continue
         data = json.loads(job["payload"])
         result[job["source"]] = {
-            k: data[k] for k in ("status", "auth", "count", "expected") if k in data
+            k: data[k]
+            for k in ("status", "auth", "count", "expected", "duplicates")
+            if k in data
         }
     for name, value in result.items():
         if value.get("status") == "running" and not sync.lock.locked():
@@ -104,4 +106,17 @@ async def statuses(sync):
         result.setdefault("current", {})["auth"] = (
             "reauth_required" if sync.client.api.expired else "connected"
         )
+    async with sync.db.transaction() as conn:
+        receipts = s.receipts.c
+        stored, missing = (
+            await conn.execute(
+                sa.select(
+                    sa.func.count(),
+                    sa.func.count(sa.case((receipts.complete.is_not(True), 1))),
+                ).where(receipts.account == sync.key)
+            )
+        ).one()
+    result.setdefault("history", {}).update(
+        stored_unique=stored, missing_details=missing
+    )
     return result

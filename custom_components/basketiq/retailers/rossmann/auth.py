@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import json
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -17,6 +19,22 @@ from .exceptions import (
     RossmannCannotConnect,
     RossmannInvalidResponse,
 )
+
+
+def token_expiry(token: str, persisted: int) -> int:
+    # The expiry claim is used only to schedule renewal, never as proof of identity.
+    try:
+        payload = token.split(".")[1]
+        claims = json.loads(
+            base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4))
+        )
+        expiry = claims.get("exp") if isinstance(claims, dict) else None
+        if type(expiry) is int and expiry > 0:
+            return expiry
+    except ValueError, IndexError:
+        pass
+    return persisted // 1000 if persisted >= 10**12 else persisted
+
 
 SaveTokenCallback = Callable[[str, int], Awaitable[None]]
 
@@ -34,7 +52,7 @@ class RossmannAuth:
     ) -> None:
         self._session = session
         self._token = token or ""
-        self._expiry = int(expiry or 0)
+        self._expiry = token_expiry(self._token, int(expiry or 0))
         self._save_token = save_token
         self._refresh_lock = asyncio.Lock()
 
@@ -62,15 +80,25 @@ class RossmannAuth:
             raise RossmannAuthError("missing_token")
         if self._expiry > int(time.time()) + 60:
             return
-        await self.async_refresh()
+        try:
+            await self.async_refresh()
+        except RossmannAuthError as exc:
+            # Early renewal can return 400 while the JWT still works. Let
+            # the protected request decide whether forced renewal is needed.
+            if exc.status != 400 or self._expiry <= int(time.time()):
+                raise
 
-    async def async_refresh(self, *, force: bool = False) -> tuple[str, int]:
+    async def async_refresh(
+        self, *, force: bool = False, rejected_token: str | None = None
+    ) -> tuple[str, int]:
         """Refresh the current JWT.
 
         Rossmann's refresh endpoint accepts the current JWT in a JSON body and
         returns a replacement JWT plus a new expiry timestamp.
         """
         async with self._refresh_lock:
+            if rejected_token is not None and rejected_token != self._token:
+                return self._token, self._expiry
             if not force and self._expiry > int(time.time()) + 60:
                 return (self._token, self._expiry)
             if not self._token:
@@ -129,4 +157,4 @@ class RossmannAuth:
             expiry_int = int(expiry)
         except (TypeError, ValueError) as err:
             raise RossmannInvalidResponse("invalid_expiry") from err
-        return (token, expiry_int)
+        return (token, token_expiry(token, expiry_int))

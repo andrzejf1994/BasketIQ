@@ -80,12 +80,13 @@ class RossmannApi:
         json: Any,
         retry_auth: bool,
     ) -> Any:
+        token = self.auth.token
         headers = {
             "Accept": "*/*",
             "Content-Type": "application/json",
             "Accept-Language": ACCEPT_LANGUAGE,
             "User-Agent": API_USER_AGENT,
-            "Authorization": f"Bearer {self.auth.token}",
+            "Authorization": f"Bearer {token}",
         }
         try:
             async with self._session.request(
@@ -99,7 +100,7 @@ class RossmannApi:
             ) as response:
                 check_rate(response)
                 if response.status == 401 and retry_auth:
-                    await self.auth.async_refresh(force=True)
+                    await self.auth.async_refresh(force=True, rejected_token=token)
                     return await self._request_once(
                         method, url, params=params, json=json, retry_auth=False
                     )

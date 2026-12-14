@@ -542,6 +542,8 @@ async def test_rossmann_products(db):
         SimpleNamespace(sync=sync, enabled=True), "coupon_products", "3"
     )
     assert result == {"products": ["42"]}
+    await sync.coupons()
+    assert json.loads((await db.coupons(sync.key))[0]["products"]) == ["42"]
 
 
 async def test_whole_basket_exclusions(db):
@@ -707,3 +709,159 @@ async def test_schema_allowlist_and_automation_consent():
     assert not Coordinator.automatic.fget(SimpleNamespace(entry=entry))
     entry.options["auto"] = True
     assert Coordinator.automatic.fget(SimpleNamespace(entry=entry))
+
+
+async def test_action_get_query_on_wire_and_weekly():
+    from urllib.parse import parse_qs, urlsplit
+
+    session = MagicMock()
+    session.request.side_effect = [
+        response(b'{"data":{"receiptList":{"receipts":[],"offset":null}}}'),
+        response(b'{"data":{"cmsWeekdealsOverviewPage":{"currentWeek":[]}}}'),
+    ]
+    api = action.Client(session, {"access_token": "fixture"})
+    assert await api.page("a+b/=") == ([], None)
+    assert await api.weekly() == {"current": []}
+    for call, name, variables in zip(
+        session.request.call_args_list,
+        ("GetReceiptList", "GetCmsWeekdealsOverviewPage"),
+        ({"limit": 14, "offset": "a+b/="}, {}),
+        strict=True,
+    ):
+        method, url = call.args
+        query = parse_qs(urlsplit(str(url)).query)
+        assert method == "GET"
+        assert query["operationName"] == [name]
+        assert json.loads(query["variables"][0]) == variables
+        assert (
+            json.loads(query["extensions"][0])["persistedQuery"]["sha256Hash"]
+            == action.QUERIES[name]
+        )
+        assert call.kwargs["headers"]["Apollo-Require-Preflight"] == "true"
+        assert "json" not in call.kwargs and "params" not in call.kwargs
+
+
+async def test_failed_action_detail_is_saved_and_reported(db):
+    api = action.Client(None, {"user_id": "test"})
+    row = {"id": "test", "price": {"currency": "PLN", "total": "2.00"}}
+    api.page = AsyncMock(return_value=([row], None))
+    api.detail = AsyncMock(side_effect=ValueError("http_400"))
+    api.weekly = AsyncMock(return_value={"current": []})
+    sync = await account(db, "action", Action(api))
+    result = await sync.sync()
+    assert result["status"] != "success"
+    assert result["errors"]["receipts"]["stage"] == "receipt_details"
+    assert result["errors"]["receipts"]["http_status"] == 400
+    assert (await db.detail(sync.key, "test"))["total"] == 200
+    from custom_components.basketiq.core.maintenance import statuses
+
+    assert (await statuses(sync))["history"]["missing_details"] == 1
+
+
+async def test_rossmann_proactive_400_uses_still_valid_token():
+    from custom_components.basketiq.retailers.rossmann.auth import (
+        RossmannAuth,
+        token_expiry,
+    )
+    from custom_components.basketiq.retailers.rossmann.exceptions import (
+        RossmannAuthError,
+    )
+
+    expiry = int(time()) + 40
+    assert token_expiry("opaque", expiry * 1000) == expiry
+    auth = RossmannAuth(None, token="opaque", expiry=expiry)
+    auth._token_request = AsyncMock(
+        side_effect=RossmannAuthError("invalid_auth", status=400)
+    )
+    await auth.async_ensure_valid()
+    assert auth.token == "opaque"
+    with pytest.raises(RossmannAuthError):
+        await auth.async_refresh(force=True, rejected_token="opaque")
+    await auth.async_refresh(force=True, rejected_token="already-replaced")
+    assert auth._token_request.await_count == 2
+
+
+async def test_automatic_history_resumes_pending_job():
+    from custom_components.basketiq.coordinator import Coordinator
+
+    entry = SimpleNamespace(data={})
+    fake = SimpleNamespace(
+        sync=SimpleNamespace(name="biedronka"),
+        db=SimpleNamespace(
+            job=AsyncMock(
+                side_effect=[
+                    {"status": "partial_history", "cursor": 2},
+                    {"status": "success"},
+                ]
+            )
+        ),
+        key="test",
+        enabled=True,
+        entry=entry,
+        read=AsyncMock(),
+        _sync_account=AsyncMock(
+            return_value={"features": {"receipts": {"status": "success"}}}
+        ),
+    )
+    await Coordinator._async_update_data(fake)
+    await Coordinator._async_update_data(fake)
+    assert [call.kwargs for call in fake._sync_account.await_args_list] == [
+        {},
+        {"historical": True},
+        {},
+    ]
+
+
+async def test_kaufland_history_terminal_at_short_page():
+    from custom_components.basketiq.retailers.adapters import KauflandAdapter
+
+    api = AsyncMock()
+    api.page.side_effect = [
+        [{"id": str(i)} for i in range(start, min(start + 50, 251))]
+        for start in range(0, 251, 50)
+    ]
+    client = KauflandAdapter(api)
+    cursor = 0
+    ids = set()
+    while cursor is not None:
+        receipts, cursor = await client.page(cursor)
+        ids.update(row["id"] for row in receipts)
+    assert len(ids) == 251
+    assert [call.args[0] for call in api.page.await_args_list] == [
+        0,
+        50,
+        100,
+        150,
+        200,
+        250,
+    ]
+
+
+async def test_login_cleanup_detaches_only_owned_session():
+    from custom_components.basketiq.config_flow import Flow
+
+    flow = Flow()
+    flow.hass = SimpleNamespace(data={})
+    flow.flow_id = "fixture"
+    shared = MagicMock()
+    owned = MagicMock()
+    flow.login = SimpleNamespace(_session=shared)
+    flow._kaufland_session = owned
+    await flow._close_login()
+    await flow._close_login()
+    owned.detach.assert_called_once()
+    owned.close.assert_not_called()
+    shared.close.assert_not_called()
+    shared.detach.assert_not_called()
+
+
+async def test_lidl_ticket_envelope_validation():
+    from custom_components.basketiq.retailers.lidl_plus.exceptions import LidlPlusError
+
+    api = LidlPlusApi(None, "fixture", "fixture", country="PL", language="pl-PL")
+    api.request = AsyncMock(
+        side_effect=[{"data": {"tickets": []}}, {"unexpected": True}]
+    )
+    assert await api.tickets() == []
+    with pytest.raises(LidlPlusError, match="invalid_response"):
+        await api.tickets()

@@ -793,7 +793,7 @@ class Store:
         created = []
         async with self.transaction() as conn:
             old = {
-                row["id"]: row["status"]
+                row["id"]: row
                 for row in await rows(
                     conn,
                     s.coupons.select().where(
@@ -808,6 +808,11 @@ class Store:
             }
             for offer in offers:
                 key = uid(account, offer.external)
+                previous = old.pop(key, None)
+                products = offer.products
+                if previous and not products:
+                    # List refreshes can omit associations fetched from details.
+                    products = json.loads(previous["products"])
                 if await put(
                     conn,
                     s.coupons,
@@ -815,7 +820,7 @@ class Store:
                     account=account,
                     **{
                         **{k: v for k, v in vars(offer).items() if k != "metadata"},
-                        "products": dump(offer.products),
+                        "products": dump(products),
                     },
                 ):
                     created.append(offer.external)
@@ -826,10 +831,10 @@ class Store:
                     coupon=key,
                     payload=dump(clean(offer.metadata)),
                 )
-                if old.pop(key, None) != offer.status:
+                if previous is None or previous["status"] != offer.status:
                     await self.record(conn, key, offer.status)
-            for key, status in old.items():
-                if status not in ("used", "expired", "unavailable"):
+            for key, previous in old.items():
+                if previous["status"] not in ("used", "expired", "unavailable"):
                     await put(conn, s.coupons, key, status="unavailable", free=False)
                     await self.record(conn, key, "unavailable")
         return created
