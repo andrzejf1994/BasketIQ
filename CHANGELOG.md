@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.1 pre-release
+
+- Add Biedronka mobile archive backfill and Action receipt imports, catalog search and weekly promotions.
+- Improve Lidl and Rossmann coupon checks and track pending Lidl reward confirmations.
+- Upgrade to database revision 14. Live acceptance is pending. dm remains on demand and Żabka is available offline.
+
 ## v0.3.0 development pre-release
 
 - Organize the Lit panel into seven bilingual sections with accessible local charts, responsive layouts, period filters and receipt drill-downs.
