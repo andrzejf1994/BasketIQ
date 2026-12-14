@@ -156,6 +156,31 @@ async def test_lidl_portal(db):
     assert (await db.job(sync.key, "web"))["status"] == "invalid_pagination"
 
 
+async def test_lidl_portal_resumes_after_session_expiry(db):
+    portal = web.Portal(None, "session", "lidl_plus")
+    sync = await account(db, "lidl_plus", portal.parser)
+    first = {"id": "known", "date": "2026-01-02", "totalAmount": "4.15"}
+    second = {"id": "older", "date": "2026-01-01", "totalAmount": "2.50"}
+    await db.save(sync.key, sync.name, portal.summary(first), "mobile")
+    portal.page = AsyncMock(
+        side_effect=[([first], 2, 2), PermissionError("unauthorized")]
+    )
+    portal.detail = AsyncMock(side_effect=PermissionError("unauthorized"))
+    verified = AsyncMock()
+    await web.backfill(sync, portal, verify_lidl=True, on_verified=verified)
+    verified.assert_awaited_once()
+    state = await db.job(sync.key, "web")
+    assert (state["page"], state["count"], state["auth"]) == (2, 1, "reauth_required")
+
+    portal.page = AsyncMock(side_effect=[([first], 2, 2), ([second], 2, 2)])
+    portal.promotions = AsyncMock(return_value={})
+    await web.backfill(sync, portal, verify_lidl=True)
+    state = await db.job(sync.key, "web")
+    assert (state["status"], state["count"]) == ("success", 2)
+    assert (await db.detail(sync.key, "older"))["total"] == 250
+    assert len(await db.receipts(sync.key)) == 2
+
+
 @pytest.mark.parametrize(
     "status,payload,code",
     [
@@ -243,6 +268,31 @@ async def test_dm_pkce():
     data["expiry"] = 0
     with pytest.raises(dm.Expired):
         await DM(dm.Client(None, data)).profile()
+
+
+async def test_dm_rotates_only_web_refresh_credentials():
+    save = AsyncMock()
+    request = AsyncMock(
+        side_effect=[
+            {"access_token": "new", "refresh_token": "rotated", "expires_in": 150},
+            {"purchaseHistoryItems": [], "hasMoreElements": False},
+        ]
+    )
+    client = dm.Client(None, {"expiry": 0, "web_refresh_token": "previous"}, save)
+    with patch.object(dm, "request", request):
+        assert await client.page(None) == ([], None)
+    assert request.await_args_list[0].kwargs["data"] == {
+        "client_id": "nextaccount",
+        "grant_type": "refresh_token",
+        "refresh_token": "previous",
+    }
+    assert request.await_args_list[1].kwargs["headers"]["Authorization"] == "Bearer new"
+    assert save.await_args.args[0]["web_refresh_token"] == "rotated"
+    with pytest.raises(dm.Expired):
+        await dm.Client(
+            None, {"expiry": 0, "refresh_token": "mobile"}, save
+        ).ensure_token()
+    assert save.await_count == 1
 
 
 async def test_dm_import(db):

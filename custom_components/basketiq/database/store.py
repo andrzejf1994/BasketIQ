@@ -713,6 +713,8 @@ class Store:
                 products = detail.get("products") or []
                 if len(products) == len(lines):
                     for line, product in zip(lines, products, strict=True):
+                        if not isinstance(product, dict):
+                            continue
                         prices = (
                             product["price"]
                             if isinstance(product.get("price"), dict)
@@ -723,7 +725,9 @@ class Store:
                         ):
                             try:
                                 line["regular_price"] = exact(
-                                    prices.get("regularPrice")
+                                    prices.get(
+                                        "regularSalesPrice", prices.get("regularPrice")
+                                    )
                                 )
                             except ArithmeticError, ValueError, TypeError:
                                 pass

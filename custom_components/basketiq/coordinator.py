@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import sqlalchemy as sa
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -63,6 +64,7 @@ class Coordinator(DataUpdateCoordinator[dict]):
             config_entry=entry,
             update_interval=None
             if entry.data.get("retailer") == "dm"
+            and not entry.data.get("web_refresh_token")
             else timedelta(minutes=entry.data.get("minutes", 5)),
         )
         self.db = db
@@ -144,7 +146,7 @@ class Coordinator(DataUpdateCoordinator[dict]):
             if (
                 self.entry.data.get("login_required")
                 or self.sync.name == "dm"
-                and self.sync.client.api.expired
+                and self.sync.client.api.reauth_required
             ):
                 data.update(
                     connected=False,
@@ -327,7 +329,7 @@ class Coordinator(DataUpdateCoordinator[dict]):
             self.sync
             and self.enabled
             and not self.entry.data.get("login_required")
-            and not (self.sync.name == "dm" and self.sync.client.api.expired)
+            and not (self.sync.name == "dm" and self.sync.client.api.reauth_required)
         ):
             try:
                 current = await self._sync_account()
@@ -345,7 +347,29 @@ class Coordinator(DataUpdateCoordinator[dict]):
             except SyncBlocked:
                 # The last completed synchronization and cached data remain visible.
                 pass
+        if self.enabled and self.entry.data.get("portal_session"):
+            web = await self.db.job(self.key, "web")
+            if web.get("auth") != "reauth_required" and web.get("status") in (
+                "running",
+                "partial_history",
+                "rate_limited",
+            ):
+                await self._portal_history()
         return await self.read()
+
+    async def _portal_history(self):
+        from .core.maintenance import maintain
+        from .retailers.web import Portal, backfill
+
+        portal = Portal(
+            async_get_clientsession(self.hass),
+            self.entry.data["portal_session"],
+            self.sync.name,
+        )
+        await maintain(
+            self.sync, "web", lambda: backfill(self.sync, portal, verify_lidl=True)
+        )
+        return await self.db.job(self.key, "web")
 
     @staticmethod
     def _require_success(result):
@@ -396,7 +420,14 @@ class Coordinator(DataUpdateCoordinator[dict]):
             raise blocked_message(SyncBlocked("busy"))
         async with self.refresh_lock:
             try:
-                result = await self._sync_account(historical=historical)
+                if historical and self.entry.data.get("portal_session"):
+                    if self.sync.lock.locked():
+                        raise SyncBlocked("busy")
+                    web = await self._portal_history()
+                    result = None
+                else:
+                    web = None
+                    result = await self._sync_account(historical=historical)
                 self.async_set_updated_data(await self.read())
             except SyncBlocked as exc:
                 raise blocked_message(exc) from None
@@ -404,6 +435,12 @@ class Coordinator(DataUpdateCoordinator[dict]):
                 raise sync_message(
                     str(exc), "sync_database_failure", details="database"
                 ) from None
+        if web is not None and web.get("status") != "success":
+            raise sync_message(
+                "Portal import incomplete",
+                "sync_api_failure",
+                details=web.get("status"),
+            )
         self._require_success(result)
 
     async def activate(self, target):

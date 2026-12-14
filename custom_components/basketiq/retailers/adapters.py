@@ -15,7 +15,7 @@ from .kaufland import Kaufland, Unauthorized
 from .lidl_plus import models as lm
 from .lidl_plus.api import LidlPlusApi
 from .lidl_plus.countries import COUNTRIES
-from .lidl_plus.exceptions import LidlPlusAuthError
+from .lidl_plus.exceptions import LidlPlusAuthError, LidlPlusError
 from .rossmann import models as rm
 from .rossmann.api import RossmannApi
 from .rossmann.auth import RossmannAuth
@@ -356,7 +356,12 @@ class Lidl(Adapter):
         return rows, 1 if self.historical and cursor == 0 else None
 
     async def detail(self, row):
-        data = await self.api.ticket(self.key(row))
+        try:
+            data = await self.api.ticket(self.key(row))
+        except LidlPlusError as exc:
+            if exc.status not in (404, 410):
+                raise
+            data = {}
         return self.parse(row, data)
 
     def parse(self, row, data):
@@ -406,7 +411,7 @@ class Lidl(Adapter):
             currency or self.country.currency,
             money(row.get("totalAmount", row.get("total_price"))),
             items,
-            dict(summary=row, detail=data),
+            dict(summary=row, **({"detail": data} if data else {})),
             store=(row.get("vendor") or {}).get("name")
             if isinstance(row.get("vendor"), dict)
             else None,
@@ -752,8 +757,7 @@ class DM(Adapter):
     caps = Capabilities("companion", "date")
 
     async def profile(self):
-        if self.api.expired:
-            raise dm.Expired("unauthorized")
+        await self.api.ensure_token()
         return Profile(self.api.data["user_id"])
 
     async def page(self, cursor):
@@ -793,7 +797,7 @@ class Zabka(GatewayAdapter):
 
     async def loyalty(self, profile):
         data = await self.api.query("LoyaltyProgram")
-        profile.balance = string(data.get("balance"))
+        profile.balance = string(data.get("points", data.get("balance")))
         profile.campaigns = tuple(clean(data.get("campaigns", [])))
 
     async def offers(self):
@@ -818,7 +822,7 @@ def adapter(session, data, save) -> Adapter:
     if name == "zabka":
         raise LoginRequired("unsupported_authorization")
     if name == "dm":
-        return DM(dm.Client(session, data))
+        return DM(dm.Client(session, data, save))
     if name == "kaufland":
         return KauflandAdapter(Kaufland(session, data, save))
     if name == "rossmann":

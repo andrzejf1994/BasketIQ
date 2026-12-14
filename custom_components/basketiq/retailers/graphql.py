@@ -46,6 +46,21 @@ async def execute(session, endpoint, operation, token=None, *, read=False):
     if endpoint not in (ACTION, SUPER, ZAPPKA):
         raise ValueError("unsupported_authorization")
     headers = {"Accept": "application/graphql-response+json, application/json"}
+    if endpoint == ACTION:
+        headers.update(
+            {
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+                "Accept-Language": "pl-PL",
+                "Api-Version": "1",
+                "X-Client-App-Type": "consumer",
+                "X-Client-Type": "app",
+                "X-Client-OS": "iOS",
+                "X-Client-Version": "1.137.0",
+                "Apollographql-Client-Name": "app-iOS",
+                "Apollographql-Client-Version": "1.137.0",
+            }
+        )
     if token:
         headers["Authorization"] = "Bearer " + token
     options = {"json": operation}
@@ -53,15 +68,15 @@ async def execute(session, endpoint, operation, token=None, *, read=False):
         # Encode the three persisted-query parameters once, including opaque
         # offsets containing reserved URL characters. A bodyless Apollo request
         # needs a preflight header when the gateway enforces CSRF prevention.
-        query = urlencode(
-            {
-                "operationName": operation["operationName"],
-                "variables": json.dumps(operation["variables"], separators=(",", ":")),
-                "extensions": json.dumps(
-                    operation["extensions"], separators=(",", ":")
-                ),
-            }
-        )
+        params = {
+            "extensions": json.dumps(operation["extensions"], separators=(",", ":")),
+            "operationName": operation["operationName"],
+        }
+        if "variables" in operation:
+            params["variables"] = json.dumps(
+                operation["variables"], separators=(",", ":")
+            )
+        query = urlencode(params)
         endpoint = URL(f"{endpoint}?{query}", encoded=True)
         headers["Apollo-Require-Preflight"] = "true"
         options = {}

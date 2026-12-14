@@ -104,7 +104,7 @@ async def statuses(sync):
         result.setdefault("web", {"auth": "reauth_required"})
     if sync.name == "dm":
         result.setdefault("current", {})["auth"] = (
-            "reauth_required" if sync.client.api.expired else "connected"
+            "reauth_required" if sync.client.api.reauth_required else "connected"
         )
     async with sync.db.transaction() as conn:
         receipts = s.receipts.c

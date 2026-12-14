@@ -17,16 +17,19 @@ QUERIES = {
     "GetCmsWeekdealsOverviewPage": "e6b3c055de18113245922093799968c662721658d05c96f799a5a26b15c12fc3",
     "GetCurrentUser": "f5bc7c5009174cd7301e1e2fab8bb88eb0e8870c6def6d08bb7716c89dae6c71",
 }
+PUBLIC = {"GetProductsByCodes", "SearchProducts", "GetCmsWeekdealsOverviewPage"}
 
 
 def operation(name, variables):
     if name not in QUERIES or name == "GetCurrentUser":
         raise ValueError("operation_unavailable")
-    return dict(
+    payload = dict(
         operationName=name,
-        variables=variables,
         extensions={"persistedQuery": {"version": 1, "sha256Hash": QUERIES[name]}},
     )
+    if variables:
+        payload["variables"] = variables
+    return payload
 
 
 async def login(session, email, password):
@@ -87,13 +90,18 @@ def parse(row, detail):
         ):
             raise ValueError("invalid_response")
         # Retain regular price, VAT and discounts only as source fields.
-        line = exact(prices.get("total", p.get("totalAmount")))
+        line = exact(p.get("totalPrice", prices.get("total", p.get("totalAmount"))))
         items.append(
             Product(
-                p.get("name"),
+                p.get("description") or p.get("name"),
                 quantity,
                 p.get("unit"),
-                exact(prices.get("adjustedSalePrice", prices.get("salePrice"))),
+                exact(
+                    prices.get(
+                        "adjustedSalesPrice",
+                        prices.get("adjustedSalePrice", prices.get("salePrice")),
+                    )
+                ),
                 line,
                 external=code,
                 gtin=gtin(p.get("gtin") or p.get("ean")),
@@ -132,9 +140,16 @@ class Client:
             raise LoginRequired("unauthorized")
 
     async def read(self, name, **variables):
-        self.check()
         if name == "Login":
             raise ValueError("operation_unavailable")
+        if name in PUBLIC:
+            try:
+                return await execute(
+                    self.session, ACTION, operation(name, variables), read=True
+                )
+            except LoginRequired:
+                raise ValueError("operation_unavailable") from None
+        self.check()
         try:
             return await execute(
                 self.session,
@@ -148,9 +163,9 @@ class Client:
             raise
 
     async def page(self, cursor):
-        variables = {"limit": 14}
-        if cursor:
-            variables["offset"] = cursor
+        variables: dict[str, int | str] = {"limit": 14}
+        if cursor is not None and cursor != 0:
+            variables["offset"] = str(cursor)
         data = (await self.read("GetReceiptList", **variables))["receiptList"]
         batch, offset = data["receipts"], data["offset"]
         if (
@@ -163,7 +178,7 @@ class Client:
                     or type(offset) not in (str, int)
                     or isinstance(offset, int)
                     and offset < 0
-                    or offset == cursor
+                    or str(offset) == variables.get("offset")
                     or not offset
                 )
             )
@@ -182,37 +197,89 @@ class Client:
         for first in range(0, len(pending), 20):
             batch = pending[first : first + 20]
             products = (await self.read("GetProductsByCodes", codes=batch))["products"]
+            if not isinstance(products, list):
+                raise ValueError("invalid_response")
             for item in products:
+                if not isinstance(item, dict):
+                    continue
                 code = str(item.get("code", item.get("productCode")))
                 if code in batch:
                     self.cache[code] = public_product(item)
                     self.observed[code] = time()
 
     async def product_search(self, query, filters=None, pagination=None, sort_by=None):
-        data = await self.read(
-            "SearchProducts",
-            input={
-                "filters": filters or [],
-                "pagination": pagination or {"limit": 20},
-                "searchTerm": query,
-                "sortBy": sort_by,
-            },
-        )
+        search = {
+            "filters": filters or {},
+            "pagination": pagination or {"limitPerPage": 20, "page": 1},
+            "searchTerm": query,
+        }
+        if sort_by is not None:
+            search["sortBy"] = sort_by
+        data = await self.read("SearchProducts", input=search)
         results = data.get("searchProducts", data.get("products", []))
         if isinstance(results, dict):
-            results = results.get("products", results.get("items", []))
-        return [public_product(p) for p in results[:40]]
+            if isinstance(group := results.get("productResults"), dict):
+                results = group.get("searchProducts")
+            else:
+                results = results.get("products", results.get("items", []))
+        if not isinstance(results, list):
+            raise ValueError("invalid_response")
+        return [
+            public_product(product)
+            for hit in results[:40]
+            if isinstance(hit, dict)
+            and isinstance(product := hit.get("product", hit), dict)
+        ]
 
     async def weekly(self):
         data = await self.read("GetCmsWeekdealsOverviewPage")
         page = data.get("cmsWeekdealsOverviewPage", data)
-        result = {}
-        for period, key in (("current", "currentWeek"), ("upcoming", "nextWeek")):
-            section = page.get(key, page.get(period))
+        if not isinstance(page, dict):
+            raise ValueError("invalid_response")
+        result: dict[str, list[dict]] = {}
+        for period, key, legacy in (
+            ("current", "current", "currentWeek"),
+            ("upcoming", "next", "nextWeek"),
+        ):
+            section = page.get(key, page.get(legacy, page.get(period)))
+            if isinstance(section, dict) and isinstance(
+                content := section.get("content"), list
+            ):
+                result[period] = []
+                for block in content[:100]:
+                    grid = (
+                        block.get("weekdealsProductsGrid")
+                        if isinstance(block, dict)
+                        else None
+                    )
+                    if not isinstance(grid, dict) or not isinstance(
+                        promo := grid.get("promotion"), dict
+                    ):
+                        continue
+                    result[period].append(
+                        public_product(
+                            {
+                                "title": promo.get("label") or grid.get("title"),
+                                "startDate": promo.get("startDate"),
+                                "endDate": promo.get("endDate"),
+                            }
+                        )
+                    )
+                if isinstance(url := section.get("leafletUrl"), str) and url.startswith(
+                    "https://"
+                ):
+                    result.setdefault("leaflet", []).append(
+                        public_product({"url": url, "title": section.get("title")})
+                    )
+                continue
             if isinstance(section, dict):
                 section = section.get("products", section.get("promotions"))
             if isinstance(section, list):
-                result[period] = [public_product(item) for item in section[:100]]
+                result[period] = [
+                    public_product(item)
+                    for item in section[:100]
+                    if isinstance(item, dict)
+                ]
         if not result:
             raise ValueError("invalid_response")
         for field in ("catalog", "leaflet"):
@@ -222,6 +289,8 @@ class Client:
 
 
 def public_product(item):
+    if not item.get("name") and isinstance(item.get("title"), str):
+        item = {**item, "name": item["title"]}
     return clean(
         {
             k: item[k]
@@ -235,6 +304,8 @@ def public_product(item):
                 "category",
                 "images",
                 "image",
+                "href",
+                "url",
                 "gtin",
                 "ean",
                 "startDate",

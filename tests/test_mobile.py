@@ -241,13 +241,13 @@ async def test_action_sync(db):
                     warrantyYears=2,
                     products=[
                         dict(
-                            productCode="123",
-                            name="Tea",
-                            quantity="2",
+                            code="123",
+                            description="Tea",
+                            quantity=2,
+                            totalPrice="0.58",
                             price={
-                                "regularPrice": "0.35",
-                                "adjustedSalePrice": "0.29",
-                                "total": "0.58",
+                                "regularSalesPrice": "0.35",
+                                "adjustedSalesPrice": "0.29",
                             },
                         )
                     ],
@@ -256,16 +256,28 @@ async def test_action_sync(db):
         if operation == "GetProductsByCodes":
             return {
                 "products": [
+                    None,
                     {
                         "code": "123",
                         "name": "Other",
                         "price": "4.90",
                         "gtin": "4006381333931",
-                    }
+                    },
                 ]
             }
         if operation == "SearchProducts":
-            return {"searchProducts": [{"name": "Tea", "code": "123"}]}
+            assert params["input"]["pagination"] == {"limitPerPage": 20, "page": 1}
+            assert params["input"]["filters"] == {}
+            return {
+                "searchProducts": {
+                    "productResults": {
+                        "searchProducts": [
+                            {"product": {"title": "Tea", "code": "123"}},
+                            None,
+                        ]
+                    }
+                }
+            }
         return {
             "cmsWeekdealsOverviewPage": {
                 "currentWeek": [{"name": "Tea"}],
@@ -275,9 +287,9 @@ async def test_action_sync(db):
 
     api.read = AsyncMock(side_effect=read)
     sync = await account(db, "action", Action(api))
-    assert (await sync.sync())["status"] == "success"
-    assert len(await db.list_rows(s.receipts)) == 14
     with patch("custom_components.basketiq.core.sync.asyncio.sleep", AsyncMock()):
+        assert (await sync.sync())["status"] == "success"
+        assert len(await db.list_rows(s.receipts)) == 34
         assert (await sync.sync(historical=True))["status"] == "success"
     assert len(await db.list_rows(s.receipts)) == 34
     assert (await db.job(sync.key, "weekly"))["upcoming"][0]["name"] == "Coffee"
@@ -417,6 +429,50 @@ async def test_eprints_partner_documents(db):
     assert reconcile(stored)["difference"] == 0
     assert all(stored["coverage"][k] for k in ("pdf", "fiscal_json", "html"))
     assert zabka.minor({"value": 100}) is None
+
+
+async def test_zabka_supplied_eprints_document():
+    response_body = {
+        "data": {
+            "ePrints": {
+                "ePrints": [
+                    {
+                        "id": "receipt",
+                        "createdAt": "2026-01-02T10:00:00+01:00",
+                        "paymentAmount": {
+                            "amount": 225,
+                            "currencyCode": "PLN",
+                            "fractionDigits": 2,
+                        },
+                        "pdfUrl": "https://example.invalid/signed",
+                    }
+                ],
+                "pagination": {"cursor": "next"},
+            }
+        }
+    }
+    session = MagicMock()
+    session.request.return_value = response(json.dumps(response_body).encode())
+    api = zabka.Client(
+        session,
+        None,
+        {
+            graphql.ZAPPKA: dict(
+                value="app", audience=graphql.ZAPPKA, expires=time() + 200
+            )
+        },
+    )
+    (row,), cursor = await api.page("previous")
+    receipt = await api.detail(row)
+    assert cursor == "next" and receipt.total == 225
+    assert (
+        receipt.purchased == row["createdAt"] and "pdfUrl" not in receipt.raw["summary"]
+    )
+    call = session.request.call_args
+    assert call.args == ("POST", graphql.ZAPPKA)
+    assert "query EPrints" in call.kwargs["json"]["query"]
+    assert call.kwargs["json"]["variables"] == {"cursor": "previous"}
+    session.get.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -717,27 +773,43 @@ async def test_action_get_query_on_wire_and_weekly():
     session = MagicMock()
     session.request.side_effect = [
         response(b'{"data":{"receiptList":{"receipts":[],"offset":null}}}'),
-        response(b'{"data":{"cmsWeekdealsOverviewPage":{"currentWeek":[]}}}'),
+        response(
+            b'{"data":{"cmsWeekdealsOverviewPage":{"current":{"content":[],'
+            b'"leafletUrl":"https://example.invalid/leaflet"},'
+            b'"next":{"content":[{"weekdealsProductsGrid":{"promotion":'
+            b'{"label":"Coffee","startDate":"2026-12-16","endDate":"2026-12-22"}}}]}}}}'
+        ),
     ]
     api = action.Client(session, {"access_token": "fixture"})
     assert await api.page("a+b/=") == ([], None)
-    assert await api.weekly() == {"current": []}
+    weekly = await api.weekly()
+    assert weekly["current"] == []
+    assert weekly["upcoming"][0]["name"] == "Coffee"
+    assert weekly["leaflet"][0]["url"] == "https://example.invalid/leaflet"
     for call, name, variables in zip(
         session.request.call_args_list,
         ("GetReceiptList", "GetCmsWeekdealsOverviewPage"),
-        ({"limit": 14, "offset": "a+b/="}, {}),
+        ({"limit": 14, "offset": "a+b/="}, None),
         strict=True,
     ):
         method, url = call.args
         query = parse_qs(urlsplit(str(url)).query)
         assert method == "GET"
         assert query["operationName"] == [name]
-        assert json.loads(query["variables"][0]) == variables
+        assert list(query) == ["extensions", "operationName"] + (
+            ["variables"] if variables else []
+        )
+        if variables:
+            assert json.loads(query["variables"][0]) == variables
+            assert call.kwargs["headers"]["Authorization"] == "Bearer fixture"
+        else:
+            assert "Authorization" not in call.kwargs["headers"]
         assert (
             json.loads(query["extensions"][0])["persistedQuery"]["sha256Hash"]
             == action.QUERIES[name]
         )
         assert call.kwargs["headers"]["Apollo-Require-Preflight"] == "true"
+        assert call.kwargs["headers"]["Api-Version"] == "1"
         assert "json" not in call.kwargs and "params" not in call.kwargs
 
 

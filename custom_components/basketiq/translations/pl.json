@@ -75,11 +75,12 @@
       },
       "web_import": {
         "title": "Import z portalu",
-        "description": "Użyj bezpiecznego połączenia i nagłówka Cookie z własnej sesji portalu tej sieci. Sesja nie zostanie zapisana. Sprawdź konto. W Lidl powiązanie po identyfikatorze jest niezweryfikowane.",
+        "description": "Użyj bezpiecznego połączenia i nagłówka Cookie z własnej sesji portalu tej sieci. Potwierdź zgodność konta. W Lidl możesz zapisać zweryfikowaną sesję i wznawiać import, dopóki portal ją akceptuje.",
         "data": {
           "session": "Cookie",
           "confirm_account": "Potwierdzam zgodność konta",
-          "start": "Od dnia (Biedronka)"
+          "start": "Od dnia (Biedronka)",
+          "remember_session": "Zapamiętaj sesję portalu Lidl"
         }
       }
     },

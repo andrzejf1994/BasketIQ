@@ -508,6 +508,7 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         from .core.maintenance import maintain
         from .retailers.web import Portal, backfill
 
+        lidl = self.existing.data["retailer"] == "lidl_plus"
         if user_input is None:
             return self.async_show_form(
                 step_id="web_import",
@@ -516,6 +517,11 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                         required("session"): password,
                         required("confirm_account"): bool,
                         optional("start", default="2020-11-01"): str,
+                        **(
+                            {optional("remember_session", default=False): bool}
+                            if lidl
+                            else {}
+                        ),
                     }
                 ),
             )
@@ -535,9 +541,29 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             )
         except ValueError:
             return self.async_abort(reason="invalid_auth")
-        self.existing.async_create_background_task(
+        entry = self.existing
+        remember = lidl and user_input.get("remember_session", False)
+
+        async def save_session():
+            data = dict(entry.data)
+            if remember:
+                data["portal_session"] = portal.cookie
+            else:
+                data.pop("portal_session", None)
+            self.hass.config_entries.async_update_entry(entry, data=data)
+
+        entry.async_create_background_task(
             self.hass,
-            maintain(sync, "web", lambda: backfill(sync, portal)),
+            maintain(
+                sync,
+                "web",
+                lambda: backfill(
+                    sync,
+                    portal,
+                    verify_lidl=remember,
+                    on_verified=save_session if lidl else None,
+                ),
+            ),
             "BasketIQ portal import",
         )
         return self.async_abort(reason="web_started")

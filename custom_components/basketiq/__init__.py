@@ -133,7 +133,7 @@ async def async_setup_entry(hass, entry: ConfigEntry[Coordinator]):
             await db.close()
         raise
     if coordinator.sync:
-        if coordinator.sync.name == "dm":
+        if coordinator.sync.name == "dm" and not entry.data.get("web_refresh_token"):
             from time import time
 
             from homeassistant.helpers.event import async_call_later

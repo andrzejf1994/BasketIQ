@@ -58,6 +58,25 @@ class Expired(Exception):
     """Interactive login is required."""
 
 
+def bearer(data, issued):
+    if not isinstance(data, dict):
+        raise Expired("invalid_token_response")
+    if str(data.get("token_type", "Bearer")).lower() != "bearer" or data.get("cnf"):
+        raise Expired("unsupported_authorization")
+    token = data.get("access_token")
+    if not isinstance(token, str) or not token:
+        raise Expired("missing_access_token")
+    if jwt_payload(token).get("cnf"):
+        raise Expired("unsupported_authorization")
+    try:
+        expiry = issued + int(data.get("expires_in", 150))
+    except TypeError, ValueError, OverflowError:
+        raise Expired("invalid_token_response") from None
+    if expiry <= time() + 3:
+        raise Expired("invalid_token_response")
+    return {"access_token": token, "expiry": expiry}
+
+
 class Login:
     def __init__(self, session):
         self.session = session
@@ -93,21 +112,18 @@ class Login:
                 code_verifier=verifier,
             ),
         )
-        if str(data.get("token_type", "Bearer")).lower() != "bearer" or data.get("cnf"):
-            raise Expired("unsupported_authorization")
-        token = data.get("access_token")
-        if not token:
-            raise Expired("missing_access_token")
+        credentials = bearer(data, issued)
         # Only use identity returned directly by the TLS token endpoint.
-        claims = jwt_payload(data.get("id_token") or token)
+        claims = jwt_payload(data.get("id_token") or credentials["access_token"])
         customer = claims.get("customerId") or claims.get("sub")
         if not customer:
             raise Expired("account_mismatch")
-        return dict(
-            user_id=str(customer),
-            access_token=token,
-            expiry=issued + int(data.get("expires_in", 150)),
-        )
+        refresh = data.get("refresh_token")
+        return {
+            **credentials,
+            "user_id": str(customer),
+            "web_refresh_token": refresh if isinstance(refresh, str) else None,
+        }
 
 
 def amount(value):
@@ -119,9 +135,10 @@ def amount(value):
 
 
 class Client:
-    def __init__(self, session, data):
+    def __init__(self, session, data, save=None):
         self.session = session
         self.data = data
+        self.save = save
         self.cache = {}
         self.rejected = False
         self.partial = False
@@ -130,19 +147,71 @@ class Client:
     def expired(self):
         return self.rejected or time() >= self.data["expiry"] - 3
 
-    async def get(self, url, **kwargs):
-        if self.expired:
+    @property
+    def reauth_required(self):
+        return self.expired and (
+            self.rejected or not self.data.get("web_refresh_token")
+        )
+
+    async def ensure_token(self, *, force=False):
+        if not force and not self.expired:
+            return
+        refresh = self.data.get("web_refresh_token")
+        if (
+            self.rejected
+            or not isinstance(refresh, str)
+            or not refresh
+            or self.save is None
+        ):
             raise Expired("unauthorized")
+        issued = time()
         try:
-            return await request(
+            data = await request(
                 self.session,
-                url,
-                headers={"Authorization": "Bearer " + self.data["access_token"]},
-                **kwargs,
+                ISSUER + "/oauth-token",
+                method="POST",
+                data=dict(
+                    client_id=CLIENT["client_id"],
+                    grant_type="refresh_token",
+                    refresh_token=refresh,
+                ),
             )
-        except PermissionError:
+        except (PermissionError, ValueError) as exc:
+            if not isinstance(exc, PermissionError) and str(exc) != "http_400":
+                raise
             self.rejected = True
             raise Expired("unauthorized") from None
+        try:
+            credentials = bearer(data, issued)
+            claims = jwt_payload(data.get("id_token") or credentials["access_token"])
+            customer = claims.get("customerId") or claims.get("sub")
+            if customer is not None and str(customer) != self.data["user_id"]:
+                raise Expired("account_mismatch")
+            rotated = data.get("refresh_token") or refresh
+            if not isinstance(rotated, str):
+                raise Expired("invalid_token_response")
+        except Expired:
+            self.rejected = True
+            raise
+        credentials["web_refresh_token"] = rotated
+        await self.save(credentials)
+        self.data = {**self.data, **credentials}
+
+    async def get(self, url, **kwargs):
+        await self.ensure_token()
+        for attempt in range(2):
+            try:
+                return await request(
+                    self.session,
+                    url,
+                    headers={"Authorization": "Bearer " + self.data["access_token"]},
+                    **kwargs,
+                )
+            except PermissionError:
+                if attempt or not self.data.get("web_refresh_token"):
+                    self.rejected = True
+                    raise Expired("unauthorized") from None
+                await self.ensure_token(force=True)
 
     async def page(self, cursor):
         params = {"size": 20}

@@ -75,11 +75,12 @@
       },
       "web_import": {
         "title": "Portal history import",
-        "description": "Use a secure connection and the Cookie header from your own signed-in retailer portal. The session is discarded after import. Confirm the same account. Lidl matching by exact ID is unverified.",
+        "description": "Use a secure connection and the Cookie header from your own signed-in retailer portal. Confirm the same account. Lidl can save a matching session to resume imports while the portal accepts it.",
         "data": {
           "session": "Cookie",
           "confirm_account": "I confirm this is the same account",
-          "start": "From date (Biedronka)"
+          "start": "From date (Biedronka)",
+          "remember_session": "Remember Lidl portal session"
         }
       }
     },

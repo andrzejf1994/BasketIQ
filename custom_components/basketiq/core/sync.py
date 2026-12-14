@@ -156,6 +156,7 @@ class Sync:
                 profile = await run_feature("profile", self.profile)
                 if profile is not None:
                     if activate is None:
+                        action_codes: set[str] = set()
                         self.client.historical = historical
                         self.cancel_history = False
                         job = await self.db.job(
@@ -165,7 +166,11 @@ class Sync:
                         await run_feature(
                             "history" if historical else "receipts",
                             lambda: self.receipts(
-                                cursor, silent, historical, last.get("success")
+                                cursor,
+                                silent,
+                                historical,
+                                last.get("success"),
+                                action_codes,
                             ),
                         )
                         if not historical and "receipts" in successes:
@@ -181,6 +186,10 @@ class Sync:
                                     success=features["receipts"]["last_success"],
                                     cursor=0,
                                 )
+                        if action_codes and self._can_continue(errors):
+                            await run_feature(
+                                "catalog", lambda: self.catalog(action_codes)
+                            )
                     if (
                         self.name == "action"
                         and not historical
@@ -500,7 +509,19 @@ class Sync:
             finally:
                 self.task = None
 
-    async def receipts(self, cursor, silent, force, last):
+    async def catalog(self, codes):
+        async with asyncio.timeout(60):
+            await self.client.api.enrich(codes)
+            await self.db.catalog(
+                self.name,
+                {
+                    code: self.client.api.cache[code]
+                    for code in codes
+                    if code in self.client.api.cache
+                },
+            )
+
+    async def receipts(self, cursor, silent, force, last, action_codes):
         seen = set()
         incomplete = False
         detail_failure = None
@@ -512,7 +533,7 @@ class Sync:
         if cursor:
             saved_duplicates = saved.get("duplicates", 0)
         await self.db.job(self.key, job, status="running", count=count)
-        processed = set()
+        processed: set[str] = set()
         cursors = {cursor}
         for _ in range(250):
             if force and self.cancel_history:
@@ -644,18 +665,11 @@ class Sync:
                         date = date.replace(tzinfo=self.client.zone)
                     if date > datetime.fromisoformat(last):
                         self.emit("new_receipt", key)
-            if dans:
-                # A catalog timeout or token expiry must not roll back eBons.
-                async with self.step("catalog"), asyncio.timeout(60):
-                    await self.client.api.enrich(dans)
-                    await self.db.catalog(
-                        self.name,
-                        {
-                            dan: self.client.api.cache[dan]
-                            for dan in dans
-                            if dan in self.client.api.cache
-                        },
-                    )
+            if self.name == "action":
+                action_codes.update(dans)
+            elif dans:
+                async with self.step("catalog"):
+                    await self.catalog(dans)
             if getattr(self.client, "partial", False):
                 raise ValueError("partial_history")
             if next_cursor is None or (
@@ -664,7 +678,7 @@ class Sync:
                     self.name == "rossmann"
                     and saved.get("head") in keys
                     or self.client.caps.history == "opaque"
-                    and (not saved.get("head") or saved["head"] in keys)
+                    and saved.get("head") in keys
                 )
             ):
                 break

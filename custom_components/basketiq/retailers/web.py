@@ -1,4 +1,4 @@
-"""One-shot Polish portal imports. Session material exists only during the job."""
+"""Polish portal imports using a user-authorized browser session."""
 
 import asyncio
 import json
@@ -255,7 +255,7 @@ async def verify(portal, db, account, rows):
     raise PermissionError("account_mismatch")
 
 
-async def backfill(sync, portal):
+async def backfill(sync, portal, *, verify_lidl=False, on_verified=None):
     db, key = sync.db, sync.key
     state = await db.job(key, "web")
     if state.get("retry", 0) > datetime.now().timestamp():
@@ -284,10 +284,39 @@ async def backfill(sync, portal):
         if not portal.lidl:
             initial = await portal.page(0)
             await verify(portal, db, key, initial[0])
+        else:
+            initial = await portal.page(1)
+            anchor = uid([str(row["id"]) for row in initial[0]], initial[1])
+            if verify_lidl:
+                summaries = [portal.summary(row) for row in initial[0]]
+                existing = await db.fingerprints(key, [r.external for r in summaries])
+                if not any(
+                    r.total is not None
+                    and existing.get(r.external, {}).get("total") == r.total
+                    for r in summaries
+                ):
+                    raise PermissionError("account_mismatch")
+            if page != first and state.get("anchor") not in (None, anchor):
+                page, seen, expected = first, set(), None
+                state = {}
+            await db.job(
+                key,
+                "web",
+                anchor=anchor,
+                page=page,
+                seen=sorted(seen),
+                expected=expected,
+                pages=state.get("pages"),
+            )
+        if on_verified is not None:
+            await on_verified()
         declared = state.get("pages")
+        details_authorized = True
         for _ in range(100):
             rows, total, pages = (
-                initial if initial and page == 0 else await portal.page(page)
+                initial
+                if initial and page == int(portal.lidl)
+                else await portal.page(page)
             )
             if declared is not None and declared != pages:
                 await db.job(
@@ -331,16 +360,37 @@ async def backfill(sync, portal):
             ):
                 raise ValueError("invalid_pagination")
             await db.job(key, "web", auth="connected")
+            # Import the whole page before any optional detail request.
+            if portal.lidl:
+                known = await db.fingerprints(key, ids)
+                for row in rows:
+                    summary = portal.summary(row)
+                    if (
+                        summary.external in known
+                        and known[summary.external]["total"] == summary.total
+                    ):
+                        continue
+                    summary.source = "web"
+                    await db.save(key, sync.name, summary, uid(clean(row)))
             for row, external in zip(rows, ids, strict=True):
+                if not details_authorized:
+                    break
                 if sync.cancel_history:
                     await db.job(key, "web", status="paused")
                     return
-                old = await original(db, key, external)
-                receipt = portal.summary(row)
-                receipt.source = "web"
-                await db.save(key, sync.name, receipt, uid(clean(row)))
+                old = {} if portal.lidl else await original(db, key, external)
+                if not portal.lidl:
+                    receipt = portal.summary(row)
+                    receipt.source = "web"
+                    await db.save(key, sync.name, receipt, uid(clean(row)))
                 try:
                     receipt = await portal.detail(row, old)
+                except PermissionError:
+                    if not portal.lidl:
+                        raise
+                    # The next list request determines whether the session still works.
+                    details_authorized = False
+                    break
                 except (
                     ClientError,
                     ValueError,
@@ -390,6 +440,15 @@ async def backfill(sync, portal):
             status="rate_limited",
             retry=datetime.now().timestamp() + exc.wait,
         )
+    except PermissionError as exc:
+        await db.job(
+            key,
+            "web",
+            status="account_mismatch"
+            if str(exc) == "account_mismatch"
+            else "partial_history",
+            auth="reauth_required",
+        )
     except Exception as exc:
         code = (
             str(exc)
@@ -398,7 +457,8 @@ async def backfill(sync, portal):
         )
         await db.job(key, "web", status=code)
     finally:
-        await db.job(key, "web", auth="reauth_required")
+        if not verify_lidl:
+            await db.job(key, "web", auth="reauth_required")
 
 
 async def save_promotions(db, key, portal):

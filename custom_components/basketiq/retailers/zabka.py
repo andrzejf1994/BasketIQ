@@ -1,4 +1,4 @@
-"""Żappka adapter contract v1. Only synthetic operation documents are available.
+"""Żappka read operations using supplied documents and scoped credentials.
 
 No client identity, App Check integration or partner token exchange is bundled.
 The injectable transport boundary intentionally has no live credential factory.
@@ -8,6 +8,7 @@ import asyncio
 import json
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 from time import monotonic, time
 
 from ..core.models import Coupon, clean
@@ -34,6 +35,13 @@ OPERATIONS = {
     },
 }
 PARTNER = "https://eparagon.zabka.pl"
+DOCUMENT_ROOTS = {
+    "DealDetails": "deal",
+    "DealListing": "dealListing",
+    "EPrints": "ePrints",
+    "LoyaltyProgram": "loyaltyProgram",
+    "UserProfileStatus": "userProfileStatus",
+}
 
 
 class Challenge:
@@ -133,10 +141,13 @@ def classify(deal, detail, zone):
 
 def minor(field):
     """Normalized PL fixture schema. Each amount must declare its own scale."""
-    if not isinstance(field, dict) or field.get("currency") != "PLN":
+    if (
+        not isinstance(field, dict)
+        or field.get("currencyCode", field.get("currency")) != "PLN"
+    ):
         return None
     scale = field.get("fractionDigits")
-    value = field.get("value")
+    value = field.get("amount", field.get("value"))
     if type(scale) is not int or not 0 <= scale <= 6 or type(value) is not int:
         return None
     number = Decimal(value).scaleb(2 - scale)
@@ -146,7 +157,8 @@ def minor(field):
 def parse(row, raw):
     lines = []
     totals = {}
-    for line in (raw.get("fiscal") or {}).get("lines", []):
+    bill = raw.get("fiscal") or {}
+    for line in bill.get("lines", bill.get("body", [])):
         for name, fields in (
             ("sellLine", ("price", "total")),
             ("discountVat", ("value",)),
@@ -161,13 +173,18 @@ def parse(row, raw):
                     lines.append(
                         {"discountLine" if name == "discountVat" else name: data}
                     )
-    amount = minor(row.get("total"))
+    amount = minor(row.get("paymentAmount", row.get("total")))
+    source_summary = {
+        k: v for k, v in row.items() if k not in ("jsonUrl", "pdfUrl", "htmlUrl")
+    }
     summary = dict(
         id=row["id"],
-        date=row.get("date"),
+        date=row.get("createdAt", row.get("date")),
         total_price=None if amount is None else Decimal(amount) / 100,
     )
-    receipt = fiscal.parse(summary, {"summary": row, **raw}, lines, True, {}, totals)
+    receipt = fiscal.parse(
+        summary, {"summary": source_summary, **raw}, lines, True, {}, totals
+    )
     receipt.source = "partner" if raw else "mobile"
     if receipt.total is None:
         receipt.currency = None
@@ -175,10 +192,11 @@ def parse(row, raw):
 
 
 class Client:
-    def __init__(self, session, documents, credentials):
+    def __init__(self, session, documents, credentials, *, deal_listing_id=None):
         self.session = session
         self.documents = documents
         self.credentials = credentials
+        self.deal_listing_id = deal_listing_id
         self.savings = None
 
     def token(self, host):
@@ -198,7 +216,17 @@ class Client:
         return item["value"]
 
     async def query(self, name, **variables):
-        op = self.documents.get(name)
+        if self.documents is None:
+            root = DOCUMENT_ROOTS.get(name)
+            if root is None:
+                raise ValueError("operation_unavailable")
+            directory = Path(__file__).with_name("zabka_graphql")
+            source = await asyncio.to_thread(
+                (directory / f"{name}.graphql").read_text, encoding="utf-8"
+            )
+            op = Document(ZAPPKA, source, root)
+        else:
+            op = self.documents.get(name)
         if (
             not op
             or op.version != 1
@@ -222,12 +250,14 @@ class Client:
         return page(data, "ePrints", cursor)
 
     async def offers(self, zone):
+        if not self.deal_listing_id:
+            raise ValueError("operation_unavailable")
         cursor = None
         seen = set()
         results: dict[str, Coupon] = {}
         for _ in range(10):
             data = await self.query(
-                "DealListing", **({"cursor": cursor} if cursor else {})
+                "DealListing", dealListingId=self.deal_listing_id, cursor=cursor
             )
             deals, cursor = page(data, "deals", cursor)
             for deal in deals:
@@ -235,8 +265,33 @@ class Client:
                     continue
                 if len(results) >= 100:
                     raise ValueError("partial_history")
-                detail = await self.query("DealDetails", id=deal["id"])
-                results[deal["id"]] = classify(deal, detail, zone)
+                detail = (await self.query("DealDetails", dealId=deal["id"]))["deal"]
+                if detail["id"] != deal["id"]:
+                    raise ValueError("source_conflict")
+                coupon = detail.get("coupon") or {}
+                promotion = coupon.get("targetPromotion") or {}
+                price = coupon.get("price") or {}
+                points = [
+                    n
+                    for n in (
+                        deal.get("ployPrice"),
+                        detail.get("ployPrice"),
+                        price.get("pricePoints"),
+                    )
+                    if type(n) is int and n > 0
+                ]
+                results[deal["id"]] = Coupon(
+                    str(deal["id"]),
+                    promotion.get("name"),
+                    "unknown",
+                    "Deal",
+                    promotion.get("validFrom"),
+                    promotion.get("validUntil"),
+                    metadata={
+                        "points": max(points, default=None),
+                        "blocked": "point_cost" if points else "unknown_cost",
+                    },
+                ).evaluate(zone)
             if cursor is None:
                 return list(results.values())
             if cursor in seen:
@@ -261,6 +316,8 @@ class Client:
             ) as response,
         ):
             check_rate(response)
+            if response.status in (401, 403):
+                raise LoginRequired("unauthorized")
             if response.status != 200 or response.content_type != mime:
                 raise ValueError("invalid_response")
             body = await bounded(response)
@@ -270,7 +327,7 @@ class Client:
             data = json.loads(body, parse_float=str)
             if (
                 isinstance(data, dict)
-                and isinstance(data.get("lines"), list)
+                and isinstance(data.get("lines", data.get("body")), list)
                 and str(data.get("id", key)) == str(key)
             ):
                 return {"fiscal": data}

@@ -1,6 +1,6 @@
 [project]
 name = "basketiq"
-version = "0.3.2"
+version = "0.3.3"
 requires-python = ">=3.14.2"
 dependencies = ["pypdf==7.4.0","homeassistant==2026.12.2","ha-browser-companion==0.1.1","asyncpg==0.32.0","asyncmy==0.3.0","aiosqlite==0.22.1","greenlet==3.5.6"]
 

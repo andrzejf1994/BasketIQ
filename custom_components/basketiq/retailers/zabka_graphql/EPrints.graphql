@@ -1,0 +1,5 @@
+query EPrints($cursor: String, $limit: Int) { ePrints(after: $cursor, limit: $limit) { __typename ePrints { __typename ...EprintParts } pagination { __typename ...CursorPaginationParts } totalSavings { __typename ...PriceParts } } }
+fragment CursorPaginationParts on CursorPagination { __typename cursor }
+fragment EprintAddressParts on EprintAddress { __typename streetAddress city }
+fragment EprintParts on Eprint { __typename id type address { __typename ...EprintAddressParts } createdAt paymentAmount { __typename ...PriceParts } jsonUrl pdfUrl htmlUrl }
+fragment PriceParts on Price { __typename amount currencyCode fractionDigits }

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.3 pre-release
+
+- Action follows receipt cursors on the first import and keeps catalog failures separate from receipt progress. Catalog and weekly promotions use the captured public request and response shapes.
+- Lidl saves complete pages of summaries before reading optional details. A verified portal session can be remembered to resume history on the same account while the session is valid.
+- dm renews and saves rotating bearer credentials when the Polish web client issues a refresh token. The captured Polish web login issued no refresh token. Coupon listing and purchase-free activation remain unverified.
+- Żabka packages the supplied receipt, loyalty and deal queries. The independent app identity, partner authorization and free-coupon mutation still require provider support.
+- Action's refresh operation remains unverified. Live retailer coverage was not measured.
+
 ## v0.3.2 pre-release
 
 - Correct Action persisted GET encoding and preflight signaling. Preserve receipt summaries and report detail failures with sanitized HTTP status.
