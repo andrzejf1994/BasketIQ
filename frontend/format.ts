@@ -33,7 +33,7 @@ export function retailer(v: unknown) {
       {
         lidl_plus: "Lidl Plus",
         biedronka: "Biedronka",
-        rossmann: "Rossmann", dm:"dm",
+        rossmann: "Rossmann", dm:"dm", action:"Action", zabka:"Żabka",
         kaufland: "Kaufland",
         manual: "Zakupy ręczne",
       } as Record<string, string>

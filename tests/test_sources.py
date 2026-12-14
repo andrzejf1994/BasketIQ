@@ -425,9 +425,14 @@ async def test_http_upgrade():
     upgrade.__aenter__.return_value.headers = {
         "min-supported-version-android": "99.0.0"
     }
-    upgrade.__aenter__.return_value.text = AsyncMock(return_value="")
+
+    async def content(size):
+        yield b'{"transactions":[]}'
+
+    upgrade.__aenter__.return_value.content.iter_chunked = content
     success.__aenter__.return_value.status = 200
-    success.__aenter__.return_value.text = AsyncMock(return_value='{"transactions":[]}')
+    success.__aenter__.return_value.content_type = "application/json"
+    success.__aenter__.return_value.content.iter_chunked = content
     session.request.side_effect = [upgrade, success]
     save = AsyncMock()
     api = BiedronkaApi(session, "test", "test", save_app_version=save)

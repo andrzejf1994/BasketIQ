@@ -89,6 +89,7 @@ class Coupon:
     free: bool = False
     kind: str = "coupon"
     products: tuple[str, ...] = ()
+    metadata: dict = field(default_factory=dict)
 
     def evaluate(self, zone):
         now = datetime.now(UTC)
@@ -97,7 +98,7 @@ class Coupon:
                 continue
             try:
                 dt = datetime.fromisoformat(date)
-            except ValueError:
+            except ValueError, TypeError:
                 self.free = False
                 continue
             if dt.tzinfo is None:
@@ -112,4 +113,9 @@ class Coupon:
 
     @property
     def eligible(self) -> bool:
-        return self.status == "available" and self.free
+        return (
+            self.status == "available"
+            and self.free is True
+            and not self.metadata.get("blocked")
+            and self.metadata.get("points", 0) == 0
+        )

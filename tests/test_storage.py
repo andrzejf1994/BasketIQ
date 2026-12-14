@@ -75,6 +75,29 @@ async def test_storage(kind, tmp_path):
         assert len(await db.list_rows(s.sources)) == 2
         assert (await db.list_rows(s.state, "one"))[0]["cursor"] == 0
         assert len(await db.list_rows(s.assignments)) >= 1
+        await db.account("three", "biedronka", "Test", None)
+        await db.job("three", "history", cursor=4)
+        await db.job("three", "current", count=6)
+        async with db.transaction() as conn:
+            for table in reversed(s.MIGRATIONS[14]):
+                await conn.run_sync(table.drop)
+            await conn.execute(s.version.update().values(revision=13))
+        await db.migrate()
+        assert len(await db.list_rows(s.sources)) == 2
+        assert await db.job("three", "history") == {}
+        assert (await db.job("three", "current"))["count"] == 6
+        assert len(await db.list_rows(s.history)) >= 2
+        from types import SimpleNamespace
+
+        from custom_components.basketiq.core.actions import reserve
+
+        sync = SimpleNamespace(db=db, key="one")
+        assert await reserve(sync, "gift", "box", "box")
+        assert not await reserve(sync, "gift", "box", "box")
+        await db.coupon_state(
+            "one", [Coupon("1", "Sale", "active", "A", metadata={"points": 25})]
+        )
+        assert len(await db.list_rows(s.offer_details)) == 1
         data = await db.snapshot()
         assert "SECRET" not in str(data)
         await target.restore(data)

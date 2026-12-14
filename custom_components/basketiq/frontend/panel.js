@@ -1,111 +1,111 @@
-const L = globalThis, V = L.ShadowRoot && (L.ShadyCSS === void 0 || L.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, J = /* @__PURE__ */ Symbol(), at = /* @__PURE__ */ new WeakMap();
-let $t = class {
-  constructor(t, i, s) {
+const L = globalThis, G = L.ShadowRoot && (L.ShadyCSS === void 0 || L.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, J = /* @__PURE__ */ Symbol(), nt = /* @__PURE__ */ new WeakMap();
+let bt = class {
+  constructor(e, i, s) {
     if (this._$cssResult$ = !0, s !== J) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
-    this.cssText = t, this.t = i;
+    this.cssText = e, this.t = i;
   }
   get styleSheet() {
-    let t = this.o;
+    let e = this.o;
     const i = this.t;
-    if (V && t === void 0) {
+    if (G && e === void 0) {
       const s = i !== void 0 && i.length === 1;
-      s && (t = at.get(i)), t === void 0 && ((this.o = t = new CSSStyleSheet()).replaceSync(this.cssText), s && at.set(i, t));
+      s && (e = nt.get(i)), e === void 0 && ((this.o = e = new CSSStyleSheet()).replaceSync(this.cssText), s && nt.set(i, e));
     }
-    return t;
+    return e;
   }
   toString() {
     return this.cssText;
   }
 };
-const Pt = (e) => new $t(typeof e == "string" ? e : e + "", void 0, J), qt = (e, ...t) => {
-  const i = e.length === 1 ? e[0] : t.reduce((s, a, r) => s + ((o) => {
+const qt = (t) => new bt(typeof t == "string" ? t : t + "", void 0, J), Dt = (t, ...e) => {
+  const i = t.length === 1 ? t[0] : e.reduce((s, a, r) => s + ((o) => {
     if (o._$cssResult$ === !0) return o.cssText;
     if (typeof o == "number") return o;
     throw Error("Value passed to 'css' function must be a 'css' function result: " + o + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
-  })(a) + e[r + 1], e[0]);
-  return new $t(i, e, J);
-}, Dt = (e, t) => {
-  if (V) e.adoptedStyleSheets = t.map((i) => i instanceof CSSStyleSheet ? i : i.styleSheet);
-  else for (const i of t) {
+  })(a) + t[r + 1], t[0]);
+  return new bt(i, t, J);
+}, Ot = (t, e) => {
+  if (G) t.adoptedStyleSheets = e.map((i) => i instanceof CSSStyleSheet ? i : i.styleSheet);
+  else for (const i of e) {
     const s = document.createElement("style"), a = L.litNonce;
-    a !== void 0 && s.setAttribute("nonce", a), s.textContent = i.cssText, e.appendChild(s);
+    a !== void 0 && s.setAttribute("nonce", a), s.textContent = i.cssText, t.appendChild(s);
   }
-}, nt = V ? (e) => e : (e) => e instanceof CSSStyleSheet ? ((t) => {
+}, rt = G ? (t) => t : (t) => t instanceof CSSStyleSheet ? ((e) => {
   let i = "";
-  for (const s of t.cssRules) i += s.cssText;
-  return Pt(i);
-})(e) : e;
-const { is: Ot, defineProperty: Rt, getOwnPropertyDescriptor: Ct, getOwnPropertyNames: Mt, getOwnPropertySymbols: Et, getPrototypeOf: Nt } = Object, I = globalThis, rt = I.trustedTypes, Tt = rt ? rt.emptyScript : "", Lt = I.reactiveElementPolyfillSupport, q = (e, t) => e, K = { toAttribute(e, t) {
-  switch (t) {
+  for (const s of e.cssRules) i += s.cssText;
+  return qt(i);
+})(t) : t;
+const { is: Rt, defineProperty: Ct, getOwnPropertyDescriptor: Mt, getOwnPropertyNames: Et, getOwnPropertySymbols: Nt, getPrototypeOf: Tt } = Object, I = globalThis, ot = I.trustedTypes, Lt = ot ? ot.emptyScript : "", Ut = I.reactiveElementPolyfillSupport, q = (t, e) => t, K = { toAttribute(t, e) {
+  switch (e) {
     case Boolean:
-      e = e ? Tt : null;
+      t = t ? Lt : null;
       break;
     case Object:
     case Array:
-      e = e == null ? e : JSON.stringify(e);
+      t = t == null ? t : JSON.stringify(t);
   }
-  return e;
-}, fromAttribute(e, t) {
-  let i = e;
-  switch (t) {
+  return t;
+}, fromAttribute(t, e) {
+  let i = t;
+  switch (e) {
     case Boolean:
-      i = e !== null;
+      i = t !== null;
       break;
     case Number:
-      i = e === null ? null : Number(e);
+      i = t === null ? null : Number(t);
       break;
     case Object:
     case Array:
       try {
-        i = JSON.parse(e);
+        i = JSON.parse(t);
       } catch {
         i = null;
       }
   }
   return i;
-} }, bt = (e, t) => !Ot(e, t), ot = { attribute: !0, type: String, converter: K, reflect: !1, useDefault: !1, hasChanged: bt };
+} }, _t = (t, e) => !Rt(t, e), ct = { attribute: !0, type: String, converter: K, reflect: !1, useDefault: !1, hasChanged: _t };
 Symbol.metadata ??= /* @__PURE__ */ Symbol("metadata"), I.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
 let S = class extends HTMLElement {
-  static addInitializer(t) {
-    this._$Ei(), (this.l ??= []).push(t);
+  static addInitializer(e) {
+    this._$Ei(), (this.l ??= []).push(e);
   }
   static get observedAttributes() {
     return this.finalize(), this._$Eh && [...this._$Eh.keys()];
   }
-  static createProperty(t, i = ot) {
-    if (i.state && (i.attribute = !1), this._$Ei(), this.prototype.hasOwnProperty(t) && ((i = Object.create(i)).wrapped = !0), this.elementProperties.set(t, i), !i.noAccessor) {
-      const s = /* @__PURE__ */ Symbol(), a = this.getPropertyDescriptor(t, s, i);
-      a !== void 0 && Rt(this.prototype, t, a);
+  static createProperty(e, i = ct) {
+    if (i.state && (i.attribute = !1), this._$Ei(), this.prototype.hasOwnProperty(e) && ((i = Object.create(i)).wrapped = !0), this.elementProperties.set(e, i), !i.noAccessor) {
+      const s = /* @__PURE__ */ Symbol(), a = this.getPropertyDescriptor(e, s, i);
+      a !== void 0 && Ct(this.prototype, e, a);
     }
   }
-  static getPropertyDescriptor(t, i, s) {
-    const { get: a, set: r } = Ct(this.prototype, t) ?? { get() {
+  static getPropertyDescriptor(e, i, s) {
+    const { get: a, set: r } = Mt(this.prototype, e) ?? { get() {
       return this[i];
     }, set(o) {
       this[i] = o;
     } };
     return { get: a, set(o) {
       const c = a?.call(this);
-      r?.call(this, o), this.requestUpdate(t, c, s);
+      r?.call(this, o), this.requestUpdate(e, c, s);
     }, configurable: !0, enumerable: !0 };
   }
-  static getPropertyOptions(t) {
-    return this.elementProperties.get(t) ?? ot;
+  static getPropertyOptions(e) {
+    return this.elementProperties.get(e) ?? ct;
   }
   static _$Ei() {
     if (this.hasOwnProperty(q("elementProperties"))) return;
-    const t = Nt(this);
-    t.finalize(), t.l !== void 0 && (this.l = [...t.l]), this.elementProperties = new Map(t.elementProperties);
+    const e = Tt(this);
+    e.finalize(), e.l !== void 0 && (this.l = [...e.l]), this.elementProperties = new Map(e.elementProperties);
   }
   static finalize() {
     if (this.hasOwnProperty(q("finalized"))) return;
     if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(q("properties"))) {
-      const i = this.properties, s = [...Mt(i), ...Et(i)];
+      const i = this.properties, s = [...Et(i), ...Nt(i)];
       for (const a of s) this.createProperty(a, i[a]);
     }
-    const t = this[Symbol.metadata];
-    if (t !== null) {
-      const i = litPropertyMetadata.get(t);
+    const e = this[Symbol.metadata];
+    if (e !== null) {
+      const i = litPropertyMetadata.get(e);
       if (i !== void 0) for (const [s, a] of i) this.elementProperties.set(s, a);
     }
     this._$Eh = /* @__PURE__ */ new Map();
@@ -115,59 +115,59 @@ let S = class extends HTMLElement {
     }
     this.elementStyles = this.finalizeStyles(this.styles);
   }
-  static finalizeStyles(t) {
+  static finalizeStyles(e) {
     const i = [];
-    if (Array.isArray(t)) {
-      const s = new Set(t.flat(1 / 0).reverse());
-      for (const a of s) i.unshift(nt(a));
-    } else t !== void 0 && i.push(nt(t));
+    if (Array.isArray(e)) {
+      const s = new Set(e.flat(1 / 0).reverse());
+      for (const a of s) i.unshift(rt(a));
+    } else e !== void 0 && i.push(rt(e));
     return i;
   }
-  static _$Eu(t, i) {
+  static _$Eu(e, i) {
     const s = i.attribute;
-    return s === !1 ? void 0 : typeof s == "string" ? s : typeof t == "string" ? t.toLowerCase() : void 0;
+    return s === !1 ? void 0 : typeof s == "string" ? s : typeof e == "string" ? e.toLowerCase() : void 0;
   }
   constructor() {
     super(), this._$Ep = void 0, this.isUpdatePending = !1, this.hasUpdated = !1, this._$Em = null, this._$Ev();
   }
   _$Ev() {
-    this._$ES = new Promise((t) => this.enableUpdating = t), this._$AL = /* @__PURE__ */ new Map(), this._$E_(), this.requestUpdate(), this.constructor.l?.forEach((t) => t(this));
+    this._$ES = new Promise((e) => this.enableUpdating = e), this._$AL = /* @__PURE__ */ new Map(), this._$E_(), this.requestUpdate(), this.constructor.l?.forEach((e) => e(this));
   }
-  addController(t) {
-    (this._$EO ??= /* @__PURE__ */ new Set()).add(t), this.renderRoot !== void 0 && this.isConnected && t.hostConnected?.();
+  addController(e) {
+    (this._$EO ??= /* @__PURE__ */ new Set()).add(e), this.renderRoot !== void 0 && this.isConnected && e.hostConnected?.();
   }
-  removeController(t) {
-    this._$EO?.delete(t);
+  removeController(e) {
+    this._$EO?.delete(e);
   }
   _$E_() {
-    const t = /* @__PURE__ */ new Map(), i = this.constructor.elementProperties;
-    for (const s of i.keys()) this.hasOwnProperty(s) && (t.set(s, this[s]), delete this[s]);
-    t.size > 0 && (this._$Ep = t);
+    const e = /* @__PURE__ */ new Map(), i = this.constructor.elementProperties;
+    for (const s of i.keys()) this.hasOwnProperty(s) && (e.set(s, this[s]), delete this[s]);
+    e.size > 0 && (this._$Ep = e);
   }
   createRenderRoot() {
-    const t = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
-    return Dt(t, this.constructor.elementStyles), t;
+    const e = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
+    return Ot(e, this.constructor.elementStyles), e;
   }
   connectedCallback() {
-    this.renderRoot ??= this.createRenderRoot(), this.enableUpdating(!0), this._$EO?.forEach((t) => t.hostConnected?.());
+    this.renderRoot ??= this.createRenderRoot(), this.enableUpdating(!0), this._$EO?.forEach((e) => e.hostConnected?.());
   }
-  enableUpdating(t) {
+  enableUpdating(e) {
   }
   disconnectedCallback() {
-    this._$EO?.forEach((t) => t.hostDisconnected?.());
+    this._$EO?.forEach((e) => e.hostDisconnected?.());
   }
-  attributeChangedCallback(t, i, s) {
-    this._$AK(t, s);
+  attributeChangedCallback(e, i, s) {
+    this._$AK(e, s);
   }
-  _$ET(t, i) {
-    const s = this.constructor.elementProperties.get(t), a = this.constructor._$Eu(t, s);
+  _$ET(e, i) {
+    const s = this.constructor.elementProperties.get(e), a = this.constructor._$Eu(e, s);
     if (a !== void 0 && s.reflect === !0) {
       const r = (s.converter?.toAttribute !== void 0 ? s.converter : K).toAttribute(i, s.type);
-      this._$Em = t, r == null ? this.removeAttribute(a) : this.setAttribute(a, r), this._$Em = null;
+      this._$Em = e, r == null ? this.removeAttribute(a) : this.setAttribute(a, r), this._$Em = null;
     }
   }
-  _$AK(t, i) {
-    const s = this.constructor, a = s._$Eh.get(t);
+  _$AK(e, i) {
+    const s = this.constructor, a = s._$Eh.get(e);
     if (a !== void 0 && this._$Em !== a) {
       const r = s.getPropertyOptions(a), o = typeof r.converter == "function" ? { fromAttribute: r.converter } : r.converter?.fromAttribute !== void 0 ? r.converter : K;
       this._$Em = a;
@@ -175,16 +175,16 @@ let S = class extends HTMLElement {
       this[a] = c ?? this._$Ej?.get(a) ?? c, this._$Em = null;
     }
   }
-  requestUpdate(t, i, s, a = !1, r) {
-    if (t !== void 0) {
+  requestUpdate(e, i, s, a = !1, r) {
+    if (e !== void 0) {
       const o = this.constructor;
-      if (a === !1 && (r = this[t]), s ??= o.getPropertyOptions(t), !((s.hasChanged ?? bt)(r, i) || s.useDefault && s.reflect && r === this._$Ej?.get(t) && !this.hasAttribute(o._$Eu(t, s)))) return;
-      this.C(t, i, s);
+      if (a === !1 && (r = this[e]), s ??= o.getPropertyOptions(e), !((s.hasChanged ?? _t)(r, i) || s.useDefault && s.reflect && r === this._$Ej?.get(e) && !this.hasAttribute(o._$Eu(e, s)))) return;
+      this.C(e, i, s);
     }
     this.isUpdatePending === !1 && (this._$ES = this._$EP());
   }
-  C(t, i, { useDefault: s, reflect: a, wrapped: r }, o) {
-    s && !(this._$Ej ??= /* @__PURE__ */ new Map()).has(t) && (this._$Ej.set(t, o ?? i ?? this[t]), r !== !0 || o !== void 0) || (this._$AL.has(t) || (this.hasUpdated || s || (i = void 0), this._$AL.set(t, i)), a === !0 && this._$Em !== t && (this._$Eq ??= /* @__PURE__ */ new Set()).add(t));
+  C(e, i, { useDefault: s, reflect: a, wrapped: r }, o) {
+    s && !(this._$Ej ??= /* @__PURE__ */ new Map()).has(e) && (this._$Ej.set(e, o ?? i ?? this[e]), r !== !0 || o !== void 0) || (this._$AL.has(e) || (this.hasUpdated || s || (i = void 0), this._$AL.set(e, i)), a === !0 && this._$Em !== e && (this._$Eq ??= /* @__PURE__ */ new Set()).add(e));
   }
   async _$EP() {
     this.isUpdatePending = !0;
@@ -193,8 +193,8 @@ let S = class extends HTMLElement {
     } catch (i) {
       Promise.reject(i);
     }
-    const t = this.scheduleUpdate();
-    return t != null && await t, !this.isUpdatePending;
+    const e = this.scheduleUpdate();
+    return e != null && await e, !this.isUpdatePending;
   }
   scheduleUpdate() {
     return this.performUpdate();
@@ -212,19 +212,19 @@ let S = class extends HTMLElement {
         o !== !0 || this._$AL.has(a) || c === void 0 || this.C(a, void 0, r, c);
       }
     }
-    let t = !1;
+    let e = !1;
     const i = this._$AL;
     try {
-      t = this.shouldUpdate(i), t ? (this.willUpdate(i), this._$EO?.forEach((s) => s.hostUpdate?.()), this.update(i)) : this._$EM();
+      e = this.shouldUpdate(i), e ? (this.willUpdate(i), this._$EO?.forEach((s) => s.hostUpdate?.()), this.update(i)) : this._$EM();
     } catch (s) {
-      throw t = !1, this._$EM(), s;
+      throw e = !1, this._$EM(), s;
     }
-    t && this._$AE(i);
+    e && this._$AE(i);
   }
-  willUpdate(t) {
+  willUpdate(e) {
   }
-  _$AE(t) {
-    this._$EO?.forEach((i) => i.hostUpdated?.()), this.hasUpdated || (this.hasUpdated = !0, this.firstUpdated(t)), this.updated(t);
+  _$AE(e) {
+    this._$EO?.forEach((i) => i.hostUpdated?.()), this.hasUpdated || (this.hasUpdated = !0, this.firstUpdated(e)), this.updated(e);
   }
   _$EM() {
     this._$AL = /* @__PURE__ */ new Map(), this.isUpdatePending = !1;
@@ -235,83 +235,83 @@ let S = class extends HTMLElement {
   getUpdateComplete() {
     return this._$ES;
   }
-  shouldUpdate(t) {
+  shouldUpdate(e) {
     return !0;
   }
-  update(t) {
+  update(e) {
     this._$Eq &&= this._$Eq.forEach((i) => this._$ET(i, this[i])), this._$EM();
   }
-  updated(t) {
+  updated(e) {
   }
-  firstUpdated(t) {
+  firstUpdated(e) {
   }
 };
-S.elementStyles = [], S.shadowRootOptions = { mode: "open" }, S[q("elementProperties")] = /* @__PURE__ */ new Map(), S[q("finalized")] = /* @__PURE__ */ new Map(), Lt?.({ ReactiveElement: S }), (I.reactiveElementVersions ??= []).push("2.1.2");
-const G = globalThis, ct = (e) => e, U = G.trustedTypes, lt = U ? U.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, _t = "$lit$", v = `lit$${Math.random().toFixed(9).slice(2)}$`, vt = "?" + v, Ut = `<${vt}>`, z = document, O = () => z.createComment(""), R = (e) => e === null || typeof e != "object" && typeof e != "function", X = Array.isArray, Ht = (e) => X(e) || typeof e?.[Symbol.iterator] == "function", B = `[ 	
-\f\r]`, P = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, dt = /-->/g, ut = />/g, k = RegExp(`>|${B}(?:([^\\s"'>=/]+)(${B}*=${B}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), ht = /'/g, pt = /"/g, wt = /^(?:script|style|textarea|title)$/i, kt = (e) => (t, ...i) => ({ _$litType$: e, strings: t, values: i }), n = kt(1), Q = kt(2), A = /* @__PURE__ */ Symbol.for("lit-noChange"), l = /* @__PURE__ */ Symbol.for("lit-nothing"), mt = /* @__PURE__ */ new WeakMap(), x = z.createTreeWalker(z, 129);
-function xt(e, t) {
-  if (!X(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
-  return lt !== void 0 ? lt.createHTML(t) : t;
+S.elementStyles = [], S.shadowRootOptions = { mode: "open" }, S[q("elementProperties")] = /* @__PURE__ */ new Map(), S[q("finalized")] = /* @__PURE__ */ new Map(), Ut?.({ ReactiveElement: S }), (I.reactiveElementVersions ??= []).push("2.1.2");
+const X = globalThis, lt = (t) => t, U = X.trustedTypes, dt = U ? U.createPolicy("lit-html", { createHTML: (t) => t }) : void 0, vt = "$lit$", w = `lit$${Math.random().toFixed(9).slice(2)}$`, wt = "?" + w, Wt = `<${wt}>`, x = document, O = () => x.createComment(""), R = (t) => t === null || typeof t != "object" && typeof t != "function", Y = Array.isArray, Ht = (t) => Y(t) || typeof t?.[Symbol.iterator] == "function", B = `[ 	
+\f\r]`, P = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ut = /-->/g, ht = />/g, k = RegExp(`>|${B}(?:([^\\s"'>=/]+)(${B}*=${B}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`, "g"), pt = /'/g, mt = /"/g, kt = /^(?:script|style|textarea|title)$/i, zt = (t) => (e, ...i) => ({ _$litType$: t, strings: e, values: i }), n = zt(1), V = zt(2), j = /* @__PURE__ */ Symbol.for("lit-noChange"), l = /* @__PURE__ */ Symbol.for("lit-nothing"), gt = /* @__PURE__ */ new WeakMap(), z = x.createTreeWalker(x, 129);
+function xt(t, e) {
+  if (!Y(t) || !t.hasOwnProperty("raw")) throw Error("invalid template strings array");
+  return dt !== void 0 ? dt.createHTML(e) : e;
 }
-const Wt = (e, t) => {
-  const i = e.length - 1, s = [];
-  let a, r = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", o = P;
+const It = (t, e) => {
+  const i = t.length - 1, s = [];
+  let a, r = e === 2 ? "<svg>" : e === 3 ? "<math>" : "", o = P;
   for (let c = 0; c < i; c++) {
-    const d = e[c];
+    const d = t[c];
     let u, p, h = -1, g = 0;
-    for (; g < d.length && (o.lastIndex = g, p = o.exec(d), p !== null); ) g = o.lastIndex, o === P ? p[1] === "!--" ? o = dt : p[1] !== void 0 ? o = ut : p[2] !== void 0 ? (wt.test(p[2]) && (a = RegExp("</" + p[2], "g")), o = k) : p[3] !== void 0 && (o = k) : o === k ? p[0] === ">" ? (o = a ?? P, h = -1) : p[1] === void 0 ? h = -2 : (h = o.lastIndex - p[2].length, u = p[1], o = p[3] === void 0 ? k : p[3] === '"' ? pt : ht) : o === pt || o === ht ? o = k : o === dt || o === ut ? o = P : (o = k, a = void 0);
-    const y = o === k && e[c + 1].startsWith("/>") ? " " : "";
-    r += o === P ? d + Ut : h >= 0 ? (s.push(u), d.slice(0, h) + _t + d.slice(h) + v + y) : d + v + (h === -2 ? c : y);
+    for (; g < d.length && (o.lastIndex = g, p = o.exec(d), p !== null); ) g = o.lastIndex, o === P ? p[1] === "!--" ? o = ut : p[1] !== void 0 ? o = ht : p[2] !== void 0 ? (kt.test(p[2]) && (a = RegExp("</" + p[2], "g")), o = k) : p[3] !== void 0 && (o = k) : o === k ? p[0] === ">" ? (o = a ?? P, h = -1) : p[1] === void 0 ? h = -2 : (h = o.lastIndex - p[2].length, u = p[1], o = p[3] === void 0 ? k : p[3] === '"' ? mt : pt) : o === mt || o === pt ? o = k : o === ut || o === ht ? o = P : (o = k, a = void 0);
+    const y = o === k && t[c + 1].startsWith("/>") ? " " : "";
+    r += o === P ? d + Wt : h >= 0 ? (s.push(u), d.slice(0, h) + vt + d.slice(h) + w + y) : d + w + (h === -2 ? c : y);
   }
-  return [xt(e, r + (e[i] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), s];
+  return [xt(t, r + (t[i] || "<?>") + (e === 2 ? "</svg>" : e === 3 ? "</math>" : "")), s];
 };
 class C {
-  constructor({ strings: t, _$litType$: i }, s) {
+  constructor({ strings: e, _$litType$: i }, s) {
     let a;
     this.parts = [];
     let r = 0, o = 0;
-    const c = t.length - 1, d = this.parts, [u, p] = Wt(t, i);
-    if (this.el = C.createElement(u, s), x.currentNode = this.el.content, i === 2 || i === 3) {
+    const c = e.length - 1, d = this.parts, [u, p] = It(e, i);
+    if (this.el = C.createElement(u, s), z.currentNode = this.el.content, i === 2 || i === 3) {
       const h = this.el.content.firstChild;
       h.replaceWith(...h.childNodes);
     }
-    for (; (a = x.nextNode()) !== null && d.length < c; ) {
+    for (; (a = z.nextNode()) !== null && d.length < c; ) {
       if (a.nodeType === 1) {
-        if (a.hasAttributes()) for (const h of a.getAttributeNames()) if (h.endsWith(_t)) {
-          const g = p[o++], y = a.getAttribute(h).split(v), f = /([.?@])?(.*)/.exec(g);
-          d.push({ type: 1, index: r, name: f[2], strings: y, ctor: f[1] === "." ? Ft : f[1] === "?" ? Bt : f[1] === "@" ? Zt : F }), a.removeAttribute(h);
-        } else h.startsWith(v) && (d.push({ type: 6, index: r }), a.removeAttribute(h));
-        if (wt.test(a.tagName)) {
-          const h = a.textContent.split(v), g = h.length - 1;
+        if (a.hasAttributes()) for (const h of a.getAttributeNames()) if (h.endsWith(vt)) {
+          const g = p[o++], y = a.getAttribute(h).split(w), f = /([.?@])?(.*)/.exec(g);
+          d.push({ type: 1, index: r, name: f[2], strings: y, ctor: f[1] === "." ? Bt : f[1] === "?" ? Zt : f[1] === "@" ? Kt : F }), a.removeAttribute(h);
+        } else h.startsWith(w) && (d.push({ type: 6, index: r }), a.removeAttribute(h));
+        if (kt.test(a.tagName)) {
+          const h = a.textContent.split(w), g = h.length - 1;
           if (g > 0) {
             a.textContent = U ? U.emptyScript : "";
-            for (let y = 0; y < g; y++) a.append(h[y], O()), x.nextNode(), d.push({ type: 2, index: ++r });
+            for (let y = 0; y < g; y++) a.append(h[y], O()), z.nextNode(), d.push({ type: 2, index: ++r });
             a.append(h[g], O());
           }
         }
-      } else if (a.nodeType === 8) if (a.data === vt) d.push({ type: 2, index: r });
+      } else if (a.nodeType === 8) if (a.data === wt) d.push({ type: 2, index: r });
       else {
         let h = -1;
-        for (; (h = a.data.indexOf(v, h + 1)) !== -1; ) d.push({ type: 7, index: r }), h += v.length - 1;
+        for (; (h = a.data.indexOf(w, h + 1)) !== -1; ) d.push({ type: 7, index: r }), h += w.length - 1;
       }
       r++;
     }
   }
-  static createElement(t, i) {
-    const s = z.createElement("template");
-    return s.innerHTML = t, s;
+  static createElement(e, i) {
+    const s = x.createElement("template");
+    return s.innerHTML = e, s;
   }
 }
-function j(e, t, i = e, s) {
-  if (t === A) return t;
+function A(t, e, i = t, s) {
+  if (e === j) return e;
   let a = s !== void 0 ? i._$Co?.[s] : i._$Cl;
-  const r = R(t) ? void 0 : t._$litDirective$;
-  return a?.constructor !== r && (a?._$AO?.(!1), r === void 0 ? a = void 0 : (a = new r(e), a._$AT(e, i, s)), s !== void 0 ? (i._$Co ??= [])[s] = a : i._$Cl = a), a !== void 0 && (t = j(e, a._$AS(e, t.values), a, s)), t;
+  const r = R(e) ? void 0 : e._$litDirective$;
+  return a?.constructor !== r && (a?._$AO?.(!1), r === void 0 ? a = void 0 : (a = new r(t), a._$AT(t, i, s)), s !== void 0 ? (i._$Co ??= [])[s] = a : i._$Cl = a), a !== void 0 && (e = A(t, a._$AS(t, e.values), a, s)), e;
 }
-class It {
-  constructor(t, i) {
-    this._$AV = [], this._$AN = void 0, this._$AD = t, this._$AM = i;
+class Ft {
+  constructor(e, i) {
+    this._$AV = [], this._$AN = void 0, this._$AD = e, this._$AM = i;
   }
   get parentNode() {
     return this._$AM.parentNode;
@@ -319,35 +319,35 @@ class It {
   get _$AU() {
     return this._$AM._$AU;
   }
-  u(t) {
-    const { el: { content: i }, parts: s } = this._$AD, a = (t?.creationScope ?? z).importNode(i, !0);
-    x.currentNode = a;
-    let r = x.nextNode(), o = 0, c = 0, d = s[0];
+  u(e) {
+    const { el: { content: i }, parts: s } = this._$AD, a = (e?.creationScope ?? x).importNode(i, !0);
+    z.currentNode = a;
+    let r = z.nextNode(), o = 0, c = 0, d = s[0];
     for (; d !== void 0; ) {
       if (o === d.index) {
         let u;
-        d.type === 2 ? u = new E(r, r.nextSibling, this, t) : d.type === 1 ? u = new d.ctor(r, d.name, d.strings, this, t) : d.type === 6 && (u = new Kt(r, this, t)), this._$AV.push(u), d = s[++c];
+        d.type === 2 ? u = new E(r, r.nextSibling, this, e) : d.type === 1 ? u = new d.ctor(r, d.name, d.strings, this, e) : d.type === 6 && (u = new Vt(r, this, e)), this._$AV.push(u), d = s[++c];
       }
-      o !== d?.index && (r = x.nextNode(), o++);
+      o !== d?.index && (r = z.nextNode(), o++);
     }
-    return x.currentNode = z, a;
+    return z.currentNode = x, a;
   }
-  p(t) {
+  p(e) {
     let i = 0;
-    for (const s of this._$AV) s !== void 0 && (s.strings !== void 0 ? (s._$AI(t, s, i), i += s.strings.length - 2) : s._$AI(t[i])), i++;
+    for (const s of this._$AV) s !== void 0 && (s.strings !== void 0 ? (s._$AI(e, s, i), i += s.strings.length - 2) : s._$AI(e[i])), i++;
   }
 }
 class E {
   get _$AU() {
     return this._$AM?._$AU ?? this._$Cv;
   }
-  constructor(t, i, s, a) {
-    this.type = 2, this._$AH = l, this._$AN = void 0, this._$AA = t, this._$AB = i, this._$AM = s, this.options = a, this._$Cv = a?.isConnected ?? !0;
+  constructor(e, i, s, a) {
+    this.type = 2, this._$AH = l, this._$AN = void 0, this._$AA = e, this._$AB = i, this._$AM = s, this.options = a, this._$Cv = a?.isConnected ?? !0;
   }
   get parentNode() {
-    let t = this._$AA.parentNode;
+    let e = this._$AA.parentNode;
     const i = this._$AM;
-    return i !== void 0 && t?.nodeType === 11 && (t = i.parentNode), t;
+    return i !== void 0 && e?.nodeType === 11 && (e = i.parentNode), e;
   }
   get startNode() {
     return this._$AA;
@@ -355,45 +355,45 @@ class E {
   get endNode() {
     return this._$AB;
   }
-  _$AI(t, i = this) {
-    t = j(this, t, i), R(t) ? t === l || t == null || t === "" ? (this._$AH !== l && this._$AR(), this._$AH = l) : t !== this._$AH && t !== A && this._(t) : t._$litType$ !== void 0 ? this.$(t) : t.nodeType !== void 0 ? this.T(t) : Ht(t) ? this.k(t) : this._(t);
+  _$AI(e, i = this) {
+    e = A(this, e, i), R(e) ? e === l || e == null || e === "" ? (this._$AH !== l && this._$AR(), this._$AH = l) : e !== this._$AH && e !== j && this._(e) : e._$litType$ !== void 0 ? this.$(e) : e.nodeType !== void 0 ? this.T(e) : Ht(e) ? this.k(e) : this._(e);
   }
-  O(t) {
-    return this._$AA.parentNode.insertBefore(t, this._$AB);
+  O(e) {
+    return this._$AA.parentNode.insertBefore(e, this._$AB);
   }
-  T(t) {
-    this._$AH !== t && (this._$AR(), this._$AH = this.O(t));
+  T(e) {
+    this._$AH !== e && (this._$AR(), this._$AH = this.O(e));
   }
-  _(t) {
-    this._$AH !== l && R(this._$AH) ? this._$AA.nextSibling.data = t : this.T(z.createTextNode(t)), this._$AH = t;
+  _(e) {
+    this._$AH !== l && R(this._$AH) ? this._$AA.nextSibling.data = e : this.T(x.createTextNode(e)), this._$AH = e;
   }
-  $(t) {
-    const { values: i, _$litType$: s } = t, a = typeof s == "number" ? this._$AC(t) : (s.el === void 0 && (s.el = C.createElement(xt(s.h, s.h[0]), this.options)), s);
+  $(e) {
+    const { values: i, _$litType$: s } = e, a = typeof s == "number" ? this._$AC(e) : (s.el === void 0 && (s.el = C.createElement(xt(s.h, s.h[0]), this.options)), s);
     if (this._$AH?._$AD === a) this._$AH.p(i);
     else {
-      const r = new It(a, this), o = r.u(this.options);
+      const r = new Ft(a, this), o = r.u(this.options);
       r.p(i), this.T(o), this._$AH = r;
     }
   }
-  _$AC(t) {
-    let i = mt.get(t.strings);
-    return i === void 0 && mt.set(t.strings, i = new C(t)), i;
+  _$AC(e) {
+    let i = gt.get(e.strings);
+    return i === void 0 && gt.set(e.strings, i = new C(e)), i;
   }
-  k(t) {
-    X(this._$AH) || (this._$AH = [], this._$AR());
+  k(e) {
+    Y(this._$AH) || (this._$AH = [], this._$AR());
     const i = this._$AH;
     let s, a = 0;
-    for (const r of t) a === i.length ? i.push(s = new E(this.O(O()), this.O(O()), this, this.options)) : s = i[a], s._$AI(r), a++;
+    for (const r of e) a === i.length ? i.push(s = new E(this.O(O()), this.O(O()), this, this.options)) : s = i[a], s._$AI(r), a++;
     a < i.length && (this._$AR(s && s._$AB.nextSibling, a), i.length = a);
   }
-  _$AR(t = this._$AA.nextSibling, i) {
-    for (this._$AP?.(!1, !0, i); t !== this._$AB; ) {
-      const s = ct(t).nextSibling;
-      ct(t).remove(), t = s;
+  _$AR(e = this._$AA.nextSibling, i) {
+    for (this._$AP?.(!1, !0, i); e !== this._$AB; ) {
+      const s = lt(e).nextSibling;
+      lt(e).remove(), e = s;
     }
   }
-  setConnected(t) {
-    this._$AM === void 0 && (this._$Cv = t, this._$AP?.(t));
+  setConnected(e) {
+    this._$AM === void 0 && (this._$Cv = e, this._$AP?.(e));
   }
 }
 class F {
@@ -403,87 +403,87 @@ class F {
   get _$AU() {
     return this._$AM._$AU;
   }
-  constructor(t, i, s, a, r) {
-    this.type = 1, this._$AH = l, this._$AN = void 0, this.element = t, this.name = i, this._$AM = a, this.options = r, s.length > 2 || s[0] !== "" || s[1] !== "" ? (this._$AH = Array(s.length - 1).fill(new String()), this.strings = s) : this._$AH = l;
+  constructor(e, i, s, a, r) {
+    this.type = 1, this._$AH = l, this._$AN = void 0, this.element = e, this.name = i, this._$AM = a, this.options = r, s.length > 2 || s[0] !== "" || s[1] !== "" ? (this._$AH = Array(s.length - 1).fill(new String()), this.strings = s) : this._$AH = l;
   }
-  _$AI(t, i = this, s, a) {
+  _$AI(e, i = this, s, a) {
     const r = this.strings;
     let o = !1;
-    if (r === void 0) t = j(this, t, i, 0), o = !R(t) || t !== this._$AH && t !== A, o && (this._$AH = t);
+    if (r === void 0) e = A(this, e, i, 0), o = !R(e) || e !== this._$AH && e !== j, o && (this._$AH = e);
     else {
-      const c = t;
+      const c = e;
       let d, u;
-      for (t = r[0], d = 0; d < r.length - 1; d++) u = j(this, c[s + d], i, d), u === A && (u = this._$AH[d]), o ||= !R(u) || u !== this._$AH[d], u === l ? t = l : t !== l && (t += (u ?? "") + r[d + 1]), this._$AH[d] = u;
+      for (e = r[0], d = 0; d < r.length - 1; d++) u = A(this, c[s + d], i, d), u === j && (u = this._$AH[d]), o ||= !R(u) || u !== this._$AH[d], u === l ? e = l : e !== l && (e += (u ?? "") + r[d + 1]), this._$AH[d] = u;
     }
-    o && !a && this.j(t);
+    o && !a && this.j(e);
   }
-  j(t) {
-    t === l ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, t ?? "");
-  }
-}
-class Ft extends F {
-  constructor() {
-    super(...arguments), this.type = 3;
-  }
-  j(t) {
-    this.element[this.name] = t === l ? void 0 : t;
+  j(e) {
+    e === l ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
   }
 }
 class Bt extends F {
   constructor() {
-    super(...arguments), this.type = 4;
+    super(...arguments), this.type = 3;
   }
-  j(t) {
-    this.element.toggleAttribute(this.name, !!t && t !== l);
+  j(e) {
+    this.element[this.name] = e === l ? void 0 : e;
   }
 }
 class Zt extends F {
-  constructor(t, i, s, a, r) {
-    super(t, i, s, a, r), this.type = 5;
+  constructor() {
+    super(...arguments), this.type = 4;
   }
-  _$AI(t, i = this) {
-    if ((t = j(this, t, i, 0) ?? l) === A) return;
-    const s = this._$AH, a = t === l && s !== l || t.capture !== s.capture || t.once !== s.once || t.passive !== s.passive, r = t !== l && (s === l || a);
-    a && this.element.removeEventListener(this.name, this, s), r && this.element.addEventListener(this.name, this, t), this._$AH = t;
-  }
-  handleEvent(t) {
-    typeof this._$AH == "function" ? this._$AH.call(this.options?.host ?? this.element, t) : this._$AH.handleEvent(t);
+  j(e) {
+    this.element.toggleAttribute(this.name, !!e && e !== l);
   }
 }
-class Kt {
-  constructor(t, i, s) {
-    this.element = t, this.type = 6, this._$AN = void 0, this._$AM = i, this.options = s;
+class Kt extends F {
+  constructor(e, i, s, a, r) {
+    super(e, i, s, a, r), this.type = 5;
+  }
+  _$AI(e, i = this) {
+    if ((e = A(this, e, i, 0) ?? l) === j) return;
+    const s = this._$AH, a = e === l && s !== l || e.capture !== s.capture || e.once !== s.once || e.passive !== s.passive, r = e !== l && (s === l || a);
+    a && this.element.removeEventListener(this.name, this, s), r && this.element.addEventListener(this.name, this, e), this._$AH = e;
+  }
+  handleEvent(e) {
+    typeof this._$AH == "function" ? this._$AH.call(this.options?.host ?? this.element, e) : this._$AH.handleEvent(e);
+  }
+}
+class Vt {
+  constructor(e, i, s) {
+    this.element = e, this.type = 6, this._$AN = void 0, this._$AM = i, this.options = s;
   }
   get _$AU() {
     return this._$AM._$AU;
   }
-  _$AI(t) {
-    j(this, t);
+  _$AI(e) {
+    A(this, e);
   }
 }
-const Qt = G.litHtmlPolyfillSupport;
-Qt?.(C, E), (G.litHtmlVersions ??= []).push("3.3.3");
-const Vt = (e, t, i) => {
-  const s = i?.renderBefore ?? t;
+const Qt = X.litHtmlPolyfillSupport;
+Qt?.(C, E), (X.litHtmlVersions ??= []).push("3.3.3");
+const Gt = (t, e, i) => {
+  const s = i?.renderBefore ?? e;
   let a = s._$litPart$;
   if (a === void 0) {
     const r = i?.renderBefore ?? null;
-    s._$litPart$ = a = new E(t.insertBefore(O(), r), r, void 0, i ?? {});
+    s._$litPart$ = a = new E(e.insertBefore(O(), r), r, void 0, i ?? {});
   }
-  return a._$AI(e), a;
+  return a._$AI(t), a;
 };
-const Y = globalThis;
+const tt = globalThis;
 class D extends S {
   constructor() {
     super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
   }
   createRenderRoot() {
-    const t = super.createRenderRoot();
-    return this.renderOptions.renderBefore ??= t.firstChild, t;
+    const e = super.createRenderRoot();
+    return this.renderOptions.renderBefore ??= e.firstChild, e;
   }
-  update(t) {
+  update(e) {
     const i = this.render();
-    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(t), this._$Do = Vt(i, this.renderRoot, this.renderOptions);
+    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = Gt(i, this.renderRoot, this.renderOptions);
   }
   connectedCallback() {
     super.connectedCallback(), this._$Do?.setConnected(!0);
@@ -492,26 +492,26 @@ class D extends S {
     super.disconnectedCallback(), this._$Do?.setConnected(!1);
   }
   render() {
-    return A;
+    return j;
   }
 }
-D._$litElement$ = !0, D.finalized = !0, Y.litElementHydrateSupport?.({ LitElement: D });
-const Jt = Y.litElementPolyfillSupport;
+D._$litElement$ = !0, D.finalized = !0, tt.litElementHydrateSupport?.({ LitElement: D });
+const Jt = tt.litElementPolyfillSupport;
 Jt?.({ LitElement: D });
-(Y.litElementVersions ??= []).push("4.2.2");
-const m = (e) => Array.isArray(e) ? e : [], M = (e) => typeof e == "object" && e && "numerator" in e ? Number(e.numerator) / Number(e.denominator) : Number(e);
-function T(e) {
-  const [t, i = ""] = e.replace(",", ".").split(".");
-  if (!/^-?\d+(?:[.,]\d{1,2})?$/.test(e)) throw Error("Invalid currency amount");
-  return Number(t + i.padEnd(2, "0"));
+(tt.litElementVersions ??= []).push("4.2.2");
+const m = (t) => Array.isArray(t) ? t : [], M = (t) => typeof t == "object" && t && "numerator" in t ? Number(t.numerator) / Number(t.denominator) : Number(t);
+function T(t) {
+  const [e, i = ""] = t.replace(",", ".").split(".");
+  if (!/^-?\d+(?:[.,]\d{1,2})?$/.test(t)) throw Error("Invalid currency amount");
+  return Number(e + i.padEnd(2, "0"));
 }
-function gt(e) {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: e }).format(/* @__PURE__ */ new Date());
+function ft(t) {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: t }).format(/* @__PURE__ */ new Date());
 }
-function Gt(e, t) {
-  const i = String(e ?? "");
+function Xt(t, e) {
+  const i = String(t ?? "");
   return /^\d{4}-\d\d-\d\d/.test(i) ? /[Zz]$|[+-]\d\d:?\d\d$/.test(i) && Number.isFinite(Date.parse(i)) ? new Intl.DateTimeFormat("pl-PL", {
-    timeZone: t,
+    timeZone: e,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -519,17 +519,19 @@ function Gt(e, t) {
     minute: "2-digit"
   }).format(new Date(i)) : i.slice(0, 10).split("-").reverse().join(".") + (i.length > 10 ? " " + i.slice(11, 16) : "") : i || "—";
 }
-function $(e) {
+function $(t) {
   return {
     lidl_plus: "Lidl Plus",
     biedronka: "Biedronka",
     rossmann: "Rossmann",
     dm: "dm",
+    action: "Action",
+    zabka: "Żabka",
     kaufland: "Kaufland",
     manual: "Zakupy ręczne"
-  }[String(e)] ?? String(e ?? "—");
+  }[String(t)] ?? String(t ?? "—");
 }
-const Xt = {
+const Yt = {
   overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   receipts: "M5 3h14v18l-3-2-4 2-4-2-3 2z M9 8h6 M9 12h6",
   products: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M8 5l9 5",
@@ -540,7 +542,7 @@ const Xt = {
   reload: "M20 5v6h-6 M20 11a8 8 0 1 0-1 6",
   search: "M17 17l5 5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0",
   wallet: "M20 7H4V5l13-3v5 M4 7v13h16V7 M20 12h-6v4h6"
-}, H = (e) => n`<svg
+}, W = (t) => n`<svg
     width="19"
     height="19"
     viewBox="0 0 24 24"
@@ -551,8 +553,8 @@ const Xt = {
     stroke-linejoin="round"
     aria-hidden="true"
   >
-    <path d=${Xt[e]} />
-  </svg>`, zt = [
+    <path d=${Yt[t]} />
+  </svg>`, St = [
   "accounts",
   "categories",
   "mapping",
@@ -563,157 +565,211 @@ const Xt = {
   "intelligence",
   "database",
   "diagnostics"
-], Yt = ["overview", "receipts", "products", "analytics", "coupons", "shopping", "settings"], te = {
+], te = ["overview", "receipts", "products", "analytics", "coupons", "shopping", "settings"], ee = {
   categories: "catalog",
   mapping: "mappings",
   settings: "rules",
   product_detail: "product"
 };
-function tt(e) {
-  return zt.includes(e) ? "settings" : ["product_detail", "prices"].includes(e) ? "products" : e === "loyalty" ? "coupons" : ["predictions", "suggestions", "shopping_items"].includes(e) ? "shopping" : e;
+function et(t) {
+  return St.includes(t) ? "settings" : ["product_detail", "prices"].includes(t) ? "products" : t === "loyalty" ? "coupons" : ["predictions", "suggestions", "shopping_items"].includes(t) ? "shopping" : t;
 }
-function St(e, t, i = !1) {
-  const s = i ? { settings: "accounts", shopping: "suggestions" }[t] ?? t : t;
+function jt(t, e, i = !1) {
+  const s = i ? { settings: "accounts", shopping: "suggestions" }[e] ?? e : e;
   return n`<button
-    aria-current=${(i ? tt(e.view) : e.view) === t ? "page" : "false"}
-    @click=${() => e.navigate(s)}
+    aria-current=${(i ? et(t.view) : t.view) === e ? "page" : "false"}
+    @click=${() => t.navigate(s)}
   >
-    ${i ? H(t) : l}${e.t(i ? t : te[t] ?? t)}
+    ${i ? W(e) : l}${t.t(i ? e : ee[e] ?? e)}
   </button>`;
 }
-function ee(e) {
-  const t = {
+function ie(t) {
+  const e = {
     products: ["products", "prices"],
-    settings: zt,
+    settings: St,
     coupons: ["coupons", "loyalty"],
     shopping: ["suggestions", "shopping_items", "predictions"]
-  }[tt(e.view)];
-  return t ? n`<div class="sub">${t.map((i) => St(e, i))}</div>` : l;
+  }[et(t.view)];
+  return e ? n`<div class="sub">${e.map((i) => jt(t, i))}</div>` : l;
 }
-function ie(e) {
-  const t = (e.directory.accounts ?? []).filter((i) => i.retailer !== "manual");
+function Q(t, e) {
+  return e.map((i) => {
+    const s = i.price, a = typeof s == "object" ? s?.amount ?? s?.value : s, r = i.image ?? (Array.isArray(i.images) ? i.images[0] : null);
+    return n`<div class="row">
+      ${typeof r == "string" && /^https:\/\/([a-z0-9-]+\.)*action\.(com|eu)\//i.test(r) ? n`<a href=${r} target="_blank" rel="noopener noreferrer">${t.t("catalog_image")} ↗</a>` : l}
+      <span>${i.name ?? i.title ?? i.code}<small>${typeof i.category == "string" ? i.category : ""}</small></span>
+      <b>${a ?? "—"} ${s?.currency ?? i.currency ?? ""}</b></div>`;
+  });
+}
+function se(t, e, i) {
+  const s = String(e.id);
+  if (e.retailer === "action") {
+    const a = e.weekly ?? {};
+    return n`<small>${t.t("action_login")}</small>
+      <form @submit=${async (r) => {
+      const o = t.formData(r).external, c = await t.edit("action_search", { account: s, external: o }, !1);
+      c && (t.inbox = { ...t.inbox, [s]: m(c.products) });
+    }}>
+        <input name="external" required maxlength="191" aria-label=${t.t("action_search")}>
+        <button ?disabled=${i}>${t.t("action_search")}</button>
+      </form>
+      ${s in t.inbox ? n`<h4>${t.t("catalog_price")}</h4>${Q(t, t.inbox[s])}` : l}
+      ${["current", "upcoming"].map((r) => m(a[r]).length ? n`
+        <details><summary>${t.t("week_" + r)} · ${t.date(a.stamp)}</summary>
+        ${Q(t, m(a[r]))}</details>` : l)}`;
+  }
+  return n`${"gift" in e ? n`
+    <p>${t.t("reward_settings")}</p>
+    <button ?disabled=${i} @click=${() => t.edit("gift_status", { account: s })}>${t.t("gift_status")}</button>
+    <form @submit=${(a) => {
+    const r = t.formData(a).external;
+    t.edit("scratch_status", r ? { account: s, external: r } : { account: s });
+  }}>
+      <input name="external" maxlength="191" placeholder=${t.t("lottery_id")} aria-label=${t.t("lottery_id")}>
+      <button ?disabled=${i}>${t.t("scratch_status")}</button>
+    </form>
+    ${["gift", "scratch"].map((a) => m(e[a]).map((r) => {
+    const o = a === "gift" ? "open_gift" : "reveal_scratch";
+    return n`<p>${t.t(a)} · ${r.id} ${r.blocked ? t.t(String(r.blocked)) : n`
+        <button ?disabled=${i || m(e.actions).some((c) => c.kind === a && ["pending", "confirmed"].includes(String(c.state)) && c.external === r.id)}
+          @click=${() => t.edit(o, { account: s, external: r.id })}>${t.t(o)}</button>`}</p>`;
+  }))}` : l}
+    ${m(e.actions).map((a) => n`<small>${t.t(String(a.kind))} · ${t.t(a.state === "pending" ? "pending_confirmation" : String(a.state))}
+      ${a.state === "blocked" ? t.t(String(a.decision)) : t.date(a.confirmed ?? a.requested)}</small>`)}`;
+}
+function ae(t) {
+  const e = (t.directory.accounts ?? []).filter((i) => i.retailer !== "manual");
   return n`<div class="cards">
-      ${t.map((i) => {
-    const s = i.sync ?? {}, a = s.last_error, r = e.syncing === i.id || i.busy, o = Date.parse(String(s.retry_deadline)) > Date.now();
+      ${e.map((i) => {
+    const s = i.sync ?? {}, a = s.last_error, r = t.syncing === i.id || i.busy, o = Date.parse(String(s.retry_deadline)) > Date.now();
     return n`<section>
           <div class="line">
             <h3>${i.name}</h3>
-            <b>${e.t(r ? "syncing" : i.enabled ? String(s.status ?? "pending") : "paused")}</b>
+            <b>${t.t(r ? "syncing" : i.enabled ? String(s.status ?? "pending") : "paused")}</b>
           </div>
           ${Object.entries(i.jobs ?? {}).map(([c, d]) => {
       const u = d;
-      return n`<p>${e.t("job_" + c)} · ${e.t(String(u.status ?? "pending"))} ${u.count ?? ""} ${u.expected != null ? "/ " + u.expected : ""} ${u.auth ? e.t(String(u.auth)) : ""}</p>`;
+      return n`<p>${t.t("job_" + c)} · ${t.t(String(u.status ?? "pending"))} ${u.count ?? ""} ${u.expected != null ? "/ " + u.expected : ""} ${u.auth ? t.t(String(u.auth)) : ""}</p>`;
     })}
-          ${i.retailer === "dm" ? n`<small>${e.t("dm_login")}</small>` : l}
-          ${["lidl_plus", "biedronka"].includes(String(i.retailer)) ? n`<small>${e.t("portal_login")}</small>` : l}
+          ${se(t, i, !!r || !i.enabled || o || t.busy)}
+          ${i.retailer === "dm" ? n`<small>${t.t("dm_login")}</small>` : l}
+          ${["lidl_plus", "biedronka"].includes(String(i.retailer)) ? n`<small>${t.t("portal_login")}</small>` : l}
           ${Object.entries(s.features ?? {}).map(([c, d]) => {
       const u = d;
       return n`<div class="row">
-              <span>${e.t(c === "history" ? "job_history" : c)}<small>${e.t("last_success")} · ${e.date(u.last_success)}</small></span
-              >${e.t(String(u.status))}
+              <span>${t.t(c === "history" ? "job_history" : c)}<small>${t.t("last_success")} · ${t.date(u.last_success)}</small></span
+              >${t.t(String(u.status))}
             </div>`;
     })}
           ${a ? n`<p>
-                ${e.t("sync_issue")} · ${e.t(String(a.category))} · ${e.t(String(a.stage))} · ${a.code}
+                ${t.t("sync_issue")} · ${t.t(String(a.category))} · ${t.t(String(a.stage))} · ${a.code}
                 · ${a.exception} · ${a.duration_ms} ms
               </p>` : l}
           ${o ? n`<p>
-                ${e.t(String(s.retry_reason))} · ${e.t("retry_at")} ${e.date(s.retry_deadline)}
+                ${t.t(String(s.retry_reason))} · ${t.t("retry_at")} ${t.date(s.retry_deadline)}
               </p>` : l}
           <button
             class="primary"
-            ?disabled=${!!e.syncing || !!r || !i.enabled || o}
-            @click=${() => e.syncAccount(String(i.id))}
+            ?disabled=${!!t.syncing || !!r || !i.enabled || o}
+            @click=${() => t.syncAccount(String(i.id))}
           >
-            ${e.t("synchronize")}
+            ${t.t("synchronize")}
           </button>
-          <button ?disabled=${!!r || !i.enabled || o} @click=${() => e.edit("history", { account: i.id })}>${e.t("job_history")}</button>
-          ${i.retailer === "lidl_plus" ? n`<button ?disabled=${!!r || !i.enabled} @click=${() => e.edit("repair", { account: i.id })}>${e.t("job_repair")}</button>` : l}
-          ${r ? n`<button @click=${() => e.edit("pause_history", { account: i.id })}>${e.t("pause_history")}</button>` : l}
+          <button ?disabled=${!!r || !i.enabled || o} @click=${() => t.edit("history", { account: i.id })}>${t.t("job_history")}</button>
+          ${i.retailer === "lidl_plus" ? n`<button ?disabled=${!!r || !i.enabled} @click=${() => t.edit("repair", { account: i.id })}>${t.t("job_repair")}</button>` : l}
+          ${r ? n`<button @click=${() => t.edit("pause_history", { account: i.id })}>${t.t("pause_history")}</button>` : l}
           ${i.retailer === "biedronka" ? n`<button @click=${async () => {
-      const c = await e.edit("inbox", { account: i.id }, !1);
-      e.inbox = { ...e.inbox, [String(i.id)]: m(c) };
-    }}>${e.t("inbox")}</button>
-          ${(e.inbox[String(i.id)] ?? []).map((c) => n`<p><b>${c.title}</b> ${c.message}</p>`)}` : l}
+      const c = await t.edit("inbox", { account: i.id }, !1);
+      t.inbox = { ...t.inbox, [String(i.id)]: m(c) };
+    }}>${t.t("inbox")}</button>
+          ${(t.inbox[String(i.id)] ?? []).map((c) => n`<p><b>${c.title}</b> ${c.message}</p>`)}` : l}
         </section>`;
   })}
     </div>
     <a style="color:var(--link)" href="/config/integrations/integration/basketiq"
-      >${e.t("settings_ha")} →</a
+      >${t.t("settings_ha")} →</a
     >`;
 }
-function se(e, t) {
-  const i = e.directory.accounts?.find((s) => s.id === e.account);
-  return t.length ? [...new Set(t.map((s) => String(s.status)))].map(
-    (s) => n`<h3>${$(i?.retailer)} · ${e.t(s)}</h3>
+function ne(t, e) {
+  const i = t.directory.accounts?.find((s) => s.id === t.account);
+  return e.length ? [...new Set(e.map((s) => String(s.status)))].map(
+    (s) => n`<h3>${$(i?.retailer)} · ${t.t(s)}</h3>
             <div class="cards">
-              ${t.filter((a) => a.status === s).map((a) => {
-      const r = a.free === !0 && (!a.end || Date.parse(String(a.end)) > Date.now()) && (!a.start || Date.parse(String(a.start)) <= Date.now()) && s === "available" && i?.enabled && i.activation && a.external !== "*";
+              ${e.filter((a) => a.status === s).map((a) => {
+      const r = a.metadata ?? {}, o = a.free === !0 && (!a.end || Date.parse(String(a.end)) > Date.now()) && (!a.start || Date.parse(String(a.start)) <= Date.now()) && s === "available" && i?.enabled && i.activation && a.external !== "*";
       return n`<section>
-                    <small>${e.t(String(a.kind))} · ${i?.name}</small>
+                    <small>${t.t(String(a.kind))} · ${i?.name}</small>
                     <h3>${a.title || "—"}</h3>
-                    <p>${e.t("end")} · ${e.date(a.end)}</p>
-                    ${r ? n`<small>${e.t("eligible")}</small
+                    <p>${t.t("end")} · ${t.date(a.end)}</p>
+                    ${r.description ? n`<p>${r.description}</p>` : l}
+                    ${r.points != null ? n`<p>${t.t("points")} · ${r.points}</p>` : l}
+                    ${r.blocked ? n`<small>${t.t(String(r.blocked))}</small>` : s === "available" && r.verified_zero !== !0 ? n`<small>${t.t("unknown_cost")}</small>` : l}
+                    ${i?.retailer === "rossmann" ? n`<button @click=${() => t.edit("coupon_products", { account: t.account, external: a.external })}>${t.t("coupon_products")}</button>` : l}
+                    ${Array.isArray(a.products) && a.products.length ? n`<small>${a.products.join(", ")}</small>` : l}
+                    ${o ? n`<small>${r.verified_zero === !0 ? t.t("eligible") : t.t("verify_free")}</small
                           ><button
                             class="primary"
-                            ?disabled=${e.busy}
-                            @click=${() => e.action("activate", { account: e.account, external: a.external })}
+                            ?disabled=${t.busy}
+                            @click=${() => t.action("activate", { account: t.account, external: a.external })}
                           >
-                            ${e.t("activate")}
-                          </button>` : n`<small>${e.t(s === "available" ? "unavailable" : s)}</small>`}
+                            ${t.t(r.verified_zero === !0 ? "activate" : "activate_if_free")}
+                          </button>` : n`<small>${t.t(s === "available" ? "unavailable" : s)}</small>`}
                     <button
                       class="link"
                       @click=${() => {
-        e.editor = a, e.updateComplete.then(
-          () => e.renderRoot.querySelector("#coupon")?.showModal()
+        t.editor = a, t.updateComplete.then(
+          () => t.renderRoot.querySelector("#coupon")?.showModal()
         );
       }}
                     >
-                      ${e.t("coupon_link")}
+                      ${t.t("coupon_link")}
                     </button>
                   </section>`;
     })}
             </div>`
-  ) : n`<p>${e.t("empty")}</p>`;
+  ) : n`<p>${t.t("empty")}</p>`;
 }
-function ae(e, t) {
-  const i = (a) => e.value(a, "amount", String(t.currency ?? ""));
+function re(t, e) {
+  const i = (a) => t.value(a, "amount", String(e.currency ?? ""));
   return n`<div class="table responsive">
     <table>
       <thead>
         <tr>
-          ${["name", "quantity", "recorded", "per_unit", "allocated", "paid", "refund"].map((a) => n`<th>${e.t(a)}</th>`)}
+          ${["name", "quantity", "recorded", "per_unit", "allocated", "paid", "refund"].map((a) => n`<th>${t.t(a)}</th>`)}
           <th></th>
         </tr>
       </thead>
       <tbody>
-        ${m(t.items).map(
+        ${m(e.items).map(
     (a) => n`<tr>
               <td>
-                <button class="link" @click=${() => e.openProduct({ ...a, retailer: t.retailer })}>
+                <button class="link" @click=${() => t.openProduct({ ...a, retailer: e.retailer })}>
                   ${a.canonical_name ?? a.name}</button
                 >${a.canonical_name ? n`<small>${a.name}</small>` : l}
               </td>
-              <td data-label=${e.t("quantity")}>
-                ${e.value(a.quantity, "quantity")}
-                ${a.unit === "piece" ? e.t("pcs") : e.t(String(a.unit ?? ""))}
+              <td data-label=${t.t("quantity")}>
+                ${t.value(a.quantity, "quantity")}
+                ${a.unit === "piece" ? t.t("pcs") : t.t(String(a.unit ?? ""))}
               </td>
-              <td data-label=${e.t("price")}>${i(a.price)}</td>
-              <td data-label=${e.t("per_unit")}>${i(a.effective_price)}</td>
-              <td data-label=${e.t("allocated")}>${i(a.allocated)}</td>
-              <td data-label=${e.t("paid")}>
+              <td data-label=${t.t("price")}>${i(a.price)}
+                ${a.regular_price != null ? n`<small>${t.t("regular_price")} · ${i(a.regular_price)}</small>` : l}
+                ${a.catalog ? n`<small>${t.t("catalog_price")} · ${t.date(a.catalog.stamp)}</small>${Q(t, [a.catalog])}` : l}
+              </td>
+              <td data-label=${t.t("per_unit")}>${i(a.effective_price)}</td>
+              <td data-label=${t.t("allocated")}>${i(a.allocated)}</td>
+              <td data-label=${t.t("paid")}>
                 <b>${i("paid" in a ? a.paid : a.net ?? a.total)}</b>
               </td>
-              <td>${a.refund ? e.t("refund") : ""}</td>
+              <td>${a.refund ? t.t("refund") : ""}</td>
               <td>
-                <button class="link" @click=${() => e.assign(a)}>${e.t("mapping")}</button
+                <button class="link" @click=${() => t.assign(a)}>${t.t("mapping")}</button
                 ><button
                   class="link"
                   @click=${() => {
-      e.editor = a, e.effective = null;
+      t.editor = a, t.effective = null;
     }}
                 >
-                  ${e.t("effective_rule")}
+                  ${t.t("effective_rule")}
                 </button>
               </td>
             </tr>`
@@ -722,117 +778,117 @@ function ae(e, t) {
     </table>
   </div>`;
 }
-function At(e, t) {
+function At(t, e) {
   return n`<div class="sub">
       ${["recent_products", "frequent", "impact", "increase", "decrease"].map((i, s) => {
     const a = ["newest", "frequent", "highest", "increase", "decrease"][s];
     return n`<button
-          aria-current=${e.sort === a ? "page" : "false"}
-          @click=${() => e.navigate(s > 2 ? "prices" : "products", e.filters, a)}
+          aria-current=${t.sort === a ? "page" : "false"}
+          @click=${() => t.navigate(s > 2 ? "prices" : "products", t.filters, a)}
         >
-          ${e.t(i)}
+          ${t.t(i)}
         </button>`;
   })}
     </div>
-    ${t.length ? n`<section>
-          ${t.map(
+    ${e.length ? n`<section>
+          ${e.map(
     (i) => n`<div class="row item-row">
                 ${String(i.image ?? "").startsWith("data:image/") ? n`<img width="42" height="42" alt="" src=${i.image} />` : l}<span
-                  ><button class="link" @click=${() => e.openProduct(i)}>
+                  ><button class="link" @click=${() => t.openProduct(i)}>
                     ${i.canonical_name || i.name}
                   </button>
                   <small
-                    >${$(i.retailer)} · ${e.date(i.last_purchase ?? i.last_observed)}
+                    >${$(i.retailer)} · ${t.date(i.last_purchase ?? i.last_observed)}
                     ${i.canonical_name ? " · " + i.name : ""}</small
                   ></span
                 >
                 <span>${i.visits ?? i.occurrences ?? i.observations} ×</span>
                 <strong
-                  >${"amount" in i ? e.value(i.amount, "amount", String(i.currency ?? "")) : e.value(i.change_percent) + "%"}</strong
+                  >${"amount" in i ? t.value(i.amount, "amount", String(i.currency ?? "")) : t.value(i.change_percent) + "%"}</strong
                 >
-                <button @click=${() => e.assign(i)}>${e.t("mapping")}</button>
+                <button @click=${() => t.assign(i)}>${t.t("mapping")}</button>
               </div>`
   )}
-        </section>` : n`<p>${e.t("empty")}</p>`}`;
+        </section>` : n`<p>${t.t("empty")}</p>`}`;
 }
-function ne(e, t) {
-  return t.length ? n`<section class="shop">
-    ${t.map((i) => {
+function oe(t, e) {
+  return e.length ? n`<section class="shop">
+    ${e.map((i) => {
     const s = ["pending", "accepted", "snoozed"].includes(String(i.status)), a = String(i.id), r = m(i.coupons);
     return n`<div class="row">
         ${s ? n`<input
               type="checkbox"
-              aria-label=${e.t("selected") + " " + i.name}
-              .checked=${e.checked.has(a)}
+              aria-label=${t.t("selected") + " " + i.name}
+              .checked=${t.checked.has(a)}
               @change=${(o) => {
-      const c = new Set(e.checked);
-      o.target.checked ? c.add(a) : c.delete(a), e.checked = c;
+      const c = new Set(t.checked);
+      o.target.checked ? c.add(a) : c.delete(a), t.checked = c;
     }}
             />` : l}
         <span
-          ><b>${i.name}</b> · ${e.value(i.quantity, "quantity")} ${e.value(i.unit, "unit")}
-          <small>${e.t("predicted")} · ${e.date(i.predicted)}</small>
-          ${r.length ? n`<small>${e.t("coupons")} · ${r.map((o) => o.title).join(", ")}</small>` : l}</span
+          ><b>${i.name}</b> · ${t.value(i.quantity, "quantity")} ${t.value(i.unit, "unit")}
+          <small>${t.t("predicted")} · ${t.date(i.predicted)}</small>
+          ${r.length ? n`<small>${t.t("coupons")} · ${r.map((o) => o.title).join(", ")}</small>` : l}</span
         >
         <span
-          >${e.t(String(i.status))}<small
-            >${i.destination ? e.value(i.destination, "current_list") : l}
-            ${i.write_status ? e.value(i.write_status, "write_status") : l}
-            ${i.confidence ? n`${e.t("confidence")} · ${e.value(i.confidence, "confidence")}` : l}</small
+          >${t.t(String(i.status))}<small
+            >${i.destination ? t.value(i.destination, "current_list") : l}
+            ${i.write_status ? t.value(i.write_status, "write_status") : l}
+            ${i.confidence ? n`${t.t("confidence")} · ${t.value(i.confidence, "confidence")}` : l}</small
           ></span
         >
-        ${i.equivalent ? n`<button class="link" @click=${() => e.navigate("prices", { equivalent: i.equivalent })}>
-              ${e.t("prices")}
+        ${i.equivalent ? n`<button class="link" @click=${() => t.navigate("prices", { equivalent: i.equivalent })}>
+              ${t.t("prices")}
             </button>` : l}
         <button
           @click=${() => {
-      e.editor = i, e.updateComplete.then(
-        () => e.renderRoot.querySelector("#suggestion")?.showModal()
+      t.editor = i, t.updateComplete.then(
+        () => t.renderRoot.querySelector("#suggestion")?.showModal()
       );
     }}
         >
-          ${e.t(s ? "edit" : "details")}
+          ${t.t(s ? "edit" : "details")}
         </button>
       </div>`;
   })}
-  </section>` : n`<section>${e.t("no_suggestions")}</section>`;
+  </section>` : n`<section>${t.t("no_suggestions")}</section>`;
 }
-function re(e, t) {
+function ce(t, e) {
   return n`<div class="actions">
-      <button @click=${() => e.navigate("lists")}>${e.t("advanced")}</button
+      <button @click=${() => t.navigate("lists")}>${t.t("advanced")}</button
       ><button class="primary" @click=${() => {
-    e.edit("generate", {});
-  }}>${e.t("generate")}</button>
+    t.edit("generate", {});
+  }}>${t.t("generate")}</button>
     </div>
-    ${ne(e, t)}
-    ${e.checked.size ? n`<form
+    ${oe(t, e)}
+    ${t.checked.size ? n`<form
           @submit=${(i) => {
-    const { status: s } = e.formData(i);
-    e.edit("suggestions", { keys: [...e.checked], status: s });
+    const { status: s } = t.formData(i);
+    t.edit("suggestions", { keys: [...t.checked], status: s });
   }}
         >
-          ${e.select("status", e.choices(["accepted", "rejected", "added"]), "accepted", !1)}
-          <button class="primary">${e.t("bulk_shopping")} (${e.checked.size})</button>
+          ${t.select("status", t.choices(["accepted", "rejected", "added"]), "accepted", !1)}
+          <button class="primary">${t.t("bulk_shopping")} (${t.checked.size})</button>
         </form>` : l}
-    ${e.editor ? n`<dialog id="suggestion" @close=${() => e.editor = null}>
+    ${t.editor ? n`<dialog id="suggestion" @close=${() => t.editor = null}>
           <div class="line">
-            <h3>${e.editor.name}</h3>
-            <button @click=${() => e.editor = null}>${e.t("close")}</button>
+            <h3>${t.editor.name}</h3>
+            <button @click=${() => t.editor = null}>${t.t("close")}</button>
           </div>
           <p>
-            ${e.value(e.editor.status, "status")} · ${e.value(e.editor.quantity, "quantity")}
-            ${e.value(e.editor.unit, "unit")}
+            ${t.value(t.editor.status, "status")} · ${t.value(t.editor.quantity, "quantity")}
+            ${t.value(t.editor.unit, "unit")}
           </p>
-          ${e.editor?.equivalent ? n`<button @click=${() => e.navigate("prices", { equivalent: e.editor?.equivalent })}>
-                ${e.t("show_prices")}
+          ${t.editor?.equivalent ? n`<button @click=${() => t.navigate("prices", { equivalent: t.editor?.equivalent })}>
+                ${t.t("show_prices")}
               </button>` : l}
-          ${e.editor?.coupons ? n`<h3>${e.t("applicable_coupons")}</h3>
-                ${e.table(e.editor.coupons, ["title", "retailer", "status", "start", "end"])}` : l}
-          ${e.editor && ["pending", "accepted", "snoozed"].includes(String(e.editor.status)) ? n` <form
+          ${t.editor?.coupons ? n`<h3>${t.t("applicable_coupons")}</h3>
+                ${t.table(t.editor.coupons, ["title", "retailer", "status", "start", "end"])}` : l}
+          ${t.editor && ["pending", "accepted", "snoozed"].includes(String(t.editor.status)) ? n` <form
                 @submit=${(i) => {
-    const s = e.formData(i);
-    e.edit("suggestions", {
-      keys: [e.editor?.id],
+    const s = t.formData(i);
+    t.edit("suggestions", {
+      keys: [t.editor?.id],
       name: s.name,
       quantity: s.quantity.replace(",", "."),
       status: s.status,
@@ -842,68 +898,68 @@ function re(e, t) {
   }}
               >
                 <label
-                  >${e.t("name")}<input name="name" required maxlength="191" .value=${String(e.editor.name)}
+                  >${t.t("name")}<input name="name" required maxlength="191" .value=${String(t.editor.name)}
                 /></label>
                 <label
-                  >${e.t("quantity")}<input name="quantity" required .value=${String(e.editor.quantity)}
+                  >${t.t("quantity")}<input name="quantity" required .value=${String(t.editor.quantity)}
                 /></label>
-                ${e.select("status", e.choices(["added", "accepted", "rejected", "snoozed"]), "added", !1)}
-                ${e.select("todo_destination", e.todoChoices(), "", !0, "default")}
-                <label>${e.t("snoozed")}<input name="snooze" type="date" /></label>
-                <button class="primary">${e.t("save")}</button>
+                ${t.select("status", t.choices(["added", "accepted", "rejected", "snoozed"]), "added", !1)}
+                ${t.select("todo_destination", t.todoChoices(), "", !0, "default")}
+                <label>${t.t("snoozed")}<input name="snooze" type="date" /></label>
+                <button class="primary">${t.t("save")}</button>
               </form>` : l}
-        ${e.error ? n`<p class="error" role="alert">${e.t("failed")}</p>` : l}</dialog>` : l}`;
+        ${t.error ? n`<p class="error" role="alert">${t.t("failed")}</p>` : l}</dialog>` : l}`;
 }
-function oe(e, t) {
-  const i = (e.directory.accounts ?? []).filter(
+function le(t, e) {
+  const i = (t.directory.accounts ?? []).filter(
     (s) => s.retailer === "biedronka" && s.enabled !== !1
   );
-  return n` ${i.length ? n`<details ?open=${!!e.priceBarcode}>
-          <summary>${e.t("current_price")}</summary>
+  return n` ${i.length ? n`<details ?open=${!!t.priceBarcode}>
+          <summary>${t.t("current_price")}</summary>
           <form
             @submit=${async (s) => {
-    const a = await e.edit("product_search", e.formData(s), !1);
-    e.priceProducts = a ?? [];
+    const a = await t.edit("product_search", t.formData(s), !1);
+    t.priceProducts = a ?? [];
   }}
           >
-            ${e.select("account", i, "", !1)}
-            <label>${e.t("search")}<input name="query" maxlength="191" required /></label>
-            <button>${e.t("product_search")}</button>
+            ${t.select("account", i, "", !1)}
+            <label>${t.t("search")}<input name="query" maxlength="191" required /></label>
+            <button>${t.t("product_search")}</button>
           </form>
-          ${e.table(e.priceProducts, ["name", "ean", "retailer_code"], {
+          ${t.table(t.priceProducts, ["name", "ean", "retailer_code"], {
     action: "current_price",
     run: (s) => {
-      s.ean && (e.priceBarcode = String(s.ean));
+      s.ean && (t.priceBarcode = String(s.ean));
     }
   })}
           <form
             @submit=${async (s) => {
-    e.priceResult = await e.edit("current_price", e.formData(s), !1) ?? null;
+    t.priceResult = await t.edit("current_price", t.formData(s), !1) ?? null;
   }}
           >
-            ${e.select("account", i, "", !1)}
-            <label>${e.t("store_name")}<input name="store" required maxlength="24" /></label>
+            ${t.select("account", i, "", !1)}
+            <label>${t.t("store_name")}<input name="store" required maxlength="24" /></label>
             <label
-              >${e.t("ean")}<input
+              >${t.t("ean")}<input
                 name="ean"
-                .value=${e.priceBarcode}
+                .value=${t.priceBarcode}
                 required
                 inputmode="numeric"
                 pattern="[0-9]{8,14}"
             /></label>
-            <button>${e.t("current_price")}</button>
+            <button>${t.t("current_price")}</button>
           </form>
-          ${e.priceResult ? e.table(
-    [e.priceResult],
+          ${t.priceResult ? t.table(
+    [t.priceResult],
     ["store", "observed", "currency", "current", "regular", "promotional", "available"],
     { money: !0, run: () => {
     } }
   ) : l}
         </details>` : l}
-    ${["increase", "decrease"].includes(e.sort) ? At(e, t) : l}
-    <h3>${e.t("historical_prices")}</h3>
-    ${e.table(
-    t,
+    ${["increase", "decrease"].includes(t.sort) ? At(t, e) : l}
+    <h3>${t.t("historical_prices")}</h3>
+    ${t.table(
+    e,
     [
       "name",
       "retailer",
@@ -922,19 +978,19 @@ function oe(e, t) {
       money: !0,
       action: "history_price",
       run: (s) => {
-        e.editor = s;
+        t.editor = s;
       }
     }
   )}
-    ${e.editor?.history ? e.table(
-    e.editor.history.map((s) => ({ ...s, currency: e.editor?.currency })),
+    ${t.editor?.history ? t.table(
+    t.editor.history.map((s) => ({ ...s, currency: t.editor?.currency })),
     ["date", "price"],
     { money: !0, run: () => {
     } }
   ) : l}
-    <h3>${e.t("shrinkflation")}</h3>
-    ${e.shrinkage.length ? e.table(
-    e.shrinkage,
+    <h3>${t.t("shrinkflation")}</h3>
+    ${t.shrinkage.length ? t.table(
+    t.shrinkage,
     [
       "name",
       "status",
@@ -951,28 +1007,28 @@ function oe(e, t) {
       money: !0,
       action: "confirm_package",
       run: (s) => {
-        e.editor = s;
+        t.editor = s;
       }
     }
-  ) : n`<p>${e.t("insufficient_evidence")}</p>`}
-    ${e.editor?.old_size ? n`<form
+  ) : n`<p>${t.t("insufficient_evidence")}</p>`}
+    ${t.editor?.old_size ? n`<form
           @submit=${(s) => {
-    const { confirmed: a } = e.formData(s);
-    e.edit("confirm_shrinkflation", {
-      key: e.editor?.id,
+    const { confirmed: a } = t.formData(s);
+    t.edit("confirm_shrinkflation", {
+      key: t.editor?.id,
       confirmed: a === "on",
-      filters: e.filters
+      filters: t.filters
     });
   }}
         >
           <label
-            ><input type="checkbox" name="confirmed" .checked=${e.editor.status === "confirmed_reduction"} />
-            ${e.t("confirm_replacement")}</label
-          ><button>${e.t("save")}</button>
+            ><input type="checkbox" name="confirmed" .checked=${t.editor.status === "confirmed_reduction"} />
+            ${t.t("confirm_replacement")}</label
+          ><button>${t.t("save")}</button>
         </form>` : l}
-    <h3>${e.t("price_index")}</h3>
-    <p>${e.t("index_note")}</p>
-    ${e.table(e.indexResult, [
+    <h3>${t.t("price_index")}</h3>
+    <p>${t.t("index_note")}</p>
+    ${t.table(t.indexResult, [
     "currency",
     "reference_start",
     "reference_end",
@@ -982,15 +1038,15 @@ function oe(e, t) {
     "comparable"
   ])}`;
 }
-const W = ["#159b79", "#4273ae", "#df983d", "#896bb6", "#86cfb2", "#bb6170"];
-function ft(e, t, i, s, a = "daily") {
-  const r = t.slice().reverse().filter((h) => h[s] != null);
-  if (!r.length) return e.t("empty");
-  const o = r.map((h) => Number(h[s])), c = Math.max(0, ...o) || 1, d = Math.min(0, ...o), u = (h) => 100 * (h - d) / (c - d), p = (h) => e.value(h, s, i);
+const H = ["#159b79", "#4273ae", "#df983d", "#896bb6", "#86cfb2", "#bb6170"];
+function yt(t, e, i, s, a = "daily") {
+  const r = e.slice().reverse().filter((h) => h[s] != null);
+  if (!r.length) return t.t("empty");
+  const o = r.map((h) => Number(h[s])), c = Math.max(0, ...o) || 1, d = Math.min(0, ...o), u = (h) => 100 * (h - d) / (c - d), p = (h) => t.value(h, s, i);
   return n`<section>
     <div class="line">
-      <h3>${e.t(s === "receipts" ? "frequency" : "trend")}</h3>
-      <small>${s === "receipts" ? e.t("receipts") : i} · ${e.t(a)}</small>
+      <h3>${t.t(s === "receipts" ? "frequency" : "trend")}</h3>
+      <small>${s === "receipts" ? t.t("receipts") : i} · ${t.t(a)}</small>
     </div>
     <div class="plot">
       <div class="axis">
@@ -1004,20 +1060,20 @@ function ft(e, t, i, s, a = "daily") {
       </div>
       <div class="bars">
         ${r.map((h, g) => {
-    const y = e.date(h.period) + " · " + p(h[s]);
+    const y = t.date(h.period) + " · " + p(h[s]);
     return n`<button
             aria-label=${y}
             title=${y}
-            @focus=${() => e.hint = y}
-            @blur=${() => e.hint = ""}
-            @mouseenter=${() => e.hint = y}
-            @mouseleave=${() => e.hint = ""}
+            @focus=${() => t.hint = y}
+            @blur=${() => t.hint = ""}
+            @mouseenter=${() => t.hint = y}
+            @mouseleave=${() => t.hint = ""}
             @click=${() => {
-      const f = new Date(String(h.period)), _ = new Date(f);
-      a === "weekly" && _.setUTCDate(_.getUTCDate() + 6), e.navigate("receipts", {
-        ...e.filters,
-        start: String(h.period) < String(e.filters.start) ? e.filters.start : h.period,
-        end: _.toISOString().slice(0, 10) > String(e.filters.end) ? e.filters.end : _.toISOString().slice(0, 10),
+      const f = new Date(String(h.period)), v = new Date(f);
+      a === "weekly" && v.setUTCDate(v.getUTCDate() + 6), t.navigate("receipts", {
+        ...t.filters,
+        start: String(h.period) < String(t.filters.start) ? t.filters.start : h.period,
+        end: v.toISOString().slice(0, 10) > String(t.filters.end) ? t.filters.end : v.toISOString().slice(0, 10),
         ...i ? { currency: i } : {}
       });
     }}
@@ -1028,73 +1084,73 @@ function ft(e, t, i, s, a = "daily") {
       u(o[g])
     )}%;margin:0;left:0;right:0;margin-inline:auto;background:${o[g] < 0 ? "#bb6170" : ""}"
             ></i>
-            ${g % Math.ceil(r.length / 5) === 0 ? n`<small>${e.date(h.period).slice(0, 5)}</small>` : l}
+            ${g % Math.ceil(r.length / 5) === 0 ? n`<small>${t.date(h.period).slice(0, 5)}</small>` : l}
           </button>`;
   })}
       </div>
     </div>
     <small style="min-height:18px;padding-top:8px"
-      >${e.hint || [e.date(r[0].period), e.date(r.at(-1)?.period)].join(" – ")}</small
+      >${t.hint || [t.date(r[0].period), t.date(r.at(-1)?.period)].join(" – ")}</small
     >
   </section>`;
 }
-function yt(e, t, i, s) {
-  const a = t.filter((d) => d.amount != null).slice(0, 6), r = a.reduce((d, u) => d + Math.max(0, Number(u.amount)), 0);
+function $t(t, e, i, s) {
+  const a = e.filter((d) => d.amount != null).slice(0, 6), r = a.reduce((d, u) => d + Math.max(0, Number(u.amount)), 0);
   let o = 0;
-  const c = (d) => s === "retailer" ? $(d.target) : e.lookup(s, d.target);
+  const c = (d) => s === "retailer" ? $(d.target) : t.lookup(s, d.target);
   return n`<section>
     <div class="line">
-      <h3>${e.t(s === "retailer" ? "stores" : "by_category")}${t.length > 6 ? " · Top 6" : ""}</h3>
+      <h3>${t.t(s === "retailer" ? "stores" : "by_category")}${e.length > 6 ? " · Top 6" : ""}</h3>
       <small>${i}</small>
     </div>
     <div class="breakdown">
       ${r && a.every((d) => Number(d.amount) >= 0) ? n`<svg viewBox="0 0 120 120" aria-hidden="true">
             ${a.map((d, u) => {
     const p = Number(d.amount) / r * 100, h = o;
-    return o += p, Q`<circle cx="60" cy="60" r="48" transform="rotate(-90 60 60)" fill="none" stroke=${W[u]} stroke-width="16" pathLength="100" stroke-dasharray="${p} ${100 - p}" stroke-dashoffset=${-h} />`;
+    return o += p, V`<circle cx="60" cy="60" r="48" transform="rotate(-90 60 60)" fill="none" stroke=${H[u]} stroke-width="16" pathLength="100" stroke-dasharray="${p} ${100 - p}" stroke-dashoffset=${-h} />`;
   })}
           </svg>` : l}
       <div class="legend">
         ${a.length ? a.map(
     (d, u) => n`<button
                   class="row"
-                  @click=${() => d.target ? e.navigate("receipts", {
-      ...e.filters,
+                  @click=${() => d.target ? t.navigate("receipts", {
+      ...t.filters,
       [s]: d.target,
       ...i ? { currency: i } : {}
-    }) : e.navigate("mapping", e.filters)}
+    }) : t.navigate("mapping", t.filters)}
                 >
-                  <span><i class="dot" style="background:${W[u]}"></i>${c(d)}</span
-                  ><strong>${e.value(d.amount, "amount", i)}</strong>
+                  <span><i class="dot" style="background:${H[u]}"></i>${c(d)}</span
+                  ><strong>${t.value(d.amount, "amount", i)}</strong>
                 </button>`
-  ) : e.t("empty")}
+  ) : t.t("empty")}
       </div>
     </div>
   </section>`;
 }
-function et(e, t, i = !1) {
+function it(t, e, i = !1) {
   const s = ["date", "store_name", "account", "entries", "known_savings", "total", "receipt"];
-  return t.length ? n`<div class="table responsive">
+  return e.length ? n`<div class="table responsive">
         <table>
           <thead>
             <tr>
-              ${s.map((a) => n`<th>${e.t(a)}</th>`)}
+              ${s.map((a) => n`<th>${t.t(a)}</th>`)}
             </tr>
           </thead>
           <tbody>
-            ${t.map(
-    (a) => n`<tr style="cursor:pointer" @click=${() => e.openReceipt(a)}>
+            ${e.map(
+    (a) => n`<tr style="cursor:pointer" @click=${() => t.openReceipt(a)}>
                   ${[
-      e.date(a.purchased),
+      t.date(a.purchased),
       n`<b>${$(a.retailer)}</b><small>${a.store_name}</small>`,
       a.account_name,
       a.item_count ?? "—",
-      e.value(a.savings, "savings", String(a.currency ?? "")),
-      n`<b>${e.value(a.total, "total", String(a.currency ?? ""))}</b>${a.complete ? l : n`<small class="error">${e.t("incomplete")}</small>`}`,
-      n`<button class="link">${e.t("receipt")}</button>`
+      t.value(a.savings, "savings", String(a.currency ?? "")),
+      n`<b>${t.value(a.total, "total", String(a.currency ?? ""))}</b>${a.complete ? l : n`<small class="error">${t.t("incomplete")}</small>`}`,
+      n`<button class="link">${t.t("receipt")}</button>`
     ].map(
       (r, o) => n`<td
-                        data-label=${i && o !== 3 && o !== 4 && o !== 5 || o === 6 ? "" : e.t(s[o])}
+                        data-label=${i && o !== 3 && o !== 4 && o !== 5 || o === 6 ? "" : t.t(s[o])}
                       >
                         ${r}
                       </td>`
@@ -1103,72 +1159,72 @@ function et(e, t, i = !1) {
   )}
           </tbody>
         </table>
-      </div>` : n`<p>${e.t("no_data")}</p>`;
+      </div>` : n`<p>${t.t("no_data")}</p>`;
 }
-function ce(e, t) {
-  const i = m(t.currency_totals), s = e.view === "analytics", a = e.extra.upcoming ?? {}, r = (o, c) => n`<div class="line">
-      <h3>${e.t(o)}</h3>
+function de(t, e) {
+  const i = m(e.currency_totals), s = t.view === "analytics", a = t.extra.upcoming ?? {}, r = (o, c) => n`<div class="line">
+      <h3>${t.t(o)}</h3>
       <button
         class="link"
-        @click=${() => e.navigate(
+        @click=${() => t.navigate(
     c,
-    ["receipts", "products", "prices"].includes(c) ? e.filters : {},
+    ["receipts", "products", "prices"].includes(c) ? t.filters : {},
     o === "frequent" ? "frequent" : o === "impact" ? "highest" : "newest"
   )}
       >
-        ${e.t("all")} →
+        ${t.t("all")} →
       </button>
     </div>`;
-  return n`${e.stale() ? n`<button class="link" @click=${() => e.navigate("accounts")}>${e.t("stale")} →</button>` : l}
-    ${i.length ? l : n`<section>${e.t("no_data")}</section>`}
+  return n`${t.stale() ? n`<button class="link" @click=${() => t.navigate("accounts")}>${t.t("stale")} →</button>` : l}
+    ${i.length ? l : n`<section>${t.t("no_data")}</section>`}
     ${i.map((o) => {
-    const c = String(o.currency ?? ""), d = (h) => m(t[h]).filter((g) => g.currency === o.currency), u = d("daily").length > 45 ? "weekly" : "daily", p = d("comparison")[0]?.change_percent;
-    return n`${o.incomplete || o.known_totals !== void 0 && o.known_totals !== o.receipts ? n`<p class="error">${e.t("incomplete")} · ${c}</p>` : l}
+    const c = String(o.currency ?? ""), d = (h) => m(e[h]).filter((g) => g.currency === o.currency), u = d("daily").length > 45 ? "weekly" : "daily", p = d("comparison")[0]?.change_percent;
+    return n`${o.incomplete || o.known_totals !== void 0 && o.known_totals !== o.receipts ? n`<p class="error">${t.t("incomplete")} · ${c}</p>` : l}
         <div class="kpis">
           ${["actual_paid", "known_savings", "receipts", "average_basket"].map(
       (h, g) => n`<button
                 class="kpi"
-                @click=${() => e.navigate("receipts", { ...e.filters, ...c ? { currency: c } : {} })}
+                @click=${() => t.navigate("receipts", { ...t.filters, ...c ? { currency: c } : {} })}
               >
-                <span>${e.t(h)}</span
-                ><b class="symbol">${H(["wallet", "coupons", "receipts", "shopping"][g])}</b
-                ><strong>${e.value(o[h], h, c)}</strong> ${g === 0 && p != null ? n`<small
+                <span>${t.t(h)}</span
+                ><b class="symbol">${W(["wallet", "coupons", "receipts", "shopping"][g])}</b
+                ><strong>${t.value(o[h], h, c)}</strong> ${g === 0 && p != null ? n`<small
                       >${M(p) > 0 ? "+" : ""}${M(p).toLocaleString("pl-PL", {
         maximumFractionDigits: 1
       })}%
-                      ${e.t("previous_window")}</small
+                      ${t.t("previous_window")}</small
                     >` : l}
               </button>`
     )}
         </div>
         <div class="grid">
-          ${ft(e, d(u), c, "actual_paid", u)}${yt(
-      e,
+          ${yt(t, d(u), c, "actual_paid", u)}${$t(
+      t,
       d("category"),
       c,
       "category"
     )}
         </div>
         <div class="grid">
-          ${s ? ft(e, d(u), c, "receipts", u) : Z(
-      e,
-      m(e.extra.budgets).filter((h) => h.currency === o.currency)
-    )}${yt(e, d("retailer"), c, "retailer")}
+          ${s ? yt(t, d(u), c, "receipts", u) : Z(
+      t,
+      m(t.extra.budgets).filter((h) => h.currency === o.currency)
+    )}${$t(t, d("retailer"), c, "retailer")}
         </div> `;
   })}
-    ${!i.length || s ? Z(e, m(e.extra.budgets)) : m(e.extra.budgets).some((o) => !i.some((c) => c.currency === o.currency)) ? Z(
-    e,
-    m(e.extra.budgets).filter((o) => !i.some((c) => c.currency === o.currency))
+    ${!i.length || s ? Z(t, m(t.extra.budgets)) : m(t.extra.budgets).some((o) => !i.some((c) => c.currency === o.currency)) ? Z(
+    t,
+    m(t.extra.budgets).filter((o) => !i.some((c) => c.currency === o.currency))
   ) : l}
-    <small>${e.t("info_lines")}</small>
+    <small>${t.t("info_lines")}</small>
     ${s ? n`<div class="grid">
             ${["frequent", "impact"].map(
     (o) => n`<section>
-                  ${r(o, "products")}${m(e.extra[o]).map(
-      (c) => n`<button class="row" @click=${() => e.openProduct(c)}>
+                  ${r(o, "products")}${m(t.extra[o]).map(
+      (c) => n`<button class="row" @click=${() => t.openProduct(c)}>
                         <span>${c.canonical_name || c.name}<small>${$(c.retailer)}</small></span
                         ><strong
-                          >${o === "frequent" ? c.visits ?? c.occurrences : e.value(c.amount, "amount", String(c.currency ?? ""))}</strong
+                          >${o === "frequent" ? c.visits ?? c.occurrences : t.value(c.amount, "amount", String(c.currency ?? ""))}</strong
                         >
                       </button>`
     )}
@@ -1176,14 +1232,14 @@ function ce(e, t) {
   )}
           </div>
           <section>
-            ${r("price_index", "prices")}${e.table(e.indexResult, [
+            ${r("price_index", "prices")}${t.table(t.indexResult, [
     "currency",
     "index",
     "coverage_percent",
     "comparable"
   ])}
-            ${r("shrinkflation", "prices")}${e.shrinkage.length ? e.table(e.shrinkage, ["name", "status", "old_size", "new_size", "unit"]) : e.t("insufficient_evidence")}
-          </section>` : n`<section>${r("recent", "receipts")}${et(e, m(e.extra.recent), !0)}</section>
+            ${r("shrinkflation", "prices")}${t.shrinkage.length ? t.table(t.shrinkage, ["name", "status", "old_size", "new_size", "unit"]) : t.t("insufficient_evidence")}
+          </section>` : n`<section>${r("recent", "receipts")}${it(t, m(t.extra.recent), !0)}</section>
           <div class="grid">
             ${["suggestions", "coupons"].map(
     (o) => n`<section>
@@ -1192,45 +1248,45 @@ function ce(e, t) {
       (c) => n`<button
                             class="row"
                             @click=${() => {
-        c.account && (e.account = String(c.account)), e.navigate(o);
+        c.account && (t.account = String(c.account)), t.navigate(o);
       }}
                           >
                             <span
                               >${c.title || c.name}<small
                                 >${c.retailer ? $(c.retailer) : [c.quantity, c.unit].join(" ")}</small
                               ></span
-                            >${e.date(c.end ?? c.predicted)}
+                            >${t.date(c.end ?? c.predicted)}
                           </button>`
-    ) : e.t("empty")}
+    ) : t.t("empty")}
                 </section>`
   )}
           </div>`}`;
 }
-function Z(e, t) {
+function Z(t, e) {
   return n`<section>
     <div class="line">
-      <h3>${e.t("monthly_budget")}</h3>
-      <button class="link" @click=${() => e.navigate("budgets")}>${e.t("budgets")} →</button>
+      <h3>${t.t("monthly_budget")}</h3>
+      <button class="link" @click=${() => t.navigate("budgets")}>${t.t("budgets")} →</button>
     </div>
-    ${t.length ? t.map((i) => {
-    const s = (r) => e.value(r, "amount", String(i.currency)), a = M(i.utilized_percent);
+    ${e.length ? e.map((i) => {
+    const s = (r) => t.value(r, "amount", String(i.currency)), a = M(i.utilized_percent);
     return n`<div class="line">
               <span>${i.name}</span><b>${s(i.actual)} / ${s(i.amount)}</b>
             </div>
             <progress aria-label=${i.name} value=${Math.max(0, a)} max="100"></progress>
             <div class="line">
-              <small>${e.t("remaining")} · ${s(i.remaining)}</small
+              <small>${t.t("remaining")} · ${s(i.remaining)}</small
               ><b>${a.toLocaleString("pl-PL", { maximumFractionDigits: 1 })}%</b>
             </div>
             <small
-              >${e.t("forecast")} · ${s(i.forecast)} ${i.unknown_lines ? e.t("incomplete") : ""}</small
+              >${t.t("forecast")} · ${s(i.forecast)} ${i.unknown_lines ? t.t("incomplete") : ""}</small
             >`;
-  }) : n`<button @click=${() => e.navigate("budgets")}>${e.t("no_budget")}</button>`}
+  }) : n`<button @click=${() => t.navigate("budgets")}>${t.t("no_budget")}</button>`}
   </section>`;
 }
-function le(e, t) {
+function ue(t, e) {
   const i = /* @__PURE__ */ new Map();
-  for (const s of t) {
+  for (const s of e) {
     const a = s.currency + " / " + String(s.unit);
     i.set(a, [...i.get(a) ?? [], s]);
   }
@@ -1239,35 +1295,35 @@ function le(e, t) {
     if (!r.length) return l;
     const d = Math.min(...o), u = Math.max(...o), p = Math.min(...c), h = Math.max(...c), g = (f) => d === u ? 300 : 10 + 580 * (Date.parse(String(f.date)) - d) / (u - d), y = (f) => h === p ? 80 : 150 - 140 * (M(f.price) - p) / (h - p);
     return n`<section>
-      <div class="line"><h3>${e.t("historical_prices")} · ${s}</h3></div>
+      <div class="line"><h3>${t.t("historical_prices")} · ${s}</h3></div>
       ${a.map(
-      (f, _) => n`<span
-            ><i class="dot" style="background:${W[_ % 6]}"></i>${$(f.retailer)} · ${f.name}
+      (f, v) => n`<span
+            ><i class="dot" style="background:${H[v % 6]}"></i>${$(f.retailer)} · ${f.name}
             ${f.package_size ? [f.package_count, "×", f.package_size, f.package_unit].join(" ") : ""}
           </span>`
     )}
-      <small>${e.t("price_window")}</small>
+      <small>${t.t("price_window")}</small>
       <div class="line">
-        <small>${e.t("min")} · ${e.value(p, "price", String(a[0].currency))}</small
-        ><small>${e.t("max")} · ${e.value(h, "price", String(a[0].currency))}</small>
+        <small>${t.t("min")} · ${t.value(p, "price", String(a[0].currency))}</small
+        ><small>${t.t("max")} · ${t.value(h, "price", String(a[0].currency))}</small>
       </div>
       <svg class="pricechart" viewBox="0 0 600 160" preserveAspectRatio="none">
-        ${a.map((f, _) => {
-      const it = m(f.history), st = W[_ % 6];
-      return Q`<polyline stroke=${st} fill="none" stroke-width="2.5" points=${it.map((b) => g(b) + "," + y(b)).join(" ")} />
- ${it.map((b) => {
-        const N = $(f.retailer) + " · " + e.date(b.date) + " · " + e.value(b.price, "price", String(f.currency));
-        return Q`<circle tabindex="0" role="button" aria-label=${N} cx=${g(b)} cy=${y(b)} r="5" fill=${st} @focus=${() => e.hint = N} @mouseenter=${() => e.hint = N} @click=${() => e.openReceipt(b)} @keydown=${(jt) => {
-          jt.key === "Enter" && e.openReceipt(b);
+        ${a.map((f, v) => {
+      const st = m(f.history), at = H[v % 6];
+      return V`<polyline stroke=${at} fill="none" stroke-width="2.5" points=${st.map((b) => g(b) + "," + y(b)).join(" ")} />
+ ${st.map((b) => {
+        const N = $(f.retailer) + " · " + t.date(b.date) + " · " + t.value(b.price, "price", String(f.currency));
+        return V`<circle tabindex="0" role="button" aria-label=${N} cx=${g(b)} cy=${y(b)} r="5" fill=${at} @focus=${() => t.hint = N} @mouseenter=${() => t.hint = N} @click=${() => t.openReceipt(b)} @keydown=${(Pt) => {
+          Pt.key === "Enter" && t.openReceipt(b);
         }}><title>${N}</title></circle>`;
       })}`;
     })}
       </svg>
       <div class="line">
-        <small>${e.date(new Date(d).toISOString()).slice(0, 10)}</small><b>${e.hint}</b
-        ><small>${e.date(new Date(u).toISOString()).slice(0, 10)}</small>
+        <small>${t.date(new Date(d).toISOString()).slice(0, 10)}</small><b>${t.hint}</b
+        ><small>${t.date(new Date(u).toISOString()).slice(0, 10)}</small>
       </div>
-      ${e.table(a, ["retailer", "last", "min", "max", "average", "median", "observations"], {
+      ${t.table(a, ["retailer", "last", "min", "max", "average", "median", "observations"], {
       money: !0,
       run: () => {
       }
@@ -1275,49 +1331,49 @@ function le(e, t) {
     </section>`;
   });
 }
-function de(e) {
-  return e.detail ? n`<section>
+function he(t) {
+  return t.detail ? n`<section>
       <button
         @click=${() => {
-    e.detail = null;
+    t.detail = null;
   }}
       >
-        ${e.t("close")}
+        ${t.t("close")}
       </button>
       <div class="line">
-        <h3>${e.date(e.detail.purchased)}</h3>
+        <h3>${t.date(t.detail.purchased)}</h3>
         <div>
-          <small>${e.t("total")}</small>
-          <h2>${e.value(e.detail.total, "total", String(e.detail.currency ?? ""))}</h2>
+          <small>${t.t("total")}</small>
+          <h2>${t.value(t.detail.total, "total", String(t.detail.currency ?? ""))}</h2>
         </div>
       </div>
       <p>
         ${[
     ...new Set(
-      [e.detail.account_name, $(e.detail.retailer), e.detail.store_name].filter(Boolean)
+      [t.detail.account_name, $(t.detail.retailer), t.detail.store_name].filter(Boolean)
     )
   ].join(" · ")}
       </p>
-      ${e.detail.receipt_points != null ? n`<p>${e.t("receipt_points")} · ${e.detail.receipt_points}</p>` : l}
-      ${e.detail.fiscal_total != null ? n`<p>${e.t("fiscal_total")} · ${e.value(e.detail.fiscal_total, "total", String(e.detail.currency))}</p>` : l}
-      ${e.detail.extraction === "pdf_candidate" ? n`<small>${e.t("pdf_candidate")}</small>` : l}
-      <div class="cards">${Object.entries(e.detail.coverage ?? {}).map(([t, i]) => n`<small>${e.t(t)} · ${e.t(i ? "yes" : "no")}</small>`)}</div>
+      ${t.detail.receipt_points != null ? n`<p>${t.t("receipt_points")} · ${t.detail.receipt_points}</p>` : l}
+      ${t.detail.fiscal_total != null ? n`<p>${t.t("fiscal_total")} · ${t.value(t.detail.fiscal_total, "total", String(t.detail.currency))}</p>` : l}
+      ${t.detail.extraction === "pdf_candidate" ? n`<small>${t.t("pdf_candidate")}</small>` : l}
+      <div class="cards">${Object.entries(t.detail.coverage ?? {}).map(([e, i]) => n`<small>${t.t(e)} · ${t.t(i ? "yes" : "no")}</small>`)}</div>
       <details>
-        <summary>${e.t("receipt_exclusion")}</summary>
+        <summary>${t.t("receipt_exclusion")}</summary>
         <form
-          @submit=${(t) => {
-    const { purpose: i, enabled: s } = e.formData(t);
-    e.edit("rule", {
+          @submit=${(e) => {
+    const { purpose: i, enabled: s } = t.formData(e);
+    t.edit("rule", {
       scope: "receipt",
-      target: e.detail?.id,
+      target: t.detail?.id,
       purpose: i,
       enabled: s === "inherit" ? null : s === "enabled"
     });
   }}
         >
-          ${e.select(
+          ${t.select(
     "purpose",
-    e.choices([
+    t.choices([
       "spending",
       "budgets",
       "frequency",
@@ -1333,46 +1389,47 @@ function de(e) {
     "spending",
     !1
   )}
-          ${e.select("enabled", e.choices(["excluded", "enabled", "inherit"]), "excluded", !1)}
-          <button>${e.t("save")}</button>
+          ${t.select("enabled", t.choices(["excluded", "enabled", "inherit"]), "excluded", !1)}
+          <button>${t.t("save")}</button>
         </form>
       </details>
-      ${e.detail.reconciliation ? e.table(
-    [{ ...e.detail.reconciliation, currency: e.detail.currency }],
+      ${t.detail.reconciliation ? t.table(
+    [{ ...t.detail.reconciliation, currency: t.detail.currency }],
     ["status", "difference", "product_expenditure", "deposits", "returns"],
     { money: !0, run: () => {
     } }
   ) : l}
-      ${e.detail.complete ? l : n`<button
+      ${t.detail.complete ? l : n`<button
             @click=${async () => {
-    const t = e.detail;
-    await e.edit("retry_receipt", { account: t.account, external: t.external }, !1), e.error || await e.receipt(t);
+    const e = t.detail;
+    await t.edit("retry_receipt", { account: e.account, external: e.external }, !1), t.error || await t.receipt(e);
   }}
           >
-            ${e.t("retry")}
+            ${t.t("retry")}
           </button>`}
-      ${!e.detail.document_html && !e.detail.document_pdf ? n`<p>${e.t("reconstructed")}</p>` : l}
-      <p>${e.t("known_savings")} · ${e.value(e.detail.savings, "amount", String(e.detail.currency ?? ""))}</p>
-      ${ae(e, e.detail)}
-      ${e.editor?.id ? n`<form
-            @submit=${async (t) => {
-    const i = e.formData(t);
-    i.effect === "inspect" ? e.effective = await e.edit("effective_rule", { item: e.editor?.id, purpose: i.purpose }, !1) ?? null : (await e.edit(
+      ${!t.detail.document_html && !t.detail.document_pdf ? n`<p>${t.t("reconstructed")}</p>` : l}
+      <p>${t.t("known_savings")} · ${t.value(t.detail.savings, "amount", String(t.detail.currency ?? ""))}</p>
+      ${["returning_period", "warranty_years"].map((e) => t.detail?.[e] != null ? n`<small>${t.t(e)} · ${t.detail?.[e]}</small>` : l)}
+      ${re(t, t.detail)}
+      ${t.editor?.id ? n`<form
+            @submit=${async (e) => {
+    const i = t.formData(e);
+    i.effect === "inspect" ? t.effective = await t.edit("effective_rule", { item: t.editor?.id, purpose: i.purpose }, !1) ?? null : (await t.edit(
       "rule",
       {
         scope: "item",
-        target: e.editor?.id,
+        target: t.editor?.id,
         purpose: i.purpose,
         enabled: i.effect === "inherit" ? null : i.effect === "enabled"
       },
       !1
-    ), e.effective = await e.edit("effective_rule", { item: e.editor?.id, purpose: i.purpose }, !1) ?? null);
+    ), t.effective = await t.edit("effective_rule", { item: t.editor?.id, purpose: i.purpose }, !1) ?? null);
   }}
           >
-            <strong>${e.editor.name}</strong>
-            ${e.select(
+            <strong>${t.editor.name}</strong>
+            ${t.select(
     "purpose",
-    e.choices([
+    t.choices([
       "spending",
       "budgets",
       "frequency",
@@ -1388,86 +1445,86 @@ function de(e) {
     "spending",
     !1
   )}
-            ${e.select("effect", e.choices(["inspect", "enabled", "excluded", "inherit"]), "inspect", !1)}
-            <button>${e.t("effective_rule")}</button>
+            ${t.select("effect", t.choices(["inspect", "enabled", "excluded", "inherit"]), "inspect", !1)}
+            <button>${t.t("effective_rule")}</button>
           </form>` : l}
-      ${e.effective ? e.table(
-    [{ ...e.effective, target: e.lookup(String(e.effective.scope), e.effective.target) }],
+      ${t.effective ? t.table(
+    [{ ...t.effective, target: t.lookup(String(t.effective.scope), t.effective.target) }],
     ["purpose", "included", "scope", "target"]
   ) : l}
-      ${m(e.detail.adjustments).length ? e.table(
-    m(e.detail.adjustments).map((t) => ({ ...t, currency: e.detail?.currency })),
+      ${m(t.detail.adjustments).length ? t.table(
+    m(t.detail.adjustments).map((e) => ({ ...e, currency: t.detail?.currency })),
     ["kind", "name", "amount"],
     { money: !0, run: () => {
     } }
   ) : l}
-      ${e.detail.document_pdf ? n`<details>
-            <summary>${e.t("original_pdf")}</summary>
+      ${t.detail.document_pdf ? n`<details>
+            <summary>${t.t("original_pdf")}</summary>
             <form
-              @submit=${async (t) => {
-    const i = Number(e.formData(t).page_number), s = e.renderRoot.querySelector("#receipt-pdf"), a = String(e.detail?.document_pdf ?? "");
-    if (!(!s || !a || e.busy)) {
-      e.busy = !0, e.error = !1;
+              @submit=${async (e) => {
+    const i = Number(t.formData(e).page_number), s = t.renderRoot.querySelector("#receipt-pdf"), a = String(t.detail?.document_pdf ?? "");
+    if (!(!s || !a || t.busy)) {
+      t.busy = !0, t.error = !1;
       try {
         const { renderPdf: r } = await import("./pdf-YbHDqCdP.js");
-        e.pdfPages = await r(a, i, s), s.hidden = !1;
+        t.pdfPages = await r(a, i, s), s.hidden = !1;
       } catch {
-        e.error = !0;
+        t.error = !0;
       } finally {
-        e.busy = !1;
+        t.busy = !1;
       }
     }
   }}
             >
               <label
-                >${e.t("page_number")}<input
+                >${t.t("page_number")}<input
                   name="page_number"
                   type="number"
                   value="1"
                   min="1"
-                  max=${e.pdfPages || 1}
+                  max=${t.pdfPages || 1}
                   required
               /></label>
-              <button>${e.t("render_pdf")}</button>
-              ${e.pdfPages ? n`<span>${e.pdfPages}</span>` : l}
+              <button>${t.t("render_pdf")}</button>
+              ${t.pdfPages ? n`<span>${t.pdfPages}</span>` : l}
             </form>
             <canvas id="receipt-pdf" hidden style="max-width:100%;height:auto"></canvas>
             <button
-              @click=${() => e.download(
-    Uint8Array.from(atob(String(e.detail?.document_pdf)), (t) => t.charCodeAt(0)),
+              @click=${() => t.download(
+    Uint8Array.from(atob(String(t.detail?.document_pdf)), (e) => e.charCodeAt(0)),
     "basketiq-receipt.pdf"
   )}
             >
-              ${e.t("download_pdf")}
+              ${t.t("download_pdf")}
             </button>
           </details>` : l}
-      ${e.detail.document_html ? n`<details>
-            <summary>${e.t("document_layout")}</summary>
+      ${t.detail.document_html ? n`<details>
+            <summary>${t.t("document_layout")}</summary>
             <iframe
-              title=${e.t("document_layout")}
+              title=${t.t("document_layout")}
               sandbox
-              .srcdoc=${String(e.detail.document_html)}
+              .srcdoc=${String(t.detail.document_html)}
               style="background:white;color-scheme:light;width:100%;height:24rem;border:0"
             ></iframe>
             <button
               @click=${() => {
-    e.download(String(e.detail?.document_html), "basketiq-receipt.html");
+    t.download(String(t.detail?.document_html), "basketiq-receipt.html");
   }}
             >
-              ${e.t("download_safe")}
+              ${t.t("download_safe")}
             </button>
           </details>` : l}
-      ${e.detail.document_text ? n`<details>
-            <summary>${e.t("document_text")}</summary>
-            <pre>${e.detail.document_text}</pre>
+      ${t.detail.document_text ? n`<details>
+            <summary>${t.t("document_text")}</summary>
+            <pre>${t.detail.document_text}</pre>
           </details>` : l}
     </section>` : n`<details>
-      <summary>${e.t("add_receipt")}</summary>
-      ${e.manualForm()}${e.importForm()}${e.imageForm()}
+      <summary>${t.t("add_receipt")}</summary>
+      ${t.manualForm()}${t.importForm()}${t.imageForm()}
     </details>
-    ${et(e, m(e.result))}`;
+    ${it(t, m(t.result))}`;
 }
-const w = {
+const _ = {
   product_search: ["Search retailer products", "Szukaj produktów sieci"],
   split_history: ["Split history", "Historia podziałów"],
   mapped_expenditure: ["Moved line expenditure", "Wydatki z przeniesionych pozycji"],
@@ -1822,7 +1879,7 @@ const w = {
   bulk_shopping: ["Review selected suggestions", "Sprawdź zaznaczone sugestie"],
   history_price: ["Observation history", "Historia obserwacji"]
 };
-Object.assign(w, {
+Object.assign(_, {
   shopping: ["Shopping", "Zakupy"],
   accounts: ["Accounts and retailers", "Konta i sieci handlowe"],
   catalog: ["Categories and purchasing groups", "Kategorie i grupy zakupowe"],
@@ -1908,7 +1965,7 @@ Object.assign(w, {
     "Podział obejmuje analizowane pozycje. Ich suma może się różnić od kwot paragonów."
   ]
 });
-Object.assign(w, {
+Object.assign(_, {
   coupon: ["Coupon", "Kupon"],
   voucher: ["Voucher", "Bon"],
   personal: ["Personal offer", "Oferta indywidualna"],
@@ -1934,23 +1991,23 @@ Object.assign(w, {
   no_results: ["No matching results", "Brak pasujących wyników"],
   no_mapping: ["No assignment", "Brak przypisania"]
 });
-Object.assign(w, {
+Object.assign(_, {
   pcs: ["pcs", "szt."],
   receipt_exclusion: ["Receipt rules and exclusions", "Reguły i wykluczenia paragonu"]
 });
-Object.assign(w, {
+Object.assign(_, {
   no_suggestions: [
     "Generate suggestions from purchase history or add an item to My list.",
     "Utwórz propozycje na podstawie historii zakupów lub dodaj produkt w sekcji Moja lista."
   ]
 });
-Object.assign(w, {
+Object.assign(_, {
   receipt_details: ["Receipt details", "Szczegóły paragonu"],
   incomplete_receipt: ["Incomplete receipt", "Niekompletny paragon"],
   pending_confirmation: ["Waiting for confirmation", "Oczekuje na potwierdzenie"]
 });
-Object.assign(w, { new_product: ["New canonical product", "Nowy produkt kanoniczny"], choose: ["Select", "Wybierz"], select_create: ["Create or select existing", "Utwórz lub wybierz istniejący"] });
-Object.assign(w, {
+Object.assign(_, { new_product: ["New canonical product", "Nowy produkt kanoniczny"], choose: ["Select", "Wybierz"], select_create: ["Create or select existing", "Utwórz lub wybierz istniejący"] });
+Object.assign(_, {
   job_web_offers: ["Portal promotions", "Promocje z portalu"],
   web_offer: ["Portal offer", "Oferta z portalu"],
   fiscal_total: ["Fiscal total", "Suma fiskalna"],
@@ -1985,7 +2042,38 @@ Object.assign(w, {
   invalid_pagination: ["Uncertain page boundary", "Niepewna granica stron"],
   incomplete: ["Missing receipt details", "Brak szczegółów paragonu"]
 });
-const ue = qt`
+Object.assign(_, {
+  regular_price: ["Regular unit price", "Cena regularna za jednostkę"],
+  validity_unknown: ["Validity unconfirmed", "Niepotwierdzony okres ważności"],
+  catalog_image: ["Product image", "Zdjęcie produktu"],
+  verify_free: ["Details will be checked", "Szczegóły zostaną sprawdzone"],
+  activate_if_free: ["Check and activate if free", "Sprawdź i aktywuj, jeśli bezpłatny"],
+  action_login: ["Sign in again when the Action session expires. Automatic renewal is unverified.", "Po wygaśnięciu sesji Action zaloguj się ponownie. Automatyczne odnawianie nie jest potwierdzone."],
+  gift: ["Lidl gift", "Prezent Lidl"],
+  scratch: ["Scratch card", "Zdrapka"],
+  gift_status: ["Check gifts", "Sprawdź prezenty"],
+  scratch_status: ["Check scratch card", "Sprawdź zdrapkę"],
+  open_gift: ["Open free gift", "Otwórz bezpłatny prezent"],
+  reveal_scratch: ["Reveal free scratch card", "Odkryj bezpłatną zdrapkę"],
+  lottery_id: ["Lottery ID", "Identyfikator loterii"],
+  reward_settings: ["Free coupons, gifts and scratch cards each have a separate switch on the account device.", "Bezpłatne kupony, prezenty i zdrapki mają osobne przełączniki w urządzeniu konta."],
+  confirmed: ["Confirmed", "Potwierdzono"],
+  blocked: ["Blocked", "Zablokowano"],
+  point_cost: ["Requires points. Use the official app.", "Wymaga punktów. Użyj oficjalnej aplikacji."],
+  unknown_cost: ["Free activation unconfirmed", "Nie potwierdzono bezpłatnej aktywacji"],
+  selection_required: ["Selection required", "Wymagany wybór"],
+  restricted: ["Restricted", "Ograniczenia oferty"],
+  ineligible_coupon: ["Not eligible", "Niedostępna oferta"],
+  points: ["Points", "Punkty"],
+  action_search: ["Search Action catalog", "Szukaj w katalogu Action"],
+  coupon_products: ["Related products", "Powiązane produkty"],
+  week_current: ["This week", "W tym tygodniu"],
+  week_upcoming: ["Next week", "W przyszłym tygodniu"],
+  catalog_price: ["Current catalog", "Bieżący katalog"],
+  returning_period: ["Return period", "Okres zwrotu"],
+  warranty_years: ["Warranty (years)", "Gwarancja (lata)"]
+});
+const pe = Dt`
   :host {
     display: block;
     min-height: 100%;
@@ -2675,7 +2763,7 @@ const ue = qt`
     }
   }
 `;
-class he extends D {
+class me extends D {
   static properties = {
     inbox: { state: !0 },
     extra: { state: !0 },
@@ -2727,73 +2815,73 @@ class he extends D {
   constructor() {
     super(), this.view = "overview", this.inbox = {}, this.extra = {}, this.selected = null, this.notice = this.hint = this.syncing = this.scope = "", this.period = "month_now", this.result = null, this.directory = {}, this.busy = !1, this.error = !1, this.detail = null, this.editor = null, this.offset = 0, this.account = "", this.aiResult = null, this.indexResult = [], this.effective = null, this.manualLines = 1, this.notificationSettings = {}, this.aiPending = !1, this.checked = /* @__PURE__ */ new Set(), this.mappingHistory = [], this.splitRows = [], this.splitSource = "", this.splitOffset = 0, this.splitSelection = /* @__PURE__ */ new Set(), this.similarityRows = [], this.priceResult = null, this.todoDestinations = {}, this.shrinkage = [], this.aiQueue = [], this.aiCounts = {}, this.aiOffset = 0, this.pdfPages = 0, this.priceProducts = [], this.priceBarcode = "", this.splitHistory = [];
   }
-  static styles = ue;
+  static styles = pe;
   timer;
   statusTimer;
   periodFilters = {};
   zone() {
     return this.hass.config?.time_zone;
   }
-  date(t) {
-    return Gt(t, this.zone());
+  date(e) {
+    return Xt(e, this.zone());
   }
-  lookup(t, i) {
-    if (t === "retailer") return $(i);
-    const s = { category: "categories", equivalent: "groups", group: "groups", product: "products", canonical: "products", parent: "categories", member: "members", account: "accounts" }[t];
+  lookup(e, i) {
+    if (e === "retailer") return $(i);
+    const s = { category: "categories", equivalent: "groups", group: "groups", product: "products", canonical: "products", parent: "categories", member: "members", account: "accounts" }[e];
     return this.directory[s]?.find((a) => a.id === i)?.name ?? this.t(i ? "unknown" : "unmapped");
   }
-  targets(t) {
-    return t === "retailer" ? this.retailers() : this.directory[t === "category" ? "categories" : t === "equivalent" ? "groups" : t + "s"] ?? [];
+  targets(e) {
+    return e === "retailer" ? this.retailers() : this.directory[e === "category" ? "categories" : e === "equivalent" ? "groups" : e + "s"] ?? [];
   }
   retailers() {
-    return [...new Set((this.directory.accounts ?? []).map((t) => t.retailer))].map((t) => ({ id: t, name: $(t) }));
+    return [...new Set((this.directory.accounts ?? []).map((e) => e.retailer))].map((e) => ({ id: e, name: $(e) }));
   }
   stale() {
-    return this.directory.accounts?.some((t) => t.retailer !== "manual" && (!t.enabled || t.sync?.status !== "success"));
+    return this.directory.accounts?.some((e) => e.retailer !== "manual" && (!e.enabled || e.sync?.status !== "success"));
   }
-  dates(t) {
-    const i = gt(this.zone()), s = new Date(i);
-    return t === "month_now" ? s.setUTCDate(1) : s.setUTCDate(s.getUTCDate() - Number(t.slice(4)) + 1), { start: s.toISOString().slice(0, 10), end: i };
+  dates(e) {
+    const i = ft(this.zone()), s = new Date(i);
+    return e === "month_now" ? s.setUTCDate(1) : s.setUTCDate(s.getUTCDate() - Number(e.slice(4)) + 1), { start: s.toISOString().slice(0, 10), end: i };
   }
-  setPeriod(t, i) {
-    if (t === "period" ? (this.period = i, i !== "custom" && Object.assign(this.periodFilters, this.dates(i))) : i ? this.periodFilters[t] = i : delete this.periodFilters[t], t === "retailer" && delete this.periodFilters.account, String(this.periodFilters.start) > String(this.periodFilters.end)) {
+  setPeriod(e, i) {
+    if (e === "period" ? (this.period = i, i !== "custom" && Object.assign(this.periodFilters, this.dates(i))) : i ? this.periodFilters[e] = i : delete this.periodFilters[e], e === "retailer" && delete this.periodFilters.account, String(this.periodFilters.start) > String(this.periodFilters.end)) {
       this.error = !0;
       return;
     }
     this.filters = { ...this.periodFilters }, this.load();
   }
   toolbar() {
-    const t = this.periodFilters;
+    const e = this.periodFilters;
     return n`<div class="tools">${["period", "retailer", "account"].map((i) => {
-      const s = i === "period" ? this.choices(["month_now", "last30", "last90", "last365", "custom"]) : i === "retailer" ? this.retailers() : (this.directory.accounts ?? []).filter((r) => !t.retailer || r.retailer === t.retailer), a = i === "period" ? this.period : t[i] ?? "";
+      const s = i === "period" ? this.choices(["month_now", "last30", "last90", "last365", "custom"]) : i === "retailer" ? this.retailers() : (this.directory.accounts ?? []).filter((r) => !e.retailer || r.retailer === e.retailer), a = i === "period" ? this.period : e[i] ?? "";
       return n`<select aria-label=${this.t(i === "period" ? "date" : i)} @change=${(r) => this.setPeriod(i, r.target.value)}>
       ${i !== "period" ? n`<option value="" ?selected=${!a}>${this.t(i === "account" ? "all_accounts" : "all_stores")}</option>` : l}
       ${s.map((r) => n`<option value=${r.id} ?selected=${a === r.id}>${r.name}</option>`)}</select>`;
     })}
-      ${this.period === "custom" ? ["start", "end"].map((i) => n`<label>${this.t(i)}<input type="date" .value=${String(t[i])} @change=${(s) => this.setPeriod(i, s.target.value)}></label>`) : l}</div>`;
+      ${this.period === "custom" ? ["start", "end"].map((i) => n`<label>${this.t(i)}<input type="date" .value=${String(e[i])} @change=${(s) => this.setPeriod(i, s.target.value)}></label>`) : l}</div>`;
   }
   quick() {
-    return n`<form class="quick" @submit=${(t) => {
-      const i = this.formData(t).term.trim();
+    return n`<form class="quick" @submit=${(e) => {
+      const i = this.formData(e).term.trim();
       clearTimeout(this.timer), this.navigate("products", i ? { search: i } : {});
     }}>
-      ${H("search")}<input type="search" name="term" autocomplete="off" placeholder=${this.t("search")} aria-label=${this.t("search")} maxlength="191" .value=${String(this.filters.search ?? "")} @input=${(t) => {
+      ${W("search")}<input type="search" name="term" autocomplete="off" placeholder=${this.t("search")} aria-label=${this.t("search")} maxlength="191" .value=${String(this.filters.search ?? "")} @input=${(e) => {
       if (this.view !== "products") return;
-      const i = t.target.value.trim();
+      const i = e.target.value.trim();
       clearTimeout(this.timer), this.timer = window.setTimeout(() => {
         this.filters = { ...this.filters }, i ? this.filters.search = i : delete this.filters.search, this.offset = 0, this.load();
       }, 320);
     }}><button aria-label=${this.t("search")}>→</button></form>`;
   }
-  friendly(t) {
-    return this.hass.states[t]?.attributes?.friendly_name ?? t;
+  friendly(e) {
+    return this.hass.states[e]?.attributes?.friendly_name ?? e;
   }
-  async changeItem(t, i) {
+  async changeItem(e, i) {
     const s = this.result?.entity;
-    if (!(!t || !s || this.busy)) {
+    if (!(!e || !s || this.busy)) {
       this.busy = !0, this.notice = "";
       try {
-        await this.hass.callService("todo", i ? "update_item" : "add_item", { entity_id: s, item: t, ...i ? { status: i } : {} }), this.notice = this.t("saved"), await this.load();
+        await this.hass.callService("todo", i ? "update_item" : "add_item", { entity_id: s, item: e, ...i ? { status: i } : {} }), this.notice = this.t("saved"), await this.load();
       } catch {
         this.error = !0;
       } finally {
@@ -2801,47 +2889,47 @@ class he extends D {
       }
     }
   }
-  owned(t) {
-    const i = m(t?.items);
+  owned(e) {
+    const i = m(e?.items);
     return n`<form @submit=${async (s) => {
       const a = s.currentTarget, r = this.formData(s).item.trim();
       await this.changeItem(r), this.error || a.reset();
     }}>
       <label>${this.t("name")}<input name="item" required maxlength="191"></label>
-      <button class="primary" ?disabled=${!t?.entity || this.busy}>${this.t("add_item")}</button></form>
+      <button class="primary" ?disabled=${!e?.entity || this.busy}>${this.t("add_item")}</button></form>
       <section>${i.length ? i.map((s) => n`<div class="row"><span>${s.name}<small>${this.t(String(s.status))} · ${s.description ?? ""}</small></span>
         <button ?disabled=${this.busy} @click=${() => this.changeItem(String(s.id), s.status === "completed" ? "needs_action" : "completed")}>${this.t(s.status === "completed" ? "restore_item" : "complete_item")}</button></div>`) : this.t("empty")}</section>`;
   }
-  async syncAccount(t) {
-    this.syncing = t, this.notice = "", this.error = !1;
+  async syncAccount(e) {
+    this.syncing = e, this.notice = "", this.error = !1;
     try {
-      await this.hass.callService("basketiq", "refresh", { account: t }), this.notice = this.t("success");
+      await this.hass.callService("basketiq", "refresh", { account: e }), this.notice = this.t("success");
     } catch {
       this.notice = this.t("sync_failure");
     } finally {
       this.syncing = "", await this.load(!0);
     }
   }
-  openReceipt(t) {
-    this.view !== "receipts" && this.navigate("receipts", this.filters), this.receipt(t);
+  openReceipt(e) {
+    this.view !== "receipts" && this.navigate("receipts", this.filters), this.receipt(e);
   }
-  openProduct(t) {
-    if (!t.canonical && !t.product && !t.name) {
-      this.assign(t);
+  openProduct(e) {
+    if (!e.canonical && !e.product && !e.name) {
+      this.assign(e);
       return;
     }
-    const i = t.canonical ? { product: t.canonical } : typeof t.product == "string" ? { retailer_product: t.product } : { label: t.name, retailer: t.retailer };
-    this.navigate("product_detail", i), this.splitSource = String(t.canonical ?? ""), this.splitRows = [], this.splitSelection = /* @__PURE__ */ new Set(), this.selected = { ...t, sample_item: t.sample_item ?? t.id };
+    const i = e.canonical ? { product: e.canonical } : typeof e.product == "string" ? { retailer_product: e.product } : { label: e.name, retailer: e.retailer };
+    this.navigate("product_detail", i), this.splitSource = String(e.canonical ?? ""), this.splitRows = [], this.splitSelection = /* @__PURE__ */ new Set(), this.selected = { ...e, sample_item: e.sample_item ?? e.id };
   }
-  assign(t) {
-    this.editor = { ...t, product: typeof t.product == "string" ? t.product : null, kind: "assignment", sample_item: t.sample_item ?? t.id }, this.aiResult = null, this.similarityRows = [], this.updateComplete.then(() => this.renderRoot.querySelector("#assign")?.showModal());
+  assign(e) {
+    this.editor = { ...e, product: typeof e.product == "string" ? e.product : null, kind: "assignment", sample_item: e.sample_item ?? e.id }, this.aiResult = null, this.similarityRows = [], this.updateComplete.then(() => this.renderRoot.querySelector("#assign")?.showModal());
   }
-  async load(t = !1) {
+  async load(e = !1) {
     const i = ++this.request;
     this.busy = !0, this.error = !1;
     const s = this.view, a = (r, o = {}) => this.hass.callWS({ type: "basketiq/query", view: r, ...o });
     try {
-      if (t || !this.directory.accounts || ["accounts", "diagnostics"].includes(s)) {
+      if (e || !this.directory.accounts || ["accounts", "diagnostics"].includes(s)) {
         const p = await a("directory");
         if (i !== this.request) return;
         if (this.directory = p, clearTimeout(this.statusTimer), ["accounts", "diagnostics"].includes(s)) {
@@ -2853,7 +2941,7 @@ class he extends D {
         p.accounts.some((h) => h.id === this.account) || (this.account = String(p.accounts.find((h) => h.retailer !== "manual")?.id ?? ""));
       }
       const r = { analytics: "overview", settings: "rules", product_detail: "prices", notifications: "notification_settings", lists: "todo_destinations", intelligence: "mapping" }[s] ?? s, o = { filters: this.filters, sort: this.sort, offset: this.offset, ...s === "budgets" && this.month ? { month: this.month } : {} }, c = {};
-      ["categories", "diagnostics", "database", "accounts"].includes(r) || (["coupons", "loyalty"].includes(r) ? this.account && (c.main = a(r, { ...o, account: this.account })) : s !== "product_detail" && (c.main = a(r, o))), r === "overview" && (c.budgets = a("budgets", { month: String(this.filters.end ?? gt(this.zone())).slice(0, 7) }), s === "overview" ? (c.recent = a("receipts", { filters: this.filters, limit: 5 }), c.upcoming = a("upcoming", { filters: this.filters })) : (c.frequent = a("products", { filters: this.filters, sort: "frequent", limit: 5 }), c.impact = a("products", { filters: this.filters, sort: "highest", limit: 5 }))), s === "product_detail" && (c.purchases = a("receipts", o), c.main = a("prices", { ...o, offset: 0, limit: 100 })), ["prices", "analytics"].includes(s) && (c.index = a("price_index", { filters: this.filters }), c.shrinkage = a("shrinkflation", { filters: this.filters, offset: this.offset })), r === "suggestions" && (c.destinations = a("todo_destinations")), ["products", "mapping", "intelligence", "product_detail"].includes(s) && (c.splits = a("split_history")), r === "mapping" && (c.history = a("mapping_history"), Object.keys(this.hass.states).some((p) => p.startsWith("ai_task.")) && (c.queue = this.loadQueue(this.aiOffset, i)));
+      ["categories", "diagnostics", "database", "accounts"].includes(r) || (["coupons", "loyalty"].includes(r) ? this.account && (c.main = a(r, { ...o, account: this.account })) : s !== "product_detail" && (c.main = a(r, o))), r === "overview" && (c.budgets = a("budgets", { month: String(this.filters.end ?? ft(this.zone())).slice(0, 7) }), s === "overview" ? (c.recent = a("receipts", { filters: this.filters, limit: 5 }), c.upcoming = a("upcoming", { filters: this.filters })) : (c.frequent = a("products", { filters: this.filters, sort: "frequent", limit: 5 }), c.impact = a("products", { filters: this.filters, sort: "highest", limit: 5 }))), s === "product_detail" && (c.purchases = a("receipts", o), c.main = a("prices", { ...o, offset: 0, limit: 100 })), ["prices", "analytics"].includes(s) && (c.index = a("price_index", { filters: this.filters }), c.shrinkage = a("shrinkflation", { filters: this.filters, offset: this.offset })), r === "suggestions" && (c.destinations = a("todo_destinations")), ["products", "mapping", "intelligence", "product_detail"].includes(s) && (c.splits = a("split_history")), r === "mapping" && (c.history = a("mapping_history"), Object.keys(this.hass.states).some((p) => p.startsWith("ai_task.")) && (c.queue = this.loadQueue(this.aiOffset, i)));
       const d = await Promise.allSettled(Object.values(c));
       if (i !== this.request) return;
       const u = {};
@@ -2866,11 +2954,11 @@ class he extends D {
       i === this.request && (this.busy = !1);
     }
   }
-  navigate(t, i = {}, s = "newest") {
-    clearTimeout(this.timer), clearTimeout(this.statusTimer), this.view = t, this.hint = this.notice = this.scope = "", this.detail = this.selected = this.editor = this.aiResult = this.effective = this.priceResult = null, this.priceProducts = [], this.offset = 0, this.sort = s, this.extra = {}, this.filters = ["overview", "analytics"].includes(t) ? { ...this.periodFilters } : i, this.checked = /* @__PURE__ */ new Set(), this.result = null, this.load();
+  navigate(e, i = {}, s = "newest") {
+    clearTimeout(this.timer), clearTimeout(this.statusTimer), this.view = e, this.hint = this.notice = this.scope = "", this.detail = this.selected = this.editor = this.aiResult = this.effective = this.priceResult = null, this.priceProducts = [], this.offset = 0, this.sort = s, this.extra = {}, this.filters = ["overview", "analytics"].includes(e) ? { ...this.periodFilters } : i, this.checked = /* @__PURE__ */ new Set(), this.result = null, this.load();
   }
-  t(t) {
-    return w[t]?.[this.hass?.language?.startsWith("pl") ? 1 : 0] ?? t.replaceAll("_", " ");
+  t(e) {
+    return _[e]?.[this.hass?.language?.startsWith("pl") ? 1 : 0] ?? e.replaceAll("_", " ");
   }
   firstUpdated() {
     this.filters = this.periodFilters = this.dates(this.period), this.load();
@@ -2881,27 +2969,27 @@ class he extends D {
   disconnectedCallback() {
     clearTimeout(this.timer), clearTimeout(this.statusTimer), super.disconnectedCallback();
   }
-  async loadSplit(t, i = 0) {
+  async loadSplit(e, i = 0) {
     this.error = !1;
     try {
-      this.splitRows = await this.hass.callWS({ type: "basketiq/query", view: "split_items", filters: { product: t }, offset: i }), t !== this.splitSource && (this.splitSelection = /* @__PURE__ */ new Set()), this.splitSource = t, this.splitOffset = i;
+      this.splitRows = await this.hass.callWS({ type: "basketiq/query", view: "split_items", filters: { product: e }, offset: i }), e !== this.splitSource && (this.splitSelection = /* @__PURE__ */ new Set()), this.splitSource = e, this.splitOffset = i;
     } catch {
       this.error = !0;
     }
   }
   splitForm() {
     return n`<details><summary>${this.t("split_product")}</summary>
-      <form @submit=${(t) => {
-      this.loadSplit(this.formData(t).source);
+      <form @submit=${(e) => {
+      this.loadSplit(this.formData(e).source);
     }}>
         ${this.select("source", this.directory.products ?? [], this.splitSource, !1)}
         <button>${this.t("split_items")}</button>
       </form>
-      ${this.splitRows.length ? n`<ul>${this.splitRows.map((t) => n`<li><label>
-        <input type="checkbox" .checked=${this.splitSelection.has(String(t.id))} @change=${(i) => {
+      ${this.splitRows.length ? n`<ul>${this.splitRows.map((e) => n`<li><label>
+        <input type="checkbox" .checked=${this.splitSelection.has(String(e.id))} @change=${(i) => {
       const s = new Set(this.splitSelection);
-      i.target.checked ? s.add(String(t.id)) : s.delete(String(t.id)), this.splitSelection = s;
-    }}>${[t.purchased, t.account_name, t.name, t.quantity, t.unit, this.value(t.total, "total", String(t.currency ?? ""))].join(" · ")}
+      i.target.checked ? s.add(String(e.id)) : s.delete(String(e.id)), this.splitSelection = s;
+    }}>${[e.purchased, e.account_name, e.name, e.quantity, e.unit, this.value(e.total, "total", String(e.currency ?? ""))].join(" · ")}
       </label></li>`)}</ul>` : l}
       ${this.splitOffset ? n`<button @click=${() => {
       this.loadSplit(this.splitSource, this.splitOffset - 25);
@@ -2909,8 +2997,8 @@ class he extends D {
       ${this.splitRows.length === 25 ? n`<button @click=${() => {
       this.loadSplit(this.splitSource, this.splitOffset + 25);
     }}>${this.t("next")}</button>` : l}
-      ${this.splitSelection.size ? n`<form @submit=${async (t) => {
-      const { destination: i, name: s, future: a } = this.formData(t);
+      ${this.splitSelection.size ? n`<form @submit=${async (e) => {
+      const { destination: i, name: s, future: a } = this.formData(e);
       await this.edit("split", {
         source: this.splitSource,
         items: [...this.splitSelection],
@@ -2918,49 +3006,49 @@ class he extends D {
         future: a === "on"
       }, !1) && (this.splitSelection = /* @__PURE__ */ new Set(), await this.loadSplit(this.splitSource), await this.load());
     }}>
-        ${this.select("destination", (this.directory.products ?? []).filter((t) => t.id !== this.splitSource))}
+        ${this.select("destination", (this.directory.products ?? []).filter((e) => e.id !== this.splitSource))}
         <label>${this.t("name")}<input name="name" maxlength="191"></label>
         <label><input name="future" type="checkbox">${this.t("future_matches")}</label>
         <button>${this.t("split_product")} (${this.splitSelection.size})</button>
       </form>` : l}
       ${this.splitHistory.length ? n`<h3>${this.t("split_history")}</h3>
-        ${this.table(this.splitHistory.map((t) => {
-      const i = (a) => this.directory.products?.find((r) => r.id === a)?.name ?? a, s = Object.entries(t.impact ?? {}).map(([a, r]) => {
+        ${this.table(this.splitHistory.map((e) => {
+      const i = (a) => this.directory.products?.find((r) => r.id === a)?.name ?? a, s = Object.entries(e.impact ?? {}).map(([a, r]) => {
         const { amount: o, unknown: c } = r;
         return [this.value(o, "total", a), c ? `${c} · ${this.t("unknown")}` : ""].filter(Boolean).join(" + ");
       }).join("; ");
-      return { ...t, source: i(t.source), destination: i(t.destination), lines_moved: t.lines, mapped_expenditure: s };
+      return { ...e, source: i(e.source), destination: i(e.destination), lines_moved: e.lines, mapped_expenditure: s };
     }), ["stamp", "source", "destination", "lines_moved", "mapped_expenditure", "undone"], {
       action: "undo_split",
-      run: async (t) => {
-        t.undone || (await this.edit("undo_split", { operation: t.operation }, !1), this.error || (this.splitSource && await this.loadSplit(this.splitSource), await this.load()));
+      run: async (e) => {
+        e.undone || (await this.edit("undo_split", { operation: e.operation }, !1), this.error || (this.splitSource && await this.loadSplit(this.splitSource), await this.load()));
       }
     })}` : l}
     </details>`;
   }
   todoChoices() {
-    return [{ id: "owned", name: this.t("owned") }, ...(this.todoDestinations.entities ?? []).filter((t) => t.supported)];
+    return [{ id: "owned", name: this.t("owned") }, ...(this.todoDestinations.entities ?? []).filter((e) => e.supported)];
   }
   todoForm() {
-    const t = this.todoDestinations.settings ?? {};
+    const e = this.todoDestinations.settings ?? {};
     return n`<details><summary>${this.t("todo_destination")}</summary><p>${this.t("todo_provider_limit")}</p>
       ${(this.todoDestinations.entities ?? []).filter((i) => !i.supported).map((i) => n`<p>${i.name} · ${this.t("unsupported")}</p>`)}
       ${["default", "product", "category"].map((i) => n`<form @submit=${(s) => {
       this.edit("todo_destination", { scope: i, ...this.formData(s) });
     }}>
         ${i === "default" ? n`<strong>${this.t(i)}</strong>` : this.select("target", i === "product" ? this.directory.products ?? [] : this.directory.categories ?? [], "", !1)}
-        ${this.select("entity", this.todoChoices(), i === "default" ? String(t.default ?? "owned") : "", i !== "default")}
+        ${this.select("entity", this.todoChoices(), i === "default" ? String(e.default ?? "owned") : "", i !== "default")}
         <button>${this.t("save")}</button>
       </form>`)}
-      ${["product", "category"].map((i) => Object.entries(t[i] ?? {}).map(([s, a]) => n`<p>${(i === "product" ? this.directory.products : this.directory.categories)?.find((r) => r.id === s)?.name ?? this.t("unknown")} · ${this.todoChoices().find((r) => r.id === a)?.name ?? this.t("unknown")}</p>`))}
+      ${["product", "category"].map((i) => Object.entries(e[i] ?? {}).map(([s, a]) => n`<p>${(i === "product" ? this.directory.products : this.directory.categories)?.find((r) => r.id === s)?.name ?? this.t("unknown")} · ${this.todoChoices().find((r) => r.id === a)?.name ?? this.t("unknown")}</p>`))}
     </details>`;
   }
-  async edit(t, i, s = !0) {
+  async edit(e, i, s = !0) {
     if (!this.busy) {
-      this.notice = "", this.aiPending = ["classify", "receipt_image", "explain"].includes(t), this.busy = !0, this.error = !1;
+      this.notice = "", this.aiPending = ["classify", "receipt_image", "explain"].includes(e), this.busy = !0, this.error = !1;
       try {
-        const a = await this.hass.callWS({ type: "basketiq/edit", operation: t, data: i });
-        return s && (t === "assign" && this.detail && await this.receipt(this.detail), this.editor = null, this.checked = /* @__PURE__ */ new Set(), this.notice = this.t("saved"), await this.load(!0)), a;
+        const a = await this.hass.callWS({ type: "basketiq/edit", operation: e, data: i });
+        return s && (e === "assign" && this.detail && await this.receipt(this.detail), this.editor = null, this.checked = /* @__PURE__ */ new Set(), this.notice = this.t("saved"), await this.load(!0)), a;
       } catch {
         this.error = !0;
       } finally {
@@ -2968,43 +3056,43 @@ class he extends D {
       }
     }
   }
-  async action(t, i = {}) {
+  async action(e, i = {}) {
     if (this.error = !1, !this.busy) {
       this.busy = !0, this.notice = "";
       try {
-        await this.hass.callService("basketiq", t, i), this.notice = this.t("success"), await this.load(!0);
+        await this.hass.callService("basketiq", e, i), this.notice = this.t("success"), await this.load(!0);
       } catch {
         this.error = !0, this.busy = !1;
       }
     }
   }
-  value(t, i = "", s) {
-    if (t == null || t === "") return "—";
-    if (i === "retailer") return $(t);
-    if (i === "unit" && t === "piece") return this.t("pcs");
-    if (["category", "parent", "equivalent", "member"].includes(i) && this.targets(i === "parent" ? "category" : i).some((a) => a.id === t)) return String(this.lookup(i, t));
-    if (["before", "after", "purchased", "last_purchase", "last_observed", "stamp", "start", "end", "observed", "date", "predicted", "next_purchase", "reference_start", "reference_end", "period"].includes(i)) return this.date(t);
-    if (["unit", "destination", "current_list", "write_status"].includes(i)) return String(this.todoChoices().find((a) => a.id === t)?.name ?? this.t(String(t)));
-    if (typeof t == "string" && ["quantity", "suggested_quantity", "last_quantity", "old_size", "new_size"].includes(i)) return String(t).replace(".", ",");
-    if (typeof t == "boolean") return this.t(t ? "yes" : "no");
-    if (typeof t == "object" && "numerator" in t) {
-      const a = t;
+  value(e, i = "", s) {
+    if (e == null || e === "") return "—";
+    if (i === "retailer") return $(e);
+    if (i === "unit" && e === "piece") return this.t("pcs");
+    if (["category", "parent", "equivalent", "member"].includes(i) && this.targets(i === "parent" ? "category" : i).some((a) => a.id === e)) return String(this.lookup(i, e));
+    if (["before", "after", "purchased", "last_purchase", "last_observed", "stamp", "start", "end", "observed", "date", "predicted", "next_purchase", "reference_start", "reference_end", "period"].includes(i)) return this.date(e);
+    if (["unit", "destination", "current_list", "write_status"].includes(i)) return String(this.todoChoices().find((a) => a.id === e)?.name ?? this.t(String(e)));
+    if (typeof e == "string" && ["quantity", "suggested_quantity", "last_quantity", "old_size", "new_size"].includes(i)) return String(e).replace(".", ",");
+    if (typeof e == "boolean") return this.t(e ? "yes" : "no");
+    if (typeof e == "object" && "numerator" in e) {
+      const a = e;
       return this.value(a.numerator / a.denominator, i, s);
     }
-    if (typeof t == "number") {
+    if (typeof e == "number") {
       if (s === "" && ["amount", "actual_paid", "average_basket", "total", "savings", "known_savings", "price", "last", "min", "max", "median", "average"].includes(i)) return "—";
-      if (["old_size", "new_size"].includes(i)) return t.toLocaleString("pl-PL", { maximumFractionDigits: 5 });
+      if (["old_size", "new_size"].includes(i)) return e.toLocaleString("pl-PL", { maximumFractionDigits: 5 });
       const a = s && !["receipts", "known_totals", "incomplete", "unknown_lines", "utilized_percent", "lines", "observations", "reconciled", "unreconciled", "change_percent"].includes(i);
-      return new Intl.NumberFormat("pl-PL", a ? { style: "currency", currency: s, maximumFractionDigits: 2 } : { maximumFractionDigits: 2 }).format(a ? t / 100 : t);
+      return new Intl.NumberFormat("pl-PL", a ? { style: "currency", currency: s, maximumFractionDigits: 2 } : { maximumFractionDigits: 2 }).format(a ? e / 100 : e);
     }
-    return ["status", "scope", "kind", "purpose"].includes(i) ? this.t(String(t)) : String(t);
+    return ["status", "scope", "kind", "purpose"].includes(i) ? this.t(String(e)) : String(e);
   }
-  table(t, i, s) {
-    return t.length ? n`<div class="table responsive"><table><thead><tr>
+  table(e, i, s) {
+    return e.length ? n`<div class="table responsive"><table><thead><tr>
       ${s?.select ? n`<th scope="col">${this.t("selected")}</th>` : l}
       ${i.map((a) => n`<th scope="col">${this.t(a)}</th>`)}
       ${s?.action ? n`<th scope="col">${this.t(s.action)}</th>` : l}
-      </tr></thead><tbody>${t.map((a) => n`<tr>
+      </tr></thead><tbody>${e.map((a) => n`<tr>
       ${s?.select ? n`<td>${s.select(a) ? n`<input type="checkbox"
         aria-label=${`${this.t("selected")} ${a.name ?? ""}`}
         .checked=${this.checked.has(s.select(a))} @change=${(r) => {
@@ -3015,72 +3103,72 @@ class he extends D {
       ${s?.action ? n`<td><button @click=${() => s.run(a)}>${this.t(s.action)}</button></td>` : l}
       </tr>`)}</tbody></table></div>` : n`<p>${this.t("empty")}</p>`;
   }
-  select(t, i, s = "", a = !0, r = "any") {
-    return n`<label>${this.t(t.replace(/\d+$/, ""))}<select @change=${(o) => {
-      t === "scope" && (this.scope = o.target.value);
-    }} name=${t} .value=${s} ?required=${!a}>
+  select(e, i, s = "", a = !0, r = "any") {
+    return n`<label>${this.t(e.replace(/\d+$/, ""))}<select @change=${(o) => {
+      e === "scope" && (this.scope = o.target.value);
+    }} name=${e} .value=${s} ?required=${!a}>
       ${a ? n`<option value="">${this.t(r)}</option>` : l}
       ${i.map((o) => n`<option .value=${String(o.id)} ?selected=${s === o.id}>${o.name}</option>`)}
     </select></label>`;
   }
-  choices(t) {
-    return t.map((i) => ({ id: i, name: this.t(i) }));
+  choices(e) {
+    return e.map((i) => ({ id: i, name: this.t(i) }));
   }
-  formData(t) {
-    return t.preventDefault(), Object.fromEntries(new FormData(t.currentTarget));
+  formData(e) {
+    return e.preventDefault(), Object.fromEntries(new FormData(e.currentTarget));
   }
   filtersForm() {
-    const t = this.directory, i = String(this.filters.search ?? "");
+    const e = this.directory, i = String(this.filters.search ?? "");
     return n`<form @submit=${(s) => {
       const { sort: a, ...r } = this.formData(s);
       this.sort = a || "newest", this.filters = Object.fromEntries(Object.entries(r).filter(([, o]) => o !== "").map(([o, c]) => [o, ["minimum", "maximum"].includes(o) ? T(c) : c])), this.offset = 0, this.editor = null, this.checked = /* @__PURE__ */ new Set(), this.load();
     }}>
       <label>${this.t("search")}<input name="search" .value=${i} maxlength="191"></label>
       ${["start", "end"].map((s) => n`<label>${this.t(s)}<input name=${s} type="date" .value=${String(this.filters[s] ?? "")}></label>`)}
-      ${this.select("account", t.accounts ?? [], String(this.filters.account ?? ""))}
-      ${this.select("retailer", [...new Set((t.accounts ?? []).map((s) => s.retailer))].map((s) => ({ id: s, name: $(s) })), String(this.filters.retailer ?? ""))}
+      ${this.select("account", e.accounts ?? [], String(this.filters.account ?? ""))}
+      ${this.select("retailer", [...new Set((e.accounts ?? []).map((s) => s.retailer))].map((s) => ({ id: s, name: $(s) })), String(this.filters.retailer ?? ""))}
       <label>${this.t("currency")}<input name="currency" maxlength="3" pattern="[A-Z]{3}" .value=${String(this.filters.currency ?? "")}></label>
-      ${this.select("member", t.members ?? [], String(this.filters.member ?? ""))}
-      ${this.select("category", t.categories ?? [], String(this.filters.category ?? ""))}
-      ${this.select("product", t.products ?? [], String(this.filters.product ?? ""))}
-      ${this.select("equivalent", t.groups ?? [], String(this.filters.equivalent ?? ""))}
+      ${this.select("member", e.members ?? [], String(this.filters.member ?? ""))}
+      ${this.select("category", e.categories ?? [], String(this.filters.category ?? ""))}
+      ${this.select("product", e.products ?? [], String(this.filters.product ?? ""))}
+      ${this.select("equivalent", e.groups ?? [], String(this.filters.equivalent ?? ""))}
       ${this.view === "receipts" ? n`${["minimum", "maximum"].map((s) => n`<label>${this.t(s)}
         <input type="number" step="0.01" name=${s} .value=${this.filters[s] != null ? (Number(this.filters[s]) / 100).toFixed(2) : ""}></label>`)}
         ${this.select("sort", this.choices(["newest", "oldest", "highest"]), this.sort, !1)}` : l}
       <button class="primary">${this.t("search")}</button>
     </form>`;
   }
-  download(t, i) {
-    const s = URL.createObjectURL(new Blob([t], { type: "application/octet-stream" })), a = document.createElement("a");
+  download(e, i) {
+    const s = URL.createObjectURL(new Blob([e], { type: "application/octet-stream" })), a = document.createElement("a");
     a.href = s, a.download = i, a.click(), setTimeout(() => URL.revokeObjectURL(s), 1e3);
   }
   receiptRequest = 0;
-  async receipt(t) {
+  async receipt(e) {
     this.error = !1, this.pdfPages = 0;
     const i = this.request, s = ++this.receiptRequest;
     try {
-      const a = await this.hass.callWS({ type: "basketiq/query", view: "receipt", account: t.account, external: t.external });
+      const a = await this.hass.callWS({ type: "basketiq/query", view: "receipt", account: e.account, external: e.external });
       i === this.request && s === this.receiptRequest && (this.detail = a, this.editor = null, this.effective = null);
     } catch {
       this.error = !0;
     }
   }
-  catalogEditor(t) {
-    const i = this.editor?.kind === t ? this.editor : null;
+  catalogEditor(e) {
+    const i = this.editor?.kind === e ? this.editor : null;
     return n`<form @submit=${(s) => {
       const a = this.formData(s);
       this.edit("catalog", {
-        kind: t,
+        kind: e,
         name: a.name,
         ...i ? { key: i.id } : {},
-        ...t === "category" ? { parent: a.parent || null, archived: !!a.archived } : {},
-        ...t === "product" ? { category: a.category || null, equivalent: a.equivalent || null } : {}
+        ...e === "category" ? { parent: a.parent || null, archived: !!a.archived } : {},
+        ...e === "product" ? { category: a.category || null, equivalent: a.equivalent || null } : {}
       });
     }}>
-      <label>${this.t(t)}<input name="name" required maxlength="191" .value=${String(i?.name ?? "")}></label>
-      ${t === "category" ? n`${this.select("parent", this.directory.categories ?? [], String(i?.parent ?? ""))}
+      <label>${this.t(e)}<input name="name" required maxlength="191" .value=${String(i?.name ?? "")}></label>
+      ${e === "category" ? n`${this.select("parent", this.directory.categories ?? [], String(i?.parent ?? ""))}
         <label>${this.t("archived")}<input name="archived" type="checkbox" .checked=${!!i?.archived}></label>` : l}
-      ${t === "product" ? n`${this.select("category", this.directory.categories ?? [], String(i?.category ?? ""))}
+      ${e === "product" ? n`${this.select("category", this.directory.categories ?? [], String(i?.category ?? ""))}
         ${this.select("equivalent", this.directory.groups ?? [], String(i?.equivalent ?? ""))}` : l}
       <button class="primary">${this.t(i ? "save" : "create")}</button>
       ${i ? n`<button type="button" @click=${() => {
@@ -3088,22 +3176,22 @@ class he extends D {
     }}>${this.t("close")}</button>` : l}
     </form>`;
   }
-  async loadQueue(t, i = this.request) {
+  async loadQueue(e, i = this.request) {
     try {
-      const s = await this.hass.callWS({ type: "basketiq/query", view: "ai_queue", offset: t });
-      i === this.request && (this.aiQueue = s.rows, this.aiCounts = s.counts, this.aiOffset = t);
+      const s = await this.hass.callWS({ type: "basketiq/query", view: "ai_queue", offset: e });
+      i === this.request && (this.aiQueue = s.rows, this.aiCounts = s.counts, this.aiOffset = e);
     } catch {
       i === this.request && (this.error = !0);
     }
   }
   queueForm() {
-    const t = Object.keys(this.hass.states).filter((i) => i.startsWith("ai_task."));
-    return !t.length || this.view !== "mapping" ? l : n`<details><summary>${this.t("ai_queue")}</summary><p>${this.t("ai_notice")}</p>
+    const e = Object.keys(this.hass.states).filter((i) => i.startsWith("ai_task."));
+    return !e.length || this.view !== "mapping" ? l : n`<details><summary>${this.t("ai_queue")}</summary><p>${this.t("ai_notice")}</p>
       ${this.checked.size ? n`<form @submit=${(i) => {
       const s = this.formData(i);
       this.edit("queue_ai", { entity: s.ai, items: [...this.checked], batch_size: Number(s.batch_size) });
     }}>
-        ${this.select("ai", t.map((i) => ({ id: i, name: this.friendly(i) })), "", !1)}
+        ${this.select("ai", e.map((i) => ({ id: i, name: this.friendly(i) })), "", !1)}
         <label>${this.t("batch_size")}<input type="number" name="batch_size" min="1" max="20" value="5" required></label>
         <button>${this.t("queue_ai")}</button>
       </form>` : l}
@@ -3126,7 +3214,7 @@ class he extends D {
         </button>`)}
     </details>`;
   }
-  mapping(t, i = !1) {
+  mapping(e, i = !1) {
     return n`
       ${i ? l : this.splitForm()}
       ${this.queueForm()}
@@ -3150,7 +3238,7 @@ class he extends D {
           <button>${this.t("merge_product")}</button>
         </form>
       </details>
-      ${this.table(t, ["name", "retailer", "occurrences", "canonical_name"], { action: "edit", select: (s) => String(s.sample_item), run: (s) => {
+      ${this.table(e, ["name", "retailer", "occurrences", "canonical_name"], { action: "edit", select: (s) => String(s.sample_item), run: (s) => {
       this.assign(s);
     } })}
       ${this.checked.size ? n`<form @submit=${(s) => {
@@ -3165,8 +3253,8 @@ class he extends D {
   mappingDialog() {
     return this.editor?.kind === "assignment" ? n`<dialog id="assign" @close=${() => this.editor = null}>
         <div class="line"><h3>${this.t("mappings")}</h3><button @click=${() => this.editor = null}>${this.t("close")}</button></div>
-        <form @submit=${(t) => {
-      const i = this.formData(t), a = this.editor[{ item: "sample_item", retailer_product: "product", gtin: "gtin" }[i.scope] ?? ""];
+        <form @submit=${(e) => {
+      const i = this.formData(e), a = this.editor[{ item: "sample_item", retailer_product: "product", gtin: "gtin" }[i.scope] ?? ""];
       this.edit("assign", { assignments: [{ scope: i.scope, target: a, canonical: i.product || null }] });
     }}>
           <strong>${this.editor.name}</strong>
@@ -3174,37 +3262,37 @@ class he extends D {
           ${this.select(
       "product",
       this.directory.products ?? [],
-      String(this.editor.canonical ?? this.directory.products?.find((t) => String(t.name).toLowerCase().trim() === String(this.editor?.name).toLowerCase().trim())?.id ?? ""),
+      String(this.editor.canonical ?? this.directory.products?.find((e) => String(e.name).toLowerCase().trim() === String(this.editor?.name).toLowerCase().trim())?.id ?? ""),
       !0,
       "no_mapping"
     )}
           <button class="primary">${this.t("assignments")}</button>
         </form>
         ${this.error ? n`<p class="error" role="alert">${this.t("failed")}</p>` : l}
-        <details><summary>${this.t("new_product")}</summary><form @submit=${async (t) => {
-      const { name: i, category: s, equivalent: a } = this.formData(t), r = i.trim();
+        <details><summary>${this.t("new_product")}</summary><form @submit=${async (e) => {
+      const { name: i, category: s, equivalent: a } = this.formData(e), r = i.trim();
       if (!r) return;
       const o = this.directory.products?.find((d) => String(d.name).toLocaleLowerCase("pl") === r.toLocaleLowerCase("pl")), c = o?.id ?? await this.edit("catalog", { kind: "product", name: r, category: s || null, equivalent: a || null }, !1);
       typeof c == "string" && this.editor && (o || (this.directory = { ...this.directory, products: [...this.directory.products ?? [], { id: c, name: r, category: s, equivalent: a }] }), this.editor = { ...this.editor, canonical: c });
     }}>
         <label>${this.t("name")}<input name="name" required maxlength="191" .value=${String(this.aiResult?.normalized_name ?? "")}></label>
-        ${this.select("category", this.directory.categories ?? [], String(this.directory.categories?.find((t) => t.name === this.aiResult?.category)?.id ?? ""), !0, "unmapped")}
-        ${this.select("equivalent", this.directory.groups ?? [], String(this.directory.groups?.find((t) => t.name === this.aiResult?.group)?.id ?? ""), !0, "unmapped")}
+        ${this.select("category", this.directory.categories ?? [], String(this.directory.categories?.find((e) => e.name === this.aiResult?.category)?.id ?? ""), !0, "unmapped")}
+        ${this.select("equivalent", this.directory.groups ?? [], String(this.directory.groups?.find((e) => e.name === this.aiResult?.group)?.id ?? ""), !0, "unmapped")}
         <button>${this.t("select_create")}</button></form></details>
         <button @click=${async () => {
-      const t = await this.edit("similarity", { item: this.editor?.sample_item }, !1);
-      this.similarityRows = t ?? [];
+      const e = await this.edit("similarity", { item: this.editor?.sample_item }, !1);
+      this.similarityRows = e ?? [];
     }}>${this.t("similarity")}</button>
         ${this.table(
-      this.similarityRows.map((t) => ({ ...t, reasons: String(t.reasons).split(", ").map((i) => this.t(i)).join(", ") })),
+      this.similarityRows.map((e) => ({ ...e, reasons: String(e.reasons).split(", ").map((i) => this.t(i)).join(", ") })),
       ["name", "score", "reasons"],
-      { action: "choose", run: (t) => {
-        this.editor = { ...this.editor, canonical: t.id };
+      { action: "choose", run: (e) => {
+        this.editor = { ...this.editor, canonical: e.id };
       } }
     )}
         ${this.editor.product ? n`<details><summary>${this.t("package")}</summary>
-          <form @submit=${(t) => {
-      const i = this.formData(t);
+          <form @submit=${(e) => {
+      const i = this.formData(e);
       this.edit("package", { ...i, count: Number(i.count), product: this.editor?.product });
     }}>
             <label>${this.t("size")}<input name="size" required></label>
@@ -3213,25 +3301,25 @@ class he extends D {
             <button>${this.t("save")}</button>
           </form>
         </details>` : l}
-        ${Object.keys(this.hass.states).some((t) => t.startsWith("ai_task.")) ? n`
+        ${Object.keys(this.hass.states).some((e) => e.startsWith("ai_task.")) ? n`
           <details><summary>${this.t("ai_classify")}</summary><p>${this.t("ai_notice")}</p>
-          <form @submit=${async (t) => {
-      const i = this.formData(t);
+          <form @submit=${async (e) => {
+      const i = this.formData(e);
       this.aiResult = await this.edit("classify", { entity: i.ai, item: this.editor?.sample_item }, !1) ?? null;
     }}>
-            ${this.select("ai", Object.keys(this.hass.states).filter((t) => t.startsWith("ai_task.")).map((t) => ({ id: t, name: this.friendly(t) })), "", !1)}
+            ${this.select("ai", Object.keys(this.hass.states).filter((e) => e.startsWith("ai_task.")).map((e) => ({ id: e, name: this.friendly(e) })), "", !1)}
             <button>${this.t("ai_classify")}</button>
           </form>
           ${this.aiResult ? this.table([this.aiResult], ["normalized_name", "category", "group", "model_confidence", "explanation"]) : l}
           </details>` : l}</dialog>` : l;
   }
-  budget(t) {
+  budget(e) {
     return n`<form @submit=${(i) => {
       const { month: s } = this.formData(i);
       this.month = s, this.load();
     }}><label>${this.t("date")}<input type="month" name="month" .value=${this.month}></label><button>${this.t("refresh")}</button></form>
     ${this.table(
-      t,
+      e,
       ["name", "currency", "scope", "actual", "remaining", "utilized_percent", "forecast", "daily_allowance", "expected_overspending"],
       { money: !0, action: "edit", run: (i) => {
         this.scope = "", this.editor = i;
@@ -3251,13 +3339,13 @@ class he extends D {
     </form>`;
   }
   imageForm() {
-    const t = Object.keys(this.hass.states).filter((i) => i.startsWith("ai_task."));
-    return t.length ? n`<details><summary>${this.t("receipt_image")}</summary><p>${this.t("image_notice")}</p>
+    const e = Object.keys(this.hass.states).filter((i) => i.startsWith("ai_task."));
+    return e.length ? n`<details><summary>${this.t("receipt_image")}</summary><p>${this.t("image_notice")}</p>
       <form @submit=${async (i) => {
       const { ai: s, source: a } = this.formData(i);
       this.aiResult = await this.edit("receipt_image", { entity: s, source: a }, !1) ?? null;
     }}>
-        ${this.select("ai", t.map((i) => ({ id: i, name: this.friendly(i) })), "", !1)}
+        ${this.select("ai", e.map((i) => ({ id: i, name: this.friendly(i) })), "", !1)}
         <label>${this.t("source")}<input name="source" placeholder="media-source://media_source/local/receipt.jpg" maxlength="512" required></label>
         <button>${this.t("receipt_image")}</button>
       </form>
@@ -3274,8 +3362,8 @@ class he extends D {
     </details>` : l;
   }
   manualForm() {
-    return n`<details><summary>${this.t("manual_receipt")}</summary><form @submit=${(t) => {
-      const i = this.formData(t), s = Array.from({ length: this.manualLines }, (a, r) => ({
+    return n`<details><summary>${this.t("manual_receipt")}</summary><form @submit=${(e) => {
+      const i = this.formData(e), s = Array.from({ length: this.manualLines }, (a, r) => ({
         name: i[`name${r}`],
         quantity: i[`quantity${r}`],
         unit: i[`unit${r}`],
@@ -3294,7 +3382,7 @@ class he extends D {
       <label>${this.t("date")}<input type="datetime-local" name="purchased" required></label>
       <label>${this.t("currency")}<input name="currency" value="PLN" maxlength="3" pattern="[A-Za-z]{3}" required></label>
       <label>${this.t("total")}<input type="number" step="0.01" name="total" required></label>
-      ${Array.from({ length: this.manualLines }, (t, i) => n`
+      ${Array.from({ length: this.manualLines }, (e, i) => n`
         <fieldset><legend>${this.t("item")} ${i + 1}</legend>
           <label>${this.t("name")}<input name=${`name${i}`} maxlength="191" required></label>
           <label>${this.t("quantity")}<input name=${`quantity${i}`} value="1" required></label>
@@ -3310,8 +3398,8 @@ class he extends D {
   }
   importForm() {
     return n`<details><summary>${this.t("import")}</summary>
-      <form @submit=${(t) => {
-      this.edit("import", this.formData(t));
+      <form @submit=${(e) => {
+      this.edit("import", this.formData(e));
     }}>
         ${this.select("format", this.choices(["json", "csv"]), "json", !1)}
         <label>${this.t("source")}<textarea name="source" rows="5" maxlength="500000" required></textarea></label>
@@ -3321,8 +3409,8 @@ class he extends D {
   }
   automationForm() {
     return n`<details><summary>${this.t("todo_complete")}</summary>
-      <form @submit=${(t) => {
-      const { equivalent: i, enabled: s } = this.formData(t);
+      <form @submit=${(e) => {
+      const { equivalent: i, enabled: s } = this.formData(e);
       this.edit("rule", { scope: "equivalent", target: i, purpose: "todo_complete", enabled: s === "enabled" });
     }}>
         ${this.select("equivalent", this.directory.groups ?? [], "", !1)}
@@ -3330,8 +3418,8 @@ class he extends D {
         <button>${this.t("save")}</button>
       </form>
     </details><details><summary>${this.t("automation")}</summary>
-      <form @submit=${(t) => {
-      const i = this.formData(t);
+      <form @submit=${(e) => {
+      const i = this.formData(e);
       this.edit("automation", {
         equivalent: i.equivalent,
         add_enabled: !!i.add_enabled,
@@ -3348,7 +3436,7 @@ class he extends D {
     </details>`;
   }
   notificationForm() {
-    const t = Object.keys(this.hass.states).filter((c) => c.startsWith("notify.")), i = [
+    const e = Object.keys(this.hass.states).filter((c) => c.startsWith("notify.")), i = [
       "budget_threshold",
       "budget_exceeded",
       "predicted_overspending",
@@ -3368,7 +3456,7 @@ class he extends D {
     return n`<details><summary>${this.t("notifications")}</summary><form @submit=${(c) => {
       const d = this.formData(c);
       this.edit("notification_settings", {
-        entities: t.filter((u) => d[u] === "on"),
+        entities: e.filter((u) => d[u] === "on"),
         scripts: r.filter((u) => d[u] === "on"),
         grouped: d.grouped === "on",
         thresholds: {
@@ -3384,7 +3472,7 @@ class he extends D {
         kinds: i.filter((u) => d[u] === "on")
       });
     }}>
-        <fieldset><legend>${this.t("recipients")}</legend>${t.map((c) => n`<label>${this.friendly(c)}
+        <fieldset><legend>${this.t("recipients")}</legend>${e.map((c) => n`<label>${this.friendly(c)}
           <input type="checkbox" name=${c} .checked=${o.includes(c)}></label>`)}</fieldset>
         ${r.length ? n`<fieldset><legend>${this.t("notify_scripts")}</legend>${r.map((c) => n`<label>${this.friendly(c)}
           <input type="checkbox" name=${c} .checked=${(s.scripts ?? []).includes(c)}></label>`)}</fieldset>` : l}
@@ -3403,8 +3491,8 @@ class he extends D {
   }
   couponFilter() {
     return n`<details><summary>${this.t("coupon_auto")}</summary><p>${this.t("coupon_auto_note")}</p>
-      <form @submit=${(t) => {
-      const { account: i, enabled: s } = this.formData(t);
+      <form @submit=${(e) => {
+      const { account: i, enabled: s } = this.formData(e);
       this.edit("rule", {
         scope: i ? "account" : "household",
         target: i || "household",
@@ -3416,25 +3504,25 @@ class he extends D {
         ${this.select("enabled", this.choices(["enabled", "excluded", "inherit"]), "enabled", !1)}
         <button>${this.t("save")}</button>
       </form>
-      ${Object.entries({ product: "products", group: "groups", category: "categories" }).map(([t, i]) => n`
+      ${Object.entries({ product: "products", group: "groups", category: "categories" }).map(([e, i]) => n`
         <form @submit=${(s) => {
       const a = this.formData(s);
-      this.edit("rule", { scope: t, target: a[t], purpose: "coupon_auto", enabled: a.enabled === "enabled" });
+      this.edit("rule", { scope: e, target: a[e], purpose: "coupon_auto", enabled: a.enabled === "enabled" });
     }}>
-          ${this.select(t, this.directory[i] ?? [], "", !1)}
+          ${this.select(e, this.directory[i] ?? [], "", !1)}
           ${this.select("enabled", this.choices(["enabled", "excluded"]), "enabled", !1)}
           <button>${this.t("save")}</button>
         </form>`)}
     </details>`;
   }
   aiAnalysis() {
-    const t = Object.keys(this.hass.states).filter((i) => i.startsWith("ai_task."));
-    return t.length ? n`<details><summary>${this.t("ai_analysis")}</summary><p>${this.t("ai_analysis_notice")}</p>
+    const e = Object.keys(this.hass.states).filter((i) => i.startsWith("ai_task."));
+    return e.length ? n`<details><summary>${this.t("ai_analysis")}</summary><p>${this.t("ai_analysis_notice")}</p>
       <form @submit=${async (i) => {
       const { ai: s, period: a } = this.formData(i);
       this.aiResult = await this.edit("explain", { entity: s, period: a }, !1) ?? null;
     }}>
-        ${this.select("ai", t.map((i) => ({ id: i, name: this.friendly(i) })), "", !1)}
+        ${this.select("ai", e.map((i) => ({ id: i, name: this.friendly(i) })), "", !1)}
         ${this.select("period", this.choices(["week", "month"]), "week", !1)}
         <button>${this.t("ai_analysis")}</button>
       </form>
@@ -3448,11 +3536,11 @@ class he extends D {
     </details>` : l;
   }
   content() {
-    const t = Array.isArray(this.result) ? this.result : [], i = this.result;
+    const e = Array.isArray(this.result) ? this.result : [], i = this.result;
     switch (this.view) {
       case "overview":
       case "analytics":
-        return n`${ce(this, i ?? {})}
+        return n`${de(this, i ?? {})}
           ${this.view === "analytics" ? n`<details><summary>${this.t("details")}</summary>
           ${this.table(i?.currency_totals ?? [], ["currency", "actual_paid", "known_savings", "receipts", "average_basket", "median_basket", "incomplete"], { money: !0, run: () => {
         } })}
@@ -3470,9 +3558,9 @@ class he extends D {
             <h3>${this.t(s)}</h3>${this.table(m(i?.[s]).map((a) => ({ ...a, target: this.lookup(s, a.target) })), [s === "adjustments" ? "kind" : "target", "currency", "amount"], { money: !0, run: () => {
         } })}`) : l}</details>` : l}`;
       case "receipts":
-        return de(this);
+        return he(this);
       case "products":
-        return n`${At(this, t)}${this.splitForm()}<details><summary>${this.t("mappings")}</summary>${this.mapping(t, !0)}</details>`;
+        return n`${At(this, e)}${this.splitForm()}<details><summary>${this.t("mappings")}</summary>${this.mapping(e, !0)}</details>`;
       case "product_detail":
         return n`<section><h3>${this.selected?.canonical_name || this.selected?.name}</h3><small>${this.selected?.name}</small>
         <div class="actions"><button @click=${() => this.assign(this.selected)}>${this.t("mapping")}</button>
@@ -3482,10 +3570,10 @@ class he extends D {
         ${this.directory.accounts?.some((s) => s.retailer === "biedronka" && s.enabled) ? n`<button @click=${() => {
           this.priceBarcode = String(this.selected?.gtin ?? ""), this.navigate("prices", this.filters);
         }}>${this.t("current_price")}</button>` : l}</div></section>
-        ${le(this, t)}${t.length ? l : n`<p>${this.t("insufficient_evidence")}</p>`}
-        ${this.splitForm()}<h3>${this.t("receipts")}</h3>${et(this, m(this.extra.purchases))}`;
+        ${ue(this, e)}${e.length ? l : n`<p>${this.t("insufficient_evidence")}</p>`}
+        ${this.splitForm()}<h3>${this.t("receipts")}</h3>${it(this, m(this.extra.purchases))}`;
       case "mapping":
-        return this.mapping(t);
+        return this.mapping(e);
       case "categories":
         return n`
         <details><summary>${this.t("merge_category")}</summary>
@@ -3506,7 +3594,7 @@ class he extends D {
           this.editor = { ...s, kind: "group" };
         } })}`;
       case "coupons":
-        return n`${se(this, t)}${this.couponFilter()}
+        return n`${ne(this, e)}${this.couponFilter()}
         ${this.editor ? n`<dialog id="coupon" @close=${() => this.editor = null}><button @click=${() => this.editor = null}>${this.t("close")}</button><h3>${this.editor.title}</h3>${this.error ? n`<p role="alert" class="error">${this.t("failed")}</p>` : l}
           ${this.table(m(this.editor.matches).map((s) => ({ ...s, key: s.target, target: this.lookup(String(s.scope), s.target) })), ["scope", "target"], {
           action: "remove",
@@ -3526,13 +3614,13 @@ class he extends D {
         return i ? n`${this.table([i], ["card", "balance"])}${this.table(m(i.opening_hours), ["date", "opening_time", "closing_time"])}<h3>${this.t("campaigns")}</h3>
       <div class="cards">${m(i.campaigns).map((s) => n`<section><h3>${s.name}</h3><p>${s.headline}</p>${this.t("balance")} · ${this.value(s.balance)}<small>${this.date(s.end_on)}</small>${this.table([s], ["available_rewards", "remaining"])}</section>`)}</div>` : n`<p>${this.t("empty")}</p>`;
       case "prices":
-        return oe(this, t);
+        return le(this, e);
       case "budgets":
-        return this.budget(t);
+        return this.budget(e);
       case "predictions":
         return n`<p>${this.t("model")}</p>
         ${this.table(
-          t,
+          e,
           ["name", "unit", "last_purchase", "last_quantity", "typical_interval_days", "daily_consumption_estimate", "next_purchase", "suggested_quantity", "status", "confidence", "purchase_days", "seasonal_years"],
           { action: "stock_override", run: (s) => {
             s.status !== "occurrence_only" && (this.editor = s);
@@ -3555,10 +3643,10 @@ class he extends D {
       case "shopping_items":
         return this.owned(i ?? {});
       case "suggestions":
-        return re(this, t);
+        return ce(this, e);
       case "accounts":
       case "diagnostics":
-        return ie(this);
+        return ae(this);
       case "database":
         return n`<section><button @click=${() => {
           this.action("export");
@@ -3568,7 +3656,7 @@ class he extends D {
       case "lists":
         return n`${this.todoForm()}${this.automationForm()}`;
       case "intelligence":
-        return Object.keys(this.hass.states).some((s) => s.startsWith("ai_task.")) ? n`${this.aiAnalysis()}${this.imageForm()}${this.mapping(t)}` : n`<p>${this.t("no_ai")}</p>`;
+        return Object.keys(this.hass.states).some((s) => s.startsWith("ai_task.")) ? n`${this.aiAnalysis()}${this.imageForm()}${this.mapping(e)}` : n`<p>${this.t("no_ai")}</p>`;
       case "settings":
         return n`<p>${this.t("receipt_rule")}</p>
         <form @submit=${(s) => {
@@ -3581,20 +3669,20 @@ class he extends D {
           ${this.select("enabled", this.choices(["enabled", "excluded", "inherit"]), "excluded", !1)}
           <button class="primary">${this.t("save")}</button>
         </form>
-        ${this.table(t.map((s) => ({ ...s, target: this.lookup(String(s.scope), s.target) })), ["scope", "target", "purpose", "included"])}`;
+        ${this.table(e.map((s) => ({ ...s, target: this.lookup(String(s.scope), s.target) })), ["scope", "target", "purpose", "included"])}`;
     }
   }
   render() {
-    const t = ["receipts", "products", "product_detail", "mapping", "coupons", "prices", "predictions", "suggestions", "settings", "intelligence", "shopping_items"].includes(this.view) && !this.detail, i = tt(this.view);
+    const e = ["receipts", "products", "product_detail", "mapping", "coupons", "prices", "predictions", "suggestions", "settings", "intelligence", "shopping_items"].includes(this.view) && !this.detail, i = et(this.view);
     return n`<header><div><ha-menu-button .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button><img src="/basketiq_static/icon.png" alt=""><h1>BasketIQ</h1>
-      <nav aria-label="BasketIQ">${Yt.map((s) => St(this, s, !0))}</nav>
+      <nav aria-label="BasketIQ">${te.map((s) => jt(this, s, !0))}</nav>
       <button title=${this.t("reload")} aria-label=${this.t("reload")} @click=${() => {
       this.load(!0);
-    }} ?disabled=${this.busy}>${H("reload")}</button></div></header>
+    }} ?disabled=${this.busy}>${W("reload")}</button></div></header>
       <main aria-busy=${this.busy}>
         <div class="title"><h2>${this.t(i)}</h2>${["overview", "analytics"].includes(this.view) ? this.toolbar() : l}
         ${["overview", "products"].includes(this.view) ? this.quick() : l}</div>
-        ${ee(this)}
+        ${ie(this)}
         ${["receipts", "products", "mapping", "prices", "predictions"].includes(this.view) && !this.detail ? n`<details><summary>${this.t("filters")} · ${this.filters.start ? this.date(this.filters.start) : this.t("all_time")} ${this.filters.end ? this.date(this.filters.end) : ""} ${this.filters.retailer ? $(this.filters.retailer) : ""} ${this.filters.category ? this.lookup("category", this.filters.category) : ""} ${this.filters.account ? this.lookup("account", this.filters.account) : ""}</summary>${this.filtersForm()}</details>` : l}
         ${this.mappingDialog()}
         ${this.notice ? n`<p role="status">${this.notice}</p>` : l}
@@ -3607,7 +3695,7 @@ class he extends D {
       this.hass.callWS({ type: "basketiq/edit", operation: "cancel_ai", data: {} });
     }}>${this.t("cancel_ai")}</button>` : l}
         ${!this.busy || this.result ? this.content() : l}
-        ${t && (this.offset > 0 || m(this.result).length >= 25 || m(this.extra.purchases).length >= 25 || m(this.result?.items).length >= 25) ? n`<div class="actions">
+        ${e && (this.offset > 0 || m(this.result).length >= 25 || m(this.extra.purchases).length >= 25 || m(this.result?.items).length >= 25) ? n`<div class="actions">
           <button ?disabled=${!this.offset || this.busy} @click=${() => {
       this.offset -= 25, this.load();
     }}>${this.t("previous")}</button>
@@ -3618,7 +3706,7 @@ class he extends D {
       </main>`;
   }
 }
-customElements.define("basketiq-panel", he);
+customElements.define("basketiq-panel", me);
 export {
-  he as BasketPanel
+  me as BasketPanel
 };

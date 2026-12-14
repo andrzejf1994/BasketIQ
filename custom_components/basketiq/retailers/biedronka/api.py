@@ -1,5 +1,5 @@
 # Adapted under MIT. See THIRD_PARTY_NOTICES.md.
-"""REST client for api.prod.biedronka.cloud v7."""
+"""REST client for Biedronka v7 and v8 transaction endpoints."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 import aiohttp
 
+from ..documents import bounded, segment
 from ..transport import check_rate
 from .auth import jwt_payload, refresh_tokens
 from .const import ACCEPT_LANGUAGE, API_APP_VERSION, API_BASE
@@ -40,7 +41,7 @@ def newest_version(*versions: str | None) -> str:
 def required_version(headers: Any, body: str) -> str | None:
     """Minimum app version from a 426 response: header first, then the message."""
     header = headers.get(MIN_VERSION_HEADER) if headers is not None else None
-    if version_tuple(header):
+    if isinstance(header, str) and version_tuple(header):
         return header.strip()
     match = _VERSION_IN_TEXT.search(body or "")
     return match.group(1) if match and version_tuple(match.group(1)) else None
@@ -130,6 +131,8 @@ class BiedronkaApi:
         params: dict[str, Any] | None = None,
         json: Any = None,
         headers: dict[str, str] | None = None,
+        version: int = 7,
+        binary: bool = False,
         force_json: bool = False,
     ) -> Any:
         await self.ensure_fresh_token()
@@ -141,6 +144,8 @@ class BiedronkaApi:
             extra_headers=headers,
             force_json=force_json,
             retry=True,
+            version=version,
+            binary=binary,
         )
 
     async def _request_once(
@@ -154,8 +159,13 @@ class BiedronkaApi:
         force_json: bool,
         retry: bool,
         upgrade: bool = True,
+        version: int = 7,
+        binary: bool = False,
     ) -> Any:
-        url = f"{API_BASE}/{path.lstrip('/')}"
+        if version not in (7, 8):
+            raise ValueError("invalid_response")
+        base = API_BASE.rsplit("/", 1)[0] + f"/v{version}"
+        url = f"{base}/{path.lstrip('/')}"
         headers = {
             "Authorization": f"Bearer {self._access_token}",
             "User-Agent": f"Android/{self._app_version}",
@@ -171,7 +181,7 @@ class BiedronkaApi:
                 params=params,
                 json=json,
                 headers=headers,
-                allow_redirects=True,
+                allow_redirects=False,
             ) as response:
                 check_rate(response)
                 if response.status == 401 and retry:
@@ -185,11 +195,13 @@ class BiedronkaApi:
                         force_json=force_json,
                         retry=False,
                         upgrade=upgrade,
+                        version=version,
+                        binary=binary,
                     )
                 if response.status == 401:
                     raise BiedronkaAuthError("unauthorized", status=401)
                 if response.status == 426 and upgrade:
-                    body = await response.text()
+                    body = (await bounded(response, 64000)).decode(errors="replace")
                     if await self._upgrade_app_version(
                         required_version(response.headers, body)
                     ):
@@ -202,15 +214,32 @@ class BiedronkaApi:
                             force_json=force_json,
                             retry=retry,
                             upgrade=False,
+                            version=version,
+                            binary=binary,
                         )
                     raise BiedronkaError("upgrade_required", status=426)
                 if response.status == 204:
                     return None
-                if response.status >= 400:
+                if response.status >= 300:
                     raise BiedronkaError(
                         f"http_{response.status}", status=response.status
                     )
-                return _loads_json(await response.text())
+                if binary:
+                    if response.content_type not in (
+                        "application/pdf",
+                        "application/octet-stream",
+                    ):
+                        raise BiedronkaError("invalid_response")
+                    return await bounded(response)
+                # Some existing transaction endpoints send valid JSON as plain text.
+                if response.content_type not in (
+                    "application/json",
+                    "text/json",
+                    "text/plain",
+                    "application/octet-stream",
+                ) and not str(response.content_type).endswith("+json"):
+                    raise BiedronkaError("invalid_response")
+                return _loads_json((await bounded(response)).decode("utf-8-sig"))
         except TimeoutError as err:
             raise BiedronkaCannotConnect("timeout") from err
         except aiohttp.ClientError as err:
@@ -221,19 +250,39 @@ class BiedronkaApi:
             "GET", "users/me/", params={"refresh": str(refresh).lower()}
         )
 
-    async def transactions(self, page: int = 1) -> dict[str, Any]:
-        return await self.request("GET", "transactions/", params={"page": page})
+    async def transaction_read(self, path, **options):
+        """Only transaction reads have v8 evidence. Retain the v7 baseline."""
+        try:
+            return await self.request("GET", path, version=8, **options)
+        except BiedronkaError as error:
+            if error.status not in (404, 405):
+                raise
+            return await self.request("GET", path, version=7, **options)
 
-    async def transaction_details(self, transaction_id: str) -> dict[str, Any]:
-        return await self.request("GET", f"transactions/{transaction_id}/")
+    async def transactions(self, page=1):
+        return await self.transaction_read("transactions/", params={"page": page})
 
-    async def e_receipt(self, transaction_id: str, output_format: str = "json") -> Any:
-        """Download a fiscal e-receipt; the app uses output-format=json."""
+    async def archived(self, page=1):
         return await self.request(
-            "GET",
-            f"transactions/{transaction_id}/e-receipt/",
+            "GET", "transactions/archived/", params={"page": page}, version=8
+        )
+
+    async def transaction_details(self, transaction_id):
+        return await self.transaction_read(f"transactions/{segment(transaction_id)}/")
+
+    async def e_receipt(self, transaction_id, output_format="json"):
+        return await self.transaction_read(
+            f"transactions/{segment(transaction_id)}/e-receipt/",
             headers={"output-format": output_format},
             force_json=True,
+        )
+
+    async def receipt_pdf(self, transaction_id):
+        return await self.request(
+            "GET",
+            f"transactions/{segment(transaction_id)}/receipt",
+            version=8,
+            binary=True,
         )
 
     async def dashboard(self) -> Any:

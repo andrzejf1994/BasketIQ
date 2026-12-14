@@ -4,10 +4,7 @@
       "database": {
         "title": "Ustawienia gospodarstwa",
         "data": {
-          "engine": "Silnik bazy",
-          "auto_biedronka": "Automatyczny Shakeomat i Shakeomarka",
-          "auto_lidl_plus": "Lidl Plus • Automatyczna aktywacja",
-          "auto_rossmann": "Rossmann • Automatyczna aktywacja"
+          "engine": "Silnik bazy"
         }
       },
       "external": {
@@ -105,7 +102,8 @@
       "reauth_successful": "Zalogowano.",
       "reconfigure_successful": "Zapisano ustawienia.",
       "accounts_loaded": "Przed zmianą bazy wyłącz wpisy kont.",
-      "web_started": "Postęp importu w panelu BasketIQ."
+      "web_started": "Postęp importu w panelu BasketIQ.",
+      "app_check": "Połączenie z Żabką jest niedostępne. Brak niezależnej autoryzacji App Check."
     },
     "error": {
       "invalid_name": "Wprowadź nazwę konta o długości od 1 do 120 znaków.",
@@ -249,6 +247,12 @@
         "state": {
           "new_coupon": "Nowy kupon"
         }
+      },
+      "action_confirmed": {
+        "name": "Potwierdzono operację promocyjną",
+        "state": {
+          "action_confirmed": "Potwierdzono operację promocyjną"
+        }
       }
     },
     "binary_sensor": {
@@ -270,7 +274,16 @@
         "name": "Automatyczna aktywacja"
       },
       "auto_shake": {
-        "name": "Automatyczny Shakeomat i Shakeomarka"
+        "name": "Automatyczny Shakeomat"
+      },
+      "auto_shakeomarka": {
+        "name": "Automatyczna Shakeomarka"
+      },
+      "auto_gift": {
+        "name": "Otwieraj automatycznie pojedynczy bezpłatny prezent"
+      },
+      "auto_scratch": {
+        "name": "Odkrywaj automatycznie zdobyte bezpłatne zdrapki"
       }
     }
   },
@@ -437,6 +450,75 @@
         "user_store": {
           "name": "Kod sklepu",
           "description": "Kod sklepu."
+        }
+      }
+    },
+    "open_gift": {
+      "name": "Otwórz bezpłatny prezent Lidl",
+      "description": "Otwórz bezpłatny prezent Lidl.",
+      "fields": {
+        "account": {
+          "name": "Konto"
+        },
+        "external": {
+          "name": "Identyfikator oferty"
+        }
+      }
+    },
+    "reveal_scratch": {
+      "name": "Odkryj bezpłatną zdrapkę Lidl",
+      "description": "Odkryj bezpłatną zdrapkę Lidl.",
+      "fields": {
+        "account": {
+          "name": "Konto"
+        },
+        "external": {
+          "name": "Identyfikator oferty"
+        }
+      }
+    },
+    "gift_status": {
+      "name": "Sprawdź prezenty Lidl",
+      "description": "Sprawdź prezenty Lidl.",
+      "fields": {
+        "account": {
+          "name": "Konto"
+        }
+      }
+    },
+    "scratch_status": {
+      "name": "Sprawdź zdrapkę Lidl",
+      "description": "Sprawdź zdrapkę Lidl.",
+      "fields": {
+        "account": {
+          "name": "Konto"
+        },
+        "external": {
+          "name": "Identyfikator oferty"
+        }
+      }
+    },
+    "action_search": {
+      "name": "Szukaj w katalogu Action",
+      "description": "Szukaj w katalogu Action.",
+      "fields": {
+        "account": {
+          "name": "Konto"
+        },
+        "external": {
+          "name": "Wyszukiwana fraza"
+        }
+      }
+    },
+    "coupon_products": {
+      "name": "Pobierz produkty z kuponu Rossmann",
+      "description": "Pobierz produkty z kuponu Rossmann.",
+      "fields": {
+        "account": {
+          "name": "Konto"
+        },
+        "external": {
+          "name": "Identyfikator oferty"
         }
       }
     }

@@ -31,6 +31,29 @@ CATALOG = (
 )
 
 
+def mobile_capabilities(fields):
+    """Classify schema keys only. Never accept mobile credentials as web tokens."""
+    user = {
+        "id_token",
+        "access_token",
+        "refresh_token",
+        "scope",
+        "token_type",
+        "expires_in",
+    }
+    app = user - {"id_token", "refresh_token"}
+    return {
+        "role": "user"
+        if user <= fields
+        else "application"
+        if fields == app
+        else "unknown",
+        "independent_renewal": False,
+        "authorization": "attestation_required",
+        "coupons": "listing_unverified",
+    }
+
+
 class Expired(Exception):
     """Interactive login is required."""
 
@@ -70,6 +93,8 @@ class Login:
                 code_verifier=verifier,
             ),
         )
+        if str(data.get("token_type", "Bearer")).lower() != "bearer" or data.get("cnf"):
+            raise Expired("unsupported_authorization")
         token = data.get("access_token")
         if not token:
             raise Expired("missing_access_token")

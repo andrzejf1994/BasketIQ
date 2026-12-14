@@ -135,6 +135,43 @@ async def test_http_config_flow_serialization_and_names(tmp_path, monkeypatch):
             form(await response.json(), "credentials")
             hass.config_entries.flow.async_abort(reauth["flow_id"])
 
+            blocked = await post(
+                {"retailer": "zabka"}, await post({"handler": "basketiq"})
+            )
+            assert blocked["type"] == "abort" and blocked["reason"] == "app_check"
+            account = await post(
+                {"retailer": "action"}, await post({"handler": "basketiq"})
+            )
+            assert form(account, "account")["name"]["default"] == "Action"
+            credentials = await post({"name": "Action", "minutes": 30}, account)
+            form(credentials, "credentials")
+            monkeypatch.setattr(
+                config_flow.action,
+                "login",
+                AsyncMock(
+                    return_value={"user_id": "sample", "access_token": "fixture"}
+                ),
+            )
+            result = await post(
+                {"username": "fixture", "password": "example"}, credentials
+            )
+            assert result["type"] == "create_entry"
+            entry = hass.config_entries.async_entry_for_domain_unique_id(
+                "basketiq", uid("action", "sample")
+            )
+            assert "password" not in entry.data and "username" not in entry.data
+            hass.config_entries.async_update_entry(
+                entry, data={**entry.data, "login_required": True}
+            )
+            reconfigure = await post(
+                {"handler": "basketiq", "entry_id": entry.entry_id}
+            )
+            credentials = await post({"login_again": True}, reconfigure)
+            form(credentials, "credentials")
+            completed = await post(
+                {"username": "fixture", "password": "example"}, credentials
+            )
+            assert completed["type"] == "abort" and "login_required" not in entry.data
             for retailer in ("lidl_plus", "kaufland"):
                 account = await post(
                     {"retailer": retailer}, await post({"handler": "basketiq"})

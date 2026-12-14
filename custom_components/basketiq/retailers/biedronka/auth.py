@@ -105,6 +105,7 @@ class KeycloakLogin:
             async with self._session.post(
                 TOKEN_URL,
                 data=data,
+                allow_redirects=False,
                 headers={
                     "Content-Type": "application/x-www-form-urlencoded",
                     "User-Agent": KEYCLOAK_USER_AGENT,
@@ -114,7 +115,7 @@ class KeycloakLogin:
                 payload = await resp.json(content_type=None)
                 if resp.status >= 500:
                     raise BiedronkaCannotConnect("server error")
-                if resp.status >= 400:
+                if resp.status >= 300:
                     raise BiedronkaAuthError("token_rejected")
         except TimeoutError as err:
             raise BiedronkaCannotConnect("timeout") from err
@@ -141,6 +142,7 @@ async def refresh_tokens(
         async with session.post(
             TOKEN_URL,
             data=data,
+            allow_redirects=False,
             headers={
                 "Content-Type": "application/x-www-form-urlencoded",
                 "User-Agent": KEYCLOAK_USER_AGENT,
@@ -149,7 +151,7 @@ async def refresh_tokens(
             check_rate(resp)
             if resp.status >= 500:
                 raise BiedronkaCannotConnect(f"http_{resp.status}", status=resp.status)
-            if resp.status >= 400:
+            if resp.status >= 300:
                 raise BiedronkaAuthError("token_rejected", status=resp.status)
             payload = await resp.json(content_type=None)
     except TimeoutError as err:

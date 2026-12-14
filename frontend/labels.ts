@@ -504,3 +504,22 @@ Object.assign(labels,{
   account_mismatch:["Account mismatch","Niezgodność konta"],invalid_pagination:["Uncertain page boundary","Niepewna granica stron"],
   incomplete:["Missing receipt details","Brak szczegółów paragonu"],
 });
+
+Object.assign(labels, {
+  regular_price:["Regular unit price","Cena regularna za jednostkę"],validity_unknown:["Validity unconfirmed","Niepotwierdzony okres ważności"],
+  catalog_image:["Product image","Zdjęcie produktu"],verify_free:["Details will be checked","Szczegóły zostaną sprawdzone"],activate_if_free:["Check and activate if free","Sprawdź i aktywuj, jeśli bezpłatny"],
+  action_login:["Sign in again when the Action session expires. Automatic renewal is unverified.","Po wygaśnięciu sesji Action zaloguj się ponownie. Automatyczne odnawianie nie jest potwierdzone."],
+  gift:["Lidl gift","Prezent Lidl"],scratch:["Scratch card","Zdrapka"],
+  gift_status:["Check gifts","Sprawdź prezenty"],scratch_status:["Check scratch card","Sprawdź zdrapkę"],
+  open_gift:["Open free gift","Otwórz bezpłatny prezent"],reveal_scratch:["Reveal free scratch card","Odkryj bezpłatną zdrapkę"],
+  lottery_id:["Lottery ID","Identyfikator loterii"],reward_settings:["Free coupons, gifts and scratch cards each have a separate switch on the account device.","Bezpłatne kupony, prezenty i zdrapki mają osobne przełączniki w urządzeniu konta."],
+  confirmed:["Confirmed","Potwierdzono"],blocked:["Blocked","Zablokowano"],
+  point_cost:["Requires points. Use the official app.","Wymaga punktów. Użyj oficjalnej aplikacji."],
+  unknown_cost:["Free activation unconfirmed","Nie potwierdzono bezpłatnej aktywacji"],
+  selection_required:["Selection required","Wymagany wybór"],restricted:["Restricted","Ograniczenia oferty"],
+  ineligible_coupon:["Not eligible","Niedostępna oferta"],points:["Points","Punkty"],
+  action_search:["Search Action catalog","Szukaj w katalogu Action"],
+  coupon_products:["Related products","Powiązane produkty"],
+  week_current:["This week","W tym tygodniu"],week_upcoming:["Next week","W przyszłym tygodniu"],
+  catalog_price:["Current catalog","Bieżący katalog"],returning_period:["Return period","Okres zwrotu"],warranty_years:["Warranty (years)","Gwarancja (lata)"]
+});

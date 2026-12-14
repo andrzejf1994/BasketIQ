@@ -5,10 +5,12 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from ..core.models import Coupon, Product, Receipt, clean, money
-from . import dm
+from ..core.policy import metadata, reason
+from . import action, dm
 from .biedronka import models as bm
 from .biedronka.api import BiedronkaApi
 from .biedronka.exceptions import BiedronkaAuthError, BiedronkaError
+from .graphql import LoginRequired
 from .kaufland import Kaufland, Unauthorized
 from .lidl_plus import models as lm
 from .lidl_plus.api import LidlPlusApi
@@ -21,6 +23,7 @@ from .rossmann.exceptions import RossmannAuthError
 
 AUTH_ERRORS = (
     dm.Expired,
+    LoginRequired,
     BiedronkaAuthError,
     LidlPlusAuthError,
     RossmannAuthError,
@@ -287,6 +290,7 @@ class Rossmann(Adapter):
                 and c.status_id in (None, 0)
                 and not c.is_active
                 and not cost_signal(row)
+                and not reason(row)
             )
             status = "active" if c.is_active else "available" if free else "unknown"
             offers.append(
@@ -298,9 +302,31 @@ class Rossmann(Adapter):
                     c.valid_from,
                     c.valid_to,
                     free,
+                    products=tuple(map(str, row.get("ProductIds") or [])),
+                    metadata=metadata(row),
                 )
             )
         return offers
+
+    async def check_offer(self, offer):
+        row = await self.api.get_coupon(int(offer.external))
+        parsed = rm.RossmannCoupon.from_payload(row) if isinstance(row, dict) else None
+        if (
+            not parsed
+            or str(parsed.id) != offer.external
+            or parsed.status_id not in (0, None)
+            or parsed.is_active
+            or row.get("IsActivable") is not True
+        ):
+            offer.metadata["blocked"] = "ineligible_coupon"
+            return
+        offer.metadata.update(metadata(row))
+        offer.start, offer.end = (
+            parsed.valid_from or offer.start,
+            parsed.valid_to or offer.end,
+        )
+        offer.products = tuple(map(str, row.get("ProductIds") or offer.products))
+        offer.evaluate(self.zone)
 
     async def activate(self, offer):
         await self.api.activate_coupon(int(offer.external))
@@ -408,14 +434,37 @@ class Lidl(Adapter):
                     c.title,
                     status,
                     c.promo_type,
-                    c.valid_from,
-                    c.valid_to,
+                    c.valid_from or row.get("startValidityDate"),
+                    c.valid_to or row.get("endValidityDate"),
                     c.can_activate()
                     and c.promo_type == "Standard"
-                    and not cost_signal(row),
+                    and not cost_signal(row)
+                    and not reason(row),
+                    products=tuple(map(str, row.get("articleIds") or [])),
+                    metadata=metadata(row),
                 )
             )
         return offers
+
+    async def check_offer(self, offer):
+        row = await self.api.promotion_detail(offer.external)
+        parsed = lm.Coupon.from_payload(row) if isinstance(row, dict) else None
+        if (
+            not parsed
+            or parsed.coupon_id != offer.external
+            or not parsed.can_activate()
+            or parsed.promo_type != "Standard"
+            or row.get("isActivated") is not False
+        ):
+            offer.metadata["blocked"] = "ineligible_coupon"
+            return
+        offer.metadata.update(metadata(row))
+        offer.products = tuple(map(str, row.get("articleIds") or offer.products))
+        offer.start, offer.end = (
+            parsed.valid_from or row.get("startValidityDate") or offer.start,
+            parsed.valid_to or row.get("endValidityDate") or offer.end,
+        )
+        offer.evaluate(self.zone)
 
     async def activate(self, offer):
         await self.api.activate_promotion(offer.external)
@@ -506,7 +555,11 @@ class Biedronka(Adapter):
 
     async def page(self, cursor):
         page = cursor or 1
-        data = await self.api.transactions(page)
+        data = (
+            await self.api.archived(page)
+            if self.historical
+            else await self.api.transactions(page)
+        )
         if not isinstance(data, dict) or not isinstance(data.get("transactions"), list):
             raise ValueError("invalid_response")
         next_page = data.get("next_page")
@@ -516,119 +569,84 @@ class Biedronka(Adapter):
             and int(data.get("page_count") or 1) > page
         ):
             next_page = page + 1
+        if (
+            next_page is None
+            and int(data.get("page_count") or 1) > page
+            and data["transactions"]
+        ):
+            raise ValueError("partial_history")
         return data["transactions"], int(next_page) if next_page else None
 
-    async def detail(self, row):
+    async def detail(self, row, old=None):
+        import asyncio
+        from dataclasses import replace
+
+        from .documents import pdf_document
+        from .web import printed_products
+
+        old = old or {}
         key = self.key(row)
-        data = None
-        if row.get("is_e_receipt_available"):
+        raw = {"summary": row}
+
+        async def optional(fetch):
             try:
-                data = await self.api.e_receipt(key)
+                return await fetch(key)
             except BiedronkaAuthError:
                 raise
-            except BiedronkaError as exc:
-                # The fiscal document may be absent. Other HTTP failures must be visible.
-                if exc.status not in (404, 410):
-                    raise
-        lines = bm.slim_receipt_lines(data)
-        fiscal = any("sellLine" in line for line in lines)
-        details = {}
-        raw = {"summary": row, "fiscal": data}
-        fiscal_total = next(
-            (line["sumInCurrency"] for line in lines if "sumInCurrency" in line), {}
-        )
-        if not fiscal:
-            details = await self.api.transaction_details(key)
-            if not isinstance(details, dict):
-                raise ValueError("invalid_response")
-            raw["detail"] = details
-            lines = bm.slim_receipt_lines(details)
-        return self.parse(row, raw, lines, fiscal, details, fiscal_total)
+            except BiedronkaError, ValueError, TimeoutError:
+                return None
 
-    def parse(self, row, raw, lines, fiscal, details, fiscal_total):
-        key = self.key(row)
-        items = []
-        adjustments = []
-        summary_discount = None
-        has_percentage = False
-        for line in lines:
-            if p := line.get("sellLine"):
-                items.append(
-                    Product(
-                        p.get("name"),
-                        string(p.get("quantity")),
-                        string(p.get("unit")),
-                        money(p.get("price"), fiscal),
-                        money(p.get("total"), fiscal),
-                        gtin=gtin(p.get("ean")),
-                        refund=bool(
-                            p.get("isStorno")
-                            or Decimal(str(p.get("quantity") or 0).replace(",", "."))
-                            < 0
-                        ),
-                    )
-                )
-            if d := line.get("discountLine"):
-                if d.get("isPercent"):
-                    has_percentage = True
-                else:
-                    amount = money(d.get("value"), fiscal)
-                    if d.get("isDiscount") is False or d.get("isStorno"):
-                        adjustments.append(
-                            (
-                                "correction",
-                                None,
-                                abs(amount) if amount is not None else None,
-                            )
-                        )
-                    else:
-                        adjustments.append(("discount", None, amount))
-            if d := line.get("discountSummary"):
-                summary_discount = money(d.get("discounts"), fiscal)
-        if summary_discount is not None and (
-            has_percentage or not any(a[0] == "discount" for a in adjustments)
+        fiscal = old.get("fiscal")
+        if not fiscal and (
+            self.historical or row.get("is_e_receipt_available") is not False
         ):
-            # A fiscal percentage is a rate. Prefer the receipt's monetary summary.
-            adjustments = [entry for entry in adjustments if entry[0] != "discount"]
-            adjustments.append(("discount", None, summary_discount))
-        elif has_percentage:
-            adjustments.append(("discount", None, None))
-        paid = row.get("total_price")
-        if paid is None:
-            paid = details.get("total_price")
-        total = money(paid)
-        packed = money(fiscal_total.get("totalWithPacks"), True)
-        fiscal_amount = money(fiscal_total.get("fiscalTotal"), True)
-        if packed is not None and fiscal_amount is not None and packed != fiscal_amount:
-            adjustments.append(
-                (
-                    "deposit" if packed > fiscal_amount else "deposit_return",
-                    None,
-                    packed - fiscal_amount,
-                )
-            )
-        if total is None and fiscal_total:
-            with_packs = fiscal_total.get("totalWithPacks")
-            total = money(
-                with_packs
-                if with_packs is not None
-                else fiscal_total.get("fiscalTotal"),
-                True,
-            )
-        return Receipt(
-            key,
-            row.get("date") or details.get("date"),
-            "PLN"
-            if paid is not None
-            else string(fiscal_total.get("currency")) or "PLN",
-            total,
-            items,
-            raw,
-            conflict="total" if packed is not None and packed != total else None,
-            savings=summary_discount,
-            store=row.get("store_name") or details.get("store_name"),
-            adjustments=adjustments,
-        )
+            fiscal = await optional(self.api.e_receipt)
+        if isinstance(fiscal, dict) and str(fiscal.get("transaction_id", key)) != key:
+            raise ValueError("source_conflict")
+        lines = bm.slim_receipt_lines(fiscal)
+        structured = any("sellLine" in line for line in lines)
+        if lines:
+            raw["fiscal"] = fiscal
+        totals = next((x["sumInCurrency"] for x in lines if "sumInCurrency" in x), {})
+        details = old.get("detail") or await optional(self.api.transaction_details)
+        if not isinstance(details, dict):
+            details = {}
+        if details:
+            if str(details.get("id", key)) != key:
+                raise ValueError("source_conflict")
+            raw["detail"] = details
+        additional = bm.slim_receipt_lines(details)
+        if not structured:
+            lines = additional
+        r = self.parse(row, raw, lines, structured, details, totals)
+        r.source = "archive" if self.historical else "mobile"
+        if structured:
+            # Never match by ordinal. Only use unambiguous exact product labels.
+            codes = {}
+            for line in additional:
+                sale = line.get("sellLine", {})
+                if (name := sale.get("name")) and (code := gtin(sale.get("ean"))):
+                    codes.setdefault(name, set()).add(code)
+            for i, item in enumerate(r.items):
+                matched = codes.get(item.name, set())
+                if (
+                    not item.gtin
+                    and len(matched) == 1
+                    and sum(p.name == item.name for p in r.items) == 1
+                ):
+                    r.items[i] = replace(item, gtin=next(iter(matched)))
+        if not old.get("receiptPdf"):
+            content = await optional(self.api.receipt_pdf)
+            if isinstance(content, bytes):
+                raw.update(await asyncio.to_thread(pdf_document, content))
+        if not r.items and (text := raw.get("pdf_text") or old.get("pdf_text")):
+            r.items = printed_products(text)
+            raw["extraction"] = "pdf_candidate"
+        return r
+
+    from .fiscal import parse as _parse
+
+    parse = staticmethod(_parse)
 
     async def offers(self):
         offers = {}
@@ -710,6 +728,7 @@ class Biedronka(Adapter):
                             item.get("available_to"),
                             not cost_signal(item),
                             "shake",
+                            metadata=metadata(item),
                         ),
                     )
         return list(offers.values())
@@ -737,7 +756,44 @@ class DM(Adapter):
         return await self.api.detail(row)
 
 
+class GatewayAdapter(Adapter):
+    """GraphQL clients own their opaque pagination contracts."""
+
+    async def page(self, cursor):
+        return await self.api.page(cursor)
+
+    async def detail(self, row):
+        return await self.api.detail(row)
+
+
+class Action(GatewayAdapter):
+    caps = Capabilities("password", "opaque", products=("product_search",))
+
+    async def profile(self):
+        self.api.check()
+        return Profile(self.api.data["user_id"])
+
+
+class Zabka(GatewayAdapter):
+    caps = Capabilities(
+        "blocked", "opaque", coupons=True, balance=True, deposits=True, refunds=True
+    )
+
+    async def profile(self):
+        return Profile(str((await self.api.query("UserProfile"))["id"]))
+
+    async def loyalty(self, profile):
+        data = await self.api.query("LoyaltyProgram")
+        profile.balance = string(data.get("balance"))
+        profile.campaigns = tuple(clean(data.get("campaigns", [])))
+
+    async def offers(self):
+        return await self.api.offers(self.zone)
+
+
 ADAPTERS = {
+    "action": Action,
+    "zabka": Zabka,
     "dm": DM,
     "kaufland": KauflandAdapter,
     "rossmann": Rossmann,
@@ -748,6 +804,10 @@ ADAPTERS = {
 
 def adapter(session, data, save) -> Adapter:
     name = data["retailer"]
+    if name == "action":
+        return Action(action.Client(session, data))
+    if name == "zabka":
+        raise LoginRequired("unsupported_authorization")
     if name == "dm":
         return DM(dm.Client(session, data))
     if name == "kaufland":

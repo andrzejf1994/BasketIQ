@@ -86,6 +86,7 @@ export function receiptView(p: BasketPanel) {
         : nothing}
       ${!p.detail.document_html && !p.detail.document_pdf ? html`<p>${p.t("reconstructed")}</p>` : nothing}
       <p>${p.t("known_savings")} · ${p.value(p.detail.savings, "amount", String(p.detail.currency ?? ""))}</p>
+      ${["returning_period","warranty_years"].map(k=>p.detail?.[k]!=null?html`<small>${p.t(k)} · ${p.detail?.[k]}</small>`:nothing)}
       ${lineItems(p, p.detail)}
       ${p.editor?.id
         ? html`<form

@@ -14,9 +14,9 @@ from homeassistant.helpers.aiohttp_client import (
 )
 
 from .auth.browser import callback_value, discover, session_failure
-from .const import DOMAIN, HOUSE, RETAILERS
+from .const import DOMAIN, HOUSE
 from .database.store import Store, uid
-from .retailers import dm
+from .retailers import action, dm
 from .retailers.adapters import ADAPTERS, AUTH_ERRORS, adapter
 from .retailers.biedronka.auth import KeycloakLogin, auth_code_from_redirect
 from .retailers.biedronka.const import COMPANION_WAIT as B_WAIT
@@ -34,6 +34,8 @@ _DISPLAY_NAMES = {
     "lidl_plus": "Lidl Plus",
     "rossmann": "Rossmann",
     "dm": "dm",
+    "action": "Action",
+    "zabka": "Żabka",
     "kaufland": "Kaufland",
 }
 password = selector.TextSelector(
@@ -86,6 +88,8 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                     }
                 ),
             )
+        if user_input["retailer"] == "zabka":
+            return self.async_abort(reason="app_check")
         self.data = {"retailer": user_input["retailer"], "country": "PL"}
         return await self.async_step_account()
 
@@ -156,11 +160,6 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                         required("engine", default="sqlite"): vol.In(
                             ["sqlite", *ports]
                         ),
-                        **{
-                            required("auto_" + r, default=False): bool
-                            for r in RETAILERS
-                            if r not in ("kaufland", "dm")
-                        },
                     }
                 ),
             )
@@ -391,6 +390,16 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                 ),
             )
         try:
+            if self.data["retailer"] == "action":
+                tokens = await action.login(
+                    async_get_clientsession(self.hass),
+                    user_input["username"],
+                    user_input["password"],
+                )
+                self.data.pop("expiry", None)
+                self.data.pop("refresh_token", None)
+                self.data.update(tokens)
+                return await self.finish(tokens["user_id"])
             if self.data["retailer"] == "rossmann":
                 session = async_get_clientsession(self.hass)
                 auth = RossmannAuth(session)
@@ -438,6 +447,7 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         if self.existing:
             if self.existing.unique_id != key:
                 return self.async_abort(reason="wrong_account")
+            self.data.pop("login_required", None)
             return self.async_update_reload_and_abort(self.existing, data=self.data)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(title=self.data["name"], data=self.data)

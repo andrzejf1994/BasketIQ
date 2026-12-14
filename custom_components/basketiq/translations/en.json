@@ -4,10 +4,7 @@
       "database": {
         "title": "Household settings",
         "data": {
-          "engine": "Database engine",
-          "auto_biedronka": "Automatic Shakeomat and Shakeomarka",
-          "auto_lidl_plus": "Lidl Plus • Automatic activation",
-          "auto_rossmann": "Rossmann • Automatic activation"
+          "engine": "Database engine"
         }
       },
       "external": {
@@ -105,7 +102,8 @@
       "reauth_successful": "Signed in.",
       "reconfigure_successful": "Settings updated.",
       "accounts_loaded": "Disable account entries before changing databases.",
-      "web_started": "Check import progress in BasketIQ."
+      "web_started": "Check import progress in BasketIQ.",
+      "app_check": "Żabka connection is unavailable. Independent authorization with App Check has not been established."
     },
     "error": {
       "invalid_name": "Enter an account name of 1–120 characters.",
@@ -249,6 +247,12 @@
         "state": {
           "new_coupon": "New coupon"
         }
+      },
+      "action_confirmed": {
+        "name": "Reward action confirmed",
+        "state": {
+          "action_confirmed": "Reward action confirmed"
+        }
       }
     },
     "binary_sensor": {
@@ -270,7 +274,16 @@
         "name": "Automatic activation"
       },
       "auto_shake": {
-        "name": "Automatic Shakeomat and Shakeomarka"
+        "name": "Automatic Shakeomat"
+      },
+      "auto_shakeomarka": {
+        "name": "Automatic Shakeomarka"
+      },
+      "auto_gift": {
+        "name": "Open one eligible free gift automatically"
+      },
+      "auto_scratch": {
+        "name": "Reveal earned free scratch cards automatically"
       }
     }
   },
@@ -437,6 +450,75 @@
         "user_store": {
           "name": "Store code",
           "description": "Store code."
+        }
+      }
+    },
+    "open_gift": {
+      "name": "Open a free Lidl gift",
+      "description": "Open a free Lidl gift.",
+      "fields": {
+        "account": {
+          "name": "Account"
+        },
+        "external": {
+          "name": "Offer ID"
+        }
+      }
+    },
+    "reveal_scratch": {
+      "name": "Reveal a free Lidl scratch card",
+      "description": "Reveal a free Lidl scratch card.",
+      "fields": {
+        "account": {
+          "name": "Account"
+        },
+        "external": {
+          "name": "Offer ID"
+        }
+      }
+    },
+    "gift_status": {
+      "name": "Check Lidl gifts",
+      "description": "Check Lidl gifts.",
+      "fields": {
+        "account": {
+          "name": "Account"
+        }
+      }
+    },
+    "scratch_status": {
+      "name": "Check Lidl scratch card",
+      "description": "Check Lidl scratch card.",
+      "fields": {
+        "account": {
+          "name": "Account"
+        },
+        "external": {
+          "name": "Offer ID"
+        }
+      }
+    },
+    "action_search": {
+      "name": "Search the Action catalog",
+      "description": "Search the Action catalog.",
+      "fields": {
+        "account": {
+          "name": "Account"
+        },
+        "external": {
+          "name": "Search term"
+        }
+      }
+    },
+    "coupon_products": {
+      "name": "Read Rossmann coupon products",
+      "description": "Read Rossmann coupon products.",
+      "fields": {
+        "account": {
+          "name": "Account"
+        },
+        "external": {
+          "name": "Offer ID"
         }
       }
     }

@@ -9,6 +9,7 @@ from typing import Any
 
 import aiohttp
 
+from ..documents import bounded
 from ..transport import check_rate
 from .auth import RossmannAuth
 from .const import (
@@ -94,6 +95,7 @@ class RossmannApi:
                 json=json,
                 headers=headers,
                 timeout=aiohttp.ClientTimeout(total=30),
+                allow_redirects=False,
             ) as response:
                 check_rate(response)
                 if response.status == 401 and retry_auth:
@@ -105,18 +107,20 @@ class RossmannApi:
                     raise RossmannAuthError("unauthorized", status=response.status)
                 if response.status == 204:
                     return None
-                if response.status >= 400:
+                if response.status >= 300:
                     raise RossmannError(
                         f"http_{response.status}", status=response.status
                     )
                 try:
-                    text = await response.text()
+                    text = (await bounded(response)).decode("utf-8-sig")
                     if not text.strip():
                         return None
-                    return await response.json(
-                        content_type=None,
-                        loads=lambda s: json_lib.loads(s, parse_float=str),
-                    )
+                    if (
+                        response.content_type != "text/plain"
+                        and "json" not in response.content_type
+                    ):
+                        raise ValueError("invalid_response")
+                    return json_lib.loads(text, parse_float=str)
                 except (ValueError, TypeError) as err:
                     raise RossmannInvalidResponse("invalid_json") from err
         except RossmannAuthError, RossmannError:

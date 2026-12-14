@@ -15,6 +15,15 @@ def segment(key):
     return quote(str(key), safe="")
 
 
+async def bounded(response, limit=2_000_000):
+    body = bytearray()
+    async for part in response.content.iter_chunked(65536):
+        body.extend(part)
+        if len(body) > limit:
+            raise ValueError("invalid_response")
+    return bytes(body)
+
+
 async def request(session, url, *, method="GET", binary=False, **options):
     async with (
         asyncio.timeout(25),
@@ -25,11 +34,7 @@ async def request(session, url, *, method="GET", binary=False, **options):
             raise PermissionError("unauthorized")
         if response.status != 200:
             raise ValueError(f"http_{response.status}")
-        body = bytearray()
-        async for part in response.content.iter_chunked(65536):
-            body.extend(part)
-            if len(body) > 2_000_000:
-                raise ValueError("invalid_response")
+        body = await bounded(response)
         if binary:
             return bytes(body)
         payload = json.loads(body, parse_float=str)

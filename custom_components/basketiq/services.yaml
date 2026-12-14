@@ -119,3 +119,65 @@ nearby_stock:
     user_store:
       selector:
         text: {}
+
+open_gift:
+  fields:
+    account:
+      required: true
+      selector:
+        text: {}
+    external:
+      required: true
+      selector:
+        text: {}
+
+reveal_scratch:
+  fields:
+    account:
+      required: true
+      selector:
+        text: {}
+    external:
+      required: true
+      selector:
+        text: {}
+
+gift_status:
+  fields:
+    account:
+      required: true
+      selector:
+        text: {}
+
+scratch_status:
+  fields:
+    account:
+      required: true
+      selector:
+        text: {}
+    external:
+      required: false
+      selector:
+        text: {}
+
+action_search:
+  fields:
+    account:
+      required: true
+      selector:
+        text: {}
+    external:
+      required: true
+      selector:
+        text: {}
+
+coupon_products:
+  fields:
+    account:
+      required: true
+      selector:
+        text: {}
+    external:
+      required: true
+      selector:
+        text: {}

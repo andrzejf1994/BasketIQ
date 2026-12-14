@@ -2,6 +2,18 @@
 
 See [retailer acceptance](RETAILER_UPGRADE.md) for the 2026-12-14 development branch.
 
+## Revision 14 mobile sources
+
+- New app evidence comes from the owner's summary. No captures were imported. Installed operation names, action payloads and parser variants need validation with authorized accounts or sanitized schema samples.
+- Action has persisted login and receipt/catalog operations. No verified refresh mutation, profile identity, barcode display, stock, loyalty or activation. The account key derives from normalized login email because GetCurrentUser was inconclusive. An email change can require explicit account reconciliation. A server rejection or known expiry requires login. Search input defaults, product price nesting, warranty units and weekly response envelopes are provisional. A changed hash disables the affected operation. Current snapshots are observations, with no assertion of availability.
+- Żabka is fixture-only. The HA selector explains the connection block. Super Account SMS, app and partner credentials, official query documents, currency scales and partner token audience need provider-supported access. No Firebase credentials, App Check provider or activation mutation is bundled. The synthetic lifecycle has explicit sends and cancellation. The v1 schema is intentionally narrow. No claim of full history, live balance or feed completeness.
+- dm remains interactive nextaccount only. The German Shopping Insights session renewal depends on a valid browser cookie session. The standalone Polish Companion closes its ephemeral context. Mobile CAT, attestation, token binding, coupon listing, activation and wallet history remain unavailable. A mobile refresh field alone cannot authorize renewal.
+- Lidl reward discovery needs an explicit userId or lotteryId from the authorized response. A lottery ID can also be supplied to the status action. Availability, final reward schema and durable uniqueness of IDs need acceptance. Unknown fields can block legitimate free rewards. Shake confirmation requires a corresponding personal offer. Indeterminate actions stay pending. No forced retry or status-to-success guess. Reused identifiers can suppress a later reward.
+- Rossmann uses its existing primary session only, with an account-derived client identifier. No role for the observed external JWT has been established. The product lookup can fail independently. Biedronka v8 archival coverage and document availability remain account-specific. Current polling does not scan the archive. Run explicit mobile backfill periodically.
+- Historical page counts reflect processing progress. Overlap across resumed pages can affect the count. Receipt identity and totals remain account-scoped. Backup restoration cannot recover provider mutations after the snapshot. See the [upgrade procedure](RETAILER_UPGRADE.md).
+
+## Existing limitations
+
 - Retailer authentication, current price/search/stock response fields, history coverage, source document availability and coupon effects need authorized live verification. Current lookup is available for Biedronka. Unrecognized or missing price and availability fields remain unknown. Kaufland coupon listing and activation are unsupported.
 - Lidl HTML viewing and downloading retain passive structure and remove source styling, scripts, attributes and embedded content. Embedded PDF viewing uses raster output and original download is explicit. Biedronka PDF responses were observed in Local Lab. Content extraction and conditional dm downloads still require acceptance. Stored explicit base64 PDF fields are supported. Structured receipts are labeled reconstructions.
 - Rank evidence is advisory. Future split assignment moves all historical matches for the selected retailer codes. Codes shared across different mappings require line-level corrections. Reordered matching lines preserve their IDs when identity is recognizable. Lines with ambiguous labels or changed source identity may require manual review.
@@ -16,6 +28,6 @@ See [retailer acceptance](RETAILER_UPGRADE.md) for the 2026-12-14 development br
 ## Visual review
 
 - Synthetic browser fixtures exercise the bundle outside the live Home Assistant shell. Verify the actual host theme, timezone, sidebar, external list providers, AI output and activation on authorized accounts.
-- Images require local embedded raster data. The panel never loads remote purchase images. Retailer names identify stores. The normalized coupon model has titles and validity data, with no separate verified artwork or description field.
+- The panel does not automatically request remote purchase images. Action catalog image links require an explicit click and an HTTPS Action domain. Coupon descriptions depend on the listing or details returned by each retailer.
 - Product rankings group matching retailer labels and identifiers within a currency. Historical charts use up to 30 observations per series. Only comparable quantities with a known effective amount are charted. The catalog selector retains its existing 500-product limit. Period comparisons are limited to one year.
 - AI output depends on the selected provider. Existing catalog names are matched locally and manual approval is still required. Existing user-supplied names and ambiguous legacy records remain unchanged.

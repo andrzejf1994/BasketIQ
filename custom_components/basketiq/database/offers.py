@@ -82,6 +82,15 @@ class Offers:
                 .limit(limit)
                 .offset(offset),
             )
+            details = {
+                r["coupon"]: json.loads(r["payload"])
+                for r in await rows(
+                    conn,
+                    s.offer_details.select().where(
+                        s.offer_details.c.coupon.in_([offer["id"] for offer in offers])
+                    ),
+                )
+            }
             links = await rows(
                 conn,
                 s.coupon_targets.select().where(
@@ -89,6 +98,7 @@ class Offers:
                 ),
             )
         for offer in offers:
+            offer["metadata"] = details.get(offer["id"], {})
             offer["products"] = json.loads(offer["products"])
             offer["matches"] = [link for link in links if link["coupon"] == offer["id"]]
         return offers

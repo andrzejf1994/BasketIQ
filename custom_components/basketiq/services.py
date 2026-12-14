@@ -59,6 +59,20 @@ def register(hass):
         if name in ("refresh", "historical"):
             await account.refresh(name == "historical")
             return
+        if name in [
+            "open_gift",
+            "reveal_scratch",
+            "gift_status",
+            "scratch_status",
+            "action_search",
+            "coupon_products",
+        ]:
+            from .core.actions import manual
+
+            try:
+                return await manual(account, name, data.get("external"))
+            except Exception:
+                raise ServiceValidationError("Retailer operation unavailable") from None
         caps = account.sync.client.caps
         if name == "coupons" and caps.coupons:
             return {"coupons": await home.db.coupons(key)}
@@ -75,6 +89,12 @@ def register(hass):
         "receipts",
         "receipt",
         "coupons",
+        "open_gift",
+        "reveal_scratch",
+        "gift_status",
+        "scratch_status",
+        "action_search",
+        "coupon_products",
         "activate",
         "activate_all",
         "shake",
@@ -88,7 +108,16 @@ def register(hass):
                 else vol.Required
             )
             fields[marker("account")] = vol.Match("^[a-f0-9]{64}$")
-        if name in ("activate", "receipt"):
+        if name == "scratch_status":
+            fields[vol.Optional("external")] = vol.All(str, vol.Length(min=1, max=191))
+        if name in (
+            "activate",
+            "receipt",
+            "action_search",
+            "open_gift",
+            "reveal_scratch",
+            "coupon_products",
+        ):
             fields[vol.Required("external")] = vol.All(str, vol.Length(min=1, max=191))
         if name == "receipts":
             fields.update(
@@ -99,7 +128,18 @@ def register(hass):
             )
         response = (
             SupportsResponse.ONLY
-            if name in ("receipts", "receipt", "coupons")
+            if name
+            in (
+                "receipts",
+                "receipt",
+                "coupons",
+                "open_gift",
+                "reveal_scratch",
+                "gift_status",
+                "scratch_status",
+                "action_search",
+                "coupon_products",
+            )
             else SupportsResponse.NONE
         )
         async_register_admin_service(

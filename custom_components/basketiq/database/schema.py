@@ -279,4 +279,18 @@ catalog_snapshots = table(
     payload=text,
 )
 MIGRATIONS[13] = (sources, jobs, catalog_snapshots)
+offer_details = table("offer_details", coupon="coupons", payload=text)
+actions = table(
+    "reward_actions",
+    account="accounts",
+    kind=ShortText,
+    external=ShortText,
+    state=ShortText,
+    decision=ShortText,
+    requested=ShortText,
+    confirmed=ShortText,
+    retry=ShortText,
+    payload=text,
+)
+MIGRATIONS[14] = (offer_details, actions)
 REVISION = max(MIGRATIONS)

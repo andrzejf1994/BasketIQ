@@ -78,10 +78,10 @@ class RossmannAuth:
             token, expiry = await self._token_request(
                 AUTH_REFRESH_URL, {"token": self._token}
             )
-            self._token = token
-            self._expiry = expiry
             if self._save_token is not None:
                 await self._save_token(token, expiry)
+            self._token = token
+            self._expiry = expiry
             return (token, expiry)
 
     async def _token_request(
@@ -97,13 +97,14 @@ class RossmannAuth:
             async with self._session.post(
                 url,
                 json=payload,
+                allow_redirects=False,
                 headers=headers,
                 timeout=aiohttp.ClientTimeout(total=20),
             ) as response:
                 check_rate(response)
                 if response.status in (400, 401, 403):
                     raise RossmannAuthError("invalid_auth", status=response.status)
-                if response.status >= 400:
+                if response.status >= 300:
                     raise RossmannCannotConnect(
                         f"http_{response.status}", status=response.status
                     )

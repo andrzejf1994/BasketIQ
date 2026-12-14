@@ -10,6 +10,7 @@ from typing import Any
 
 import aiohttp
 
+from ..documents import bounded, segment
 from ..transport import check_rate
 from .auth import jwt_payload, refresh_tokens
 from .const import (
@@ -159,6 +160,8 @@ class LidlPlusApi:
         self._rotation = asyncio.Lock()
         self._access_token = access_token
         self._refresh_token = refresh_token
+        self.reward_user = None
+        self.lottery = None
         self.country = country.upper()
         self.language = language
         self._save_tokens = save_tokens
@@ -248,7 +251,7 @@ class LidlPlusApi:
                 params=params,
                 json=json,
                 headers=headers,
-                allow_redirects=True,
+                allow_redirects=False,
             ) as response:
                 check_rate(response)
                 if response.status == 401 and retry and auth:
@@ -265,20 +268,29 @@ class LidlPlusApi:
                     )
                 if response.status == 401:
                     raise LidlPlusAuthError("unauthorized")
+                if response.status == 202 and url.startswith(
+                    (
+                        "https://opengift.lidlplus.com/",
+                        "https://purchaselottery.lidlplus.com/",
+                    )
+                ):
+                    return {"status": "PENDING"}
+                if 300 <= response.status < 400:
+                    raise LidlPlusError("invalid_response")
                 if response.status == 204:
                     return None
                 if response.status >= 400:
                     raise LidlPlusError(
                         f"http_{response.status}", status=response.status
                     )
+                text = (await bounded(response)).decode("utf-8-sig")
                 if force_json:
-                    return _loads_json(await response.text())
+                    return _loads_json(text)
                 if response.content_type and "json" not in response.content_type:
-                    return await response.text()
-                return await response.json(
-                    content_type=None,
-                    loads=lambda s: json_lib.loads(s, parse_float=str),
-                )
+                    if response.content_type != "text/plain":
+                        raise LidlPlusError("invalid_response")
+                    return text
+                return json_lib.loads(text, parse_float=str)
         except TimeoutError as err:
             raise LidlPlusCannotConnect("timeout") from err
         except aiohttp.ClientError as err:
@@ -289,6 +301,8 @@ class LidlPlusApi:
         if isinstance(result, str):
             return result.strip().strip('"')
         if isinstance(result, dict):
+            self.reward_user = result.get("userId")
+            self.lottery = result.get("lotteryId")
             for key in ("loyaltyId", "loyalty_id", "id", "cardNumber"):
                 value = result.get(key)
                 if value:
@@ -345,10 +359,42 @@ class LidlPlusApi:
     async def activate_promotion(self, promotion_id: str) -> Any:
         return await self.request(
             "POST",
-            f"{COUPONS_BASE}/v2/promotions/{promotion_id}/activation",
-            json={},
+            f"{COUPONS_BASE}/v2/promotions/{segment(promotion_id)}/activation",
+            json={"articleSelection": []},
             headers={
                 "Country": self.country,
                 "Action-Location": ACTION_LOCATION,
             },
         )
+
+    async def promotion_detail(self, key):
+        return await self.request(
+            "GET",
+            f"{COUPONS_BASE}/v4/promotionsdetails/{segment(key)}",
+            headers={"Country": self.country},
+        )
+
+    async def reward(self, kind, key, operation):
+        if (
+            self.country != "PL"
+            or kind not in ("gift", "scratch")
+            or operation not in ("detail", "open", "status")
+        ):
+            raise ValueError("unsupported_action")
+        if kind == "gift":
+            path = f"https://opengift.lidlplus.com/api/v6/PL/users/{segment(self.reward_user)}/opengift/current"
+            path += (
+                "/detail" if operation == "detail" else f"/boxes/{segment(key)}/opened"
+            )
+        else:
+            path = f"https://purchaselottery.lidlplus.com/api/v2/PL/lotteries/{segment(key)}"
+            if operation != "detail":
+                path += "/redeemed"
+        if operation == "status":
+            path += "/status"
+        data = await self.request(
+            "PATCH" if operation == "open" else "GET", path, headers={"Country": "PL"}
+        )
+        if not isinstance(data, dict):
+            raise ValueError("invalid_response")
+        return data

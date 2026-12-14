@@ -50,7 +50,7 @@ panel.hass = {
   callWS: async message => {
     seen.push(message);
     if (message.view === "directory") return {
-      accounts: [{id:"account",name:"Test",retailer:"biedronka"}],
+      accounts: [{id:"account",name:"Test",retailer:"biedronka"},{id:"store",name:"Action",retailer:"action",enabled:true,weekly:{current:[{name:"Tea"}],upcoming:[{name:"Coffee"}]}},{id:"lidl",name:"Lidl Plus",retailer:"lidl_plus",enabled:true,gift:[{id:"x"}],scratch:[],actions:[{kind:"gift",state:"pending",external:"x"}]}],
       products: [{id:"old",name:"Herbata"},{id:"new",name:"Zielona herbata"}],
     };
     if (["price_index","prices","shrinkflation","products","split_history"].includes(message.view)) return [];
@@ -119,6 +119,12 @@ destination.value = "new";
 destination.form.requestSubmit();
 await tick();
 checks.push(seen.some(msg => msg.operation === "split" && msg.data.destination === "new" && msg.data.items[0] === "line"));
+panel.navigate("accounts");await tick();
+checks.push(root.textContent.includes("W tym tygodniu"),root.textContent.includes("W przyszłym tygodniu"));
+checks.push(root.textContent.includes("Oczekuje na potwierdzenie"));
+checks.push([...root.querySelectorAll("button")].some(b=>b.disabled && b.textContent.trim()==="Otwórz bezpłatny prezent"));
+checks.push(!seen.some(m=>["open_gift","reveal_scratch"].includes(m.operation)));
+checks.push(document.documentElement.scrollWidth<=innerWidth);
 document.body.dataset.result = checks.every(Boolean) ? "pass" : JSON.stringify(checks);
 </script>`;
 

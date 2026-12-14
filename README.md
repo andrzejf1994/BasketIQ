@@ -2,7 +2,7 @@
 
 **Collect. Understand. Optimize.**
 
-A local-first Home Assistant custom integration for receipt history, shopping totals, loyalty data and offers from Biedronka, Lidl Plus, Rossmann, Kaufland and dm. See the [unreleased retailer upgrade and acceptance guide](docs/RETAILER_UPGRADE.md) for branch-only changes. Development build, MIT. Retailer accounts use unofficial cloud APIs. See [validation status](docs/PROJECT_STATUS.md).
+A local-first Home Assistant custom integration for receipt history, shopping totals, loyalty data and offers from Biedronka, Lidl Plus, Rossmann, Kaufland and dm. This branch adds Action for independent acceptance. Żabka has an offline adapter pending provider authorization. See the [unreleased retailer upgrade and acceptance guide](docs/RETAILER_UPGRADE.md) for branch-only changes. Development build, MIT. Retailer accounts use unofficial cloud APIs. See [validation status](docs/PROJECT_STATUS.md).
 
 ## Installation
 
@@ -28,8 +28,8 @@ Download **Source code (zip)** from the [release](https://github.com/andrzejf199
 ### Setup
 
 1. In Settings → Devices & services, add BasketIQ. Create the household. SQLite uses `/config/basketiq/basketiq.db`. External databases need a dedicated empty database and a user with schema and data permissions. TLS verification defaults to on.
-2. Add BasketIQ again for each account. Keep the retailer name or enter a custom name. Additional accounts for the same retailer get numbered defaults. Select an optional person and polling interval. For dm, Lidl Plus and Biedronka install and start [Browser Companion](https://github.com/Przemko92/homeassistant-browser-companion) on a Supervisor system. Follow the browser link to complete login and any challenges. Rossmann and Kaufland use direct sign-in.
-3. Wait for the initial import. Use the account synchronization switch to pause polling. Automatic coupon activation and Biedronka shaking default to off. Account removal retains history. Signing in again with the same retailer identity reconnects it.
+2. Add BasketIQ again for each account. Keep the retailer name or enter a custom name. Additional accounts for the same retailer get numbered defaults. Select an optional person and polling interval. For dm, Lidl Plus and Biedronka install and start [Browser Companion](https://github.com/Przemko92/homeassistant-browser-companion) on a Supervisor system. Follow the browser link to complete login and any challenges. Rossmann and Kaufland use direct sign-in. Action uses email and password with reauthentication on expiry. Its persisted operations still need live acceptance.
+3. Wait for the initial import. Use the account synchronization switch to pause polling. Automatic free coupons, Shakeomat, Shakeomarka, Lidl gifts and scratch cards require separate account switches. A household default alone no longer enables automatic actions. Account removal retains history. Signing in again with the same retailer identity reconnects it.
 
 Copy the `account` attribute from the synchronization status sensor for admin actions. Call `basketiq.receipts` for a page of purchases, then `basketiq.receipt` with that account and the returned `external` value. Monetary amounts in responses are minor units. Household spending uses the configured HA currency. No FX conversion is applied.
 

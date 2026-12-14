@@ -79,10 +79,8 @@ class Coordinator(DataUpdateCoordinator[dict]):
 
     @property
     def automatic(self):
-        default = self.hass.data[DOMAIN]["home"].entry.data.get(
-            "auto_" + self.entry.data["retailer"], False
-        )
-        return self.entry.options.get("auto", default)
+        # A household default is not an individual account's consent.
+        return self.entry.options.get("auto") is True
 
     @property
     def currency(self):
@@ -143,7 +141,11 @@ class Coordinator(DataUpdateCoordinator[dict]):
                     data["status"] == "partial"
                     and features.get("receipts", {}).get("status") == "success"
                 )
-            if self.sync.name == "dm" and self.sync.client.api.expired:
+            if (
+                self.entry.data.get("login_required")
+                or self.sync.name == "dm"
+                and self.sync.client.api.expired
+            ):
                 data.update(
                     connected=False,
                     status="authentication_failure" if self.enabled else "paused",
@@ -283,6 +285,7 @@ class Coordinator(DataUpdateCoordinator[dict]):
         }
 
     async def _sync_account(self, *, historical=False, target=None):
+        self.sync.options = {**self.entry.options, "auto_shake": self.automatic}
         result = await self.sync.sync(
             historical=historical,
             automatic=target is None and self.automatic,
@@ -296,6 +299,20 @@ class Coordinator(DataUpdateCoordinator[dict]):
                 for error in result["errors"].values()
             )
         ):
+            if any(
+                error["code"]
+                in (
+                    "invalid_grant",
+                    "invalid_auth",
+                    "unauthorized",
+                    "token_rejected",
+                    "account_mismatch",
+                )
+                for error in result["errors"].values()
+            ):
+                self.hass.config_entries.async_update_entry(
+                    self.entry, data={**self.entry.data, "login_required": True}
+                )
             self.entry.async_start_reauth(self.hass)
         if home := self.hass.data[DOMAIN].get("home"):
             try:
@@ -309,6 +326,7 @@ class Coordinator(DataUpdateCoordinator[dict]):
         if (
             self.sync
             and self.enabled
+            and not self.entry.data.get("login_required")
             and not (self.sync.name == "dm" and self.sync.client.api.expired)
         ):
             try:

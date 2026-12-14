@@ -74,4 +74,10 @@ def keys(c, platform):
     if caps.activation or caps.shake:
         fields["switch"].append("auto_shake" if caps.shake else "auto")
         fields["button"].append("shake" if caps.shake else "activate_all")
+    if caps.activation or caps.shake:
+        fields["event"].append("action_confirmed")
+    if caps.shake:
+        fields["switch"].append("auto_shakeomarka")
+    if c.sync.name == "lidl_plus" and c.entry.data.get("country") == "PL":
+        fields["switch"].extend(["auto_gift", "auto_scratch"])
     return fields[platform]

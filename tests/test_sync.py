@@ -131,8 +131,9 @@ async def test_history_and_activation(tmp_path):
             "productsSummary": {"products": [{"name": "Tea", "totalPrice": "0.29"}]},
             "paymentSummary": {"totalPrice": "0.29"},
         }
-        coupon = {"Id": 3, "IsActivable": True, "StatusId": 0}
+        coupon = {"Id": 3, "IsFree": True, "IsActivable": True, "StatusId": 0}
         api.get_coupons.return_value = [coupon]
+        api.get_coupon.return_value = coupon
         key = uid("rossmann", "1")
         await db.account(key, "rossmann", "Test", None)
         events = []

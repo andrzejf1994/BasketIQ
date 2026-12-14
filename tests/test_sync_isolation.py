@@ -186,7 +186,11 @@ async def test_biedronka_pagination_amounts_and_content_type():
     response = session.request.return_value.__aenter__.return_value
     response.status = 200
     response.content_type = "text/plain"
-    response.text = AsyncMock(return_value='{"total_price": 1.25}')
+
+    async def content(size):
+        yield b'{"total_price": 1.25}'
+
+    response.content.iter_chunked = content
     client = BiedronkaApi(session, "fake", "fake")
     client.ensure_fresh_token = AsyncMock()
     assert await client.transactions() == {"total_price": "1.25"}

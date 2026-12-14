@@ -85,6 +85,18 @@ async def backfill_discounts(conn):
         latest = batch[-1]["id"]
 
 
+async def reset_archive_checkpoint(conn):
+    # Revision 13 used the recent feed for both jobs.
+    await conn.execute(
+        s.jobs.delete().where(
+            s.jobs.c.source == "history",
+            s.jobs.c.account.in_(
+                sa.select(s.accounts.c.id).where(s.accounts.c.retailer == "biedronka")
+            ),
+        )
+    )
+
+
 async def migrate_sources(conn):
     """An old row proves a legacy import, not a particular portal login."""
     r = s.receipts.c
@@ -188,6 +200,8 @@ class Store:
                     await conn.run_sync(s.meta.create_all, tables=tables)
                     if number == 3:
                         await conn.run_sync(s.purchase_date.create, checkfirst=True)
+                    if number == 14:
+                        await reset_archive_checkpoint(conn)
                     if number == 13:
                         await migrate_sources(conn)
                     if number == 7:
@@ -236,13 +250,19 @@ class Store:
             or "{}"
         )
         incoming = clean(r.raw)
-        if r.raw.get("receiptPdf") and r.source in ("web", "ebon"):
+        if r.raw.get("receiptPdf") and r.source in (
+            "web",
+            "ebon",
+            "mobile",
+            "archive",
+            "partner",
+        ):
             # Binary base64 may accidentally contain substrings like "auth".
             from ..core.receipt_document import pdf
 
             if encoded := pdf(r.raw):
                 incoming["receiptPdf"] = encoded
-        if retailer == "lidl_plus" and original.get("detail"):
+        if retailer in ("lidl_plus", "zabka") and original.get("detail"):
             from ..retailers.lidl_plus.models import _find_html_printed_receipt
 
             html = _find_html_printed_receipt(original["detail"])
@@ -255,7 +275,7 @@ class Store:
         if old:
             for field in (
                 ("currency", "total")
-                if retailer in ("biedronka", "dm", "lidl_plus")
+                if retailer in ("biedronka", "dm", "lidl_plus", "action", "zabka")
                 else ()
             ):
                 if old[0][field] is not None and getattr(r, field) not in (
@@ -373,7 +393,7 @@ class Store:
             return (line["product"], line["gtin"], line["name"], bool(line["refund"]))
 
         protected = set()
-        if prior and retailer in ("lidl_plus", "dm", "biedronka"):
+        if prior and retailer in ("lidl_plus", "dm", "biedronka", "action", "zabka"):
             for table in (s.assignments, s.rules):
                 protected.update(
                     (
@@ -429,7 +449,13 @@ class Store:
                 for line in prior
                 if line["id"] not in reused and identity(line) == identity_key
             ]
-            if not matches and retailer in ("biedronka", "dm", "lidl_plus"):
+            if not matches and retailer in (
+                "biedronka",
+                "dm",
+                "lidl_plus",
+                "action",
+                "zabka",
+            ):
                 matches = [
                     line
                     for line in prior
@@ -515,7 +541,22 @@ class Store:
                     stamp=stamp(),
                     payload=dump(clean(metadata)),
                 )
-                tile = metadata.get(CATALOG[0]) or metadata.get(CATALOG[1]) or {}
+                tile = (
+                    metadata
+                    if retailer == "action"
+                    else metadata.get(CATALOG[0]) or metadata.get(CATALOG[1]) or {}
+                )
+                if retailer == "action" and isinstance(tile.get("name"), str):
+                    await conn.execute(
+                        s.products.update()
+                        .where(s.products.c.id == product, s.products.c.name.is_(None))
+                        .values(name=tile["name"][:191])
+                    )
+                    await conn.execute(
+                        s.items.update()
+                        .where(s.items.c.product == product, s.items.c.name.is_(None))
+                        .values(name=tile["name"][:191])
+                    )
                 brand = tile.get("brand")
                 if isinstance(brand, str):
                     await conn.execute(
@@ -663,6 +704,54 @@ class Store:
             from ..retailers.lidl_plus.models import _find_html_printed_receipt
 
             lines = receipt["items"]
+            if receipt["retailer"] == "action":
+                detail = document.get("detail") or {}
+                receipt["returning_period"] = detail.get("returningPeriod")
+                receipt["warranty_years"] = detail.get("warrantyYears")
+                from ..retailers.action import exact
+
+                products = detail.get("products") or []
+                if len(products) == len(lines):
+                    for line, product in zip(lines, products, strict=True):
+                        prices = (
+                            product["price"]
+                            if isinstance(product.get("price"), dict)
+                            else product
+                        )
+                        if str(product.get("productCode", product.get("code"))) == str(
+                            line["external"]
+                        ):
+                            try:
+                                line["regular_price"] = exact(
+                                    prices.get("regularPrice")
+                                )
+                            except ArithmeticError, ValueError, TypeError:
+                                pass
+                # One query for the receipt. No current price enters the paid fields.
+                codes = {line["external"] for line in lines if line["external"]}
+                catalog = s.catalog_snapshots
+                latest = {}
+                if codes:
+                    for observation in await rows(
+                        conn,
+                        catalog.select()
+                        .where(
+                            catalog.c.retailer == "action",
+                            catalog.c.external.in_(codes),
+                        )
+                        .order_by(catalog.c.stamp.desc())
+                        .limit(500),
+                    ):
+                        code = observation["external"]
+                        if code not in latest:
+                            tile = json.loads(observation["payload"])
+                            latest[code] = {
+                                "stamp": observation["stamp"],
+                                "price": tile.get("price"),
+                                "currency": tile.get("currency"),
+                            }
+                for line in lines:
+                    line["catalog"] = latest.get(line["external"])
             if receipt["retailer"] == "dm":
                 receipt["receipt_points"] = (document.get("detail") or {}).get(
                     "totalPaybackPoints"
@@ -690,7 +779,7 @@ class Store:
                 and all(x["price"] is not None for x in lines),
                 "metadata": bool(lines) and all(x["gtin"] for x in lines),
                 "html": bool(_find_html_printed_receipt(document.get("detail") or {}))
-                if receipt["retailer"] == "lidl_plus"
+                if receipt["retailer"] in ("lidl_plus", "zabka")
                 else False,
                 "pdf": bool(document.get("receiptPdf")),
                 "fiscal_json": bool(document.get("fiscal")),
@@ -724,9 +813,19 @@ class Store:
                     s.coupons,
                     key,
                     account=account,
-                    **{**vars(offer), "products": dump(offer.products)},
+                    **{
+                        **{k: v for k, v in vars(offer).items() if k != "metadata"},
+                        "products": dump(offer.products),
+                    },
                 ):
                     created.append(offer.external)
+                await put(
+                    conn,
+                    s.offer_details,
+                    key,
+                    coupon=key,
+                    payload=dump(clean(offer.metadata)),
+                )
                 if old.pop(key, None) != offer.status:
                     await self.record(conn, key, offer.status)
             for key, status in old.items():
@@ -778,6 +877,8 @@ class Store:
                     await conn.execute(t.insert(), data[t.name])
                 if await rows(conn, t.select().order_by(t.c.id)) != data[t.name]:
                     raise ValueError("Verification failed")
+            if s.actions.name in missing:
+                await reset_archive_checkpoint(conn)
             if s.sources.name in missing:
                 await migrate_sources(conn)
             if s.line_discounts.name in missing:

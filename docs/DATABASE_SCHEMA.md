@@ -1,6 +1,6 @@
 # BasketIQ database
 
-The authoritative SQLAlchemy Core definitions are in `database/schema.py`. Revision 1 creates the tables and revision 2 ensures unique line position, raw receipt and account state indexes plus coupon and identifier indexes. Revisions 3–13 extend the existing schema. Opening the store checks the revision and queries every declared column. A later unknown revision fails closed.
+The authoritative SQLAlchemy Core definitions are in `database/schema.py`. Revision 1 creates the tables and revision 2 ensures unique line position, raw receipt and account state indexes plus coupon and identifier indexes. Revisions 3–14 extend the existing schema. Opening the store checks the revision and queries every declared column. A later unknown revision fails closed.
 
 | Tables | Relationships and semantics |
 | --- | --- |
@@ -26,6 +26,13 @@ Amounts are signed integer hundredths in the source currency. Missing amounts re
 | 11 | Atomic split operation and undo records, external To-do write/confirmation records, package successor confirmations and an AI classification queue. Existing assignments and source receipts are preserved. |
 | 12 | Sanitized account synchronization reports with per-feature last success and cooldown deadlines. |
 | 13 | receipt_sources links a logical receipt to its source, external ID, observed amount, conflict and parser revision. source_jobs holds separate current, history, portal, wallet and repair states. catalog_snapshots holds observed metadata keyed by retailer, code and content hash. |
+| 14 | `offer_details` links sanitized promotion metadata and cost evidence to coupons. `reward_actions` records account, kind, external reference, eligibility decision, state, requested and confirmed timestamps, retry policy and a small result payload. |
+
+Revision 14 uses check-first creation. The one invalidated job is the revision 13 Biedronka mobile history scan, which read the recent endpoint. An upgrade or older snapshot restore clears that obsolete checkpoint. Existing current and web jobs, receipts, coupon history, exclusions, account settings and assignments survive. No network request or mass backfill occurs. Stop polling before making a backup. Back up the database and HA config together. Retries after DDL interruption and rollback use the procedure below.
+
+Biedronka uses `current` and `history` jobs for recent and archived transactions. Sources `mobile`, `archive` and `web` reference the same account-scoped receipt key. Action stores offsets as opaque data. Its product codes are retailer-scoped, regular prices stay with the receipt, and catalog observations remain in `catalog_snapshots`. Weekly promotions and the last gift and lottery choices live in account-scoped jobs. Purchase tables contain no session credentials. Authentication material and independent option switches stay in HA entries. Removing an entry removes that authorization while retaining the purchase and action history.
+
+The account lock serializes changes. A pending action commits before transmission. Its ID hashes account, action kind and offer identity. Coupons include their validity range. Gift and lottery IDs are conservatively single-use per account. A conditional pending-to-confirmed update permits one completion event. A crash between commit and event delivery can lose that event. Uncertain actions remain pending and require a status read. Restoring a stale backup can lose later requests. Keep automation off until the provider state is checked.
 
 Revision 13 uses check-first creation under the store transaction. Legacy receipt IDs are copied into source references without duplicating raw payloads. Old Rossmann and Lidl integer checkpoints are reset. No remote calls or reparsing run in the migration. On interrupted DDL, reopen with the same build to retry from the committed revision. MySQL and MariaDB can commit DDL independently. The older build rejects a later revision, so restore the pre-upgrade backup to roll back. Never lower the version row by hand.
 
