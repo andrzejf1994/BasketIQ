@@ -6,24 +6,24 @@ A local-first Home Assistant custom integration for receipt history, shopping to
 
 ## Installation
 
-Use **Home Assistant Core 2026.12.2 or newer**. [v0.2.3](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.2.3) is a development pre-release for functional acceptance. Review the [known limitations](docs/KNOWN_LIMITATIONS.md) before connecting retailer accounts.
+Use **Home Assistant Core 2026.12.2 or newer**. [v0.3.0](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.3.0) is a development pre-release for functional acceptance. Review the [known limitations](docs/KNOWN_LIMITATIONS.md) before connecting retailer accounts.
 
 ### Home Assistant Marketplace
 
 1. Open **Marketplace → ⋮ → Custom repositories**. Connect GitHub from the Marketplace integration settings if prompted.
 2. Add `https://github.com/andrzejf1994/BasketIQ` and open **BasketIQ**.
-3. On the BasketIQ repository page, choose **⋮ → Include pre-releases** and confirm. Select **Install** and verify the version is `v0.2.3`.
+3. On the BasketIQ repository page, choose **⋮ → Include pre-releases** and confirm. Select **Install** and verify the version is `v0.3.0`.
 4. Restart Home Assistant when prompted.
 
 ### HACS
 
 1. Open **HACS → ⋮ → Custom repositories**. Enter `https://github.com/andrzejf1994/BasketIQ`, select **Integration**, and add it.
-2. Open **BasketIQ → Download → Need a different version?** and select `v0.2.3`. Use **Redownload** if BasketIQ is already downloaded. If your HACS version has a **Show beta versions** setting, enable it for BasketIQ first.
+2. Open **BasketIQ → Download → Need a different version?** and select `v0.3.0`. Use **Redownload** if BasketIQ is already downloaded. If your HACS version has a **Show beta versions** setting, enable it for BasketIQ first.
 3. Download and restart Home Assistant.
 
 ### Manual installation
 
-Download **Source code (zip)** from the [release](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.2.3). Extract the entire `custom_components/basketiq` directory into `/config/custom_components/`, including the compiled frontend, PDF worker, translations and brand files. Confirm the manifest is at `/config/custom_components/basketiq/manifest.json`, then restart Home Assistant.
+Download **Source code (zip)** from the [release](https://github.com/andrzejf1994/BasketIQ/releases/tag/v0.3.0). Extract the entire `custom_components/basketiq` directory into `/config/custom_components/`, including the compiled frontend, PDF worker, translations and brand files. Confirm the manifest is at `/config/custom_components/basketiq/manifest.json`, then restart Home Assistant.
 
 ### Setup
 
@@ -37,7 +37,6 @@ Treat exports as private shopping and loyalty records. See [database migration](
 
 ## BasketIQ panel
 
-The `frontend-redesign` branch targets v0.3.0 for visual acceptance. Marketplace instructions above install v0.2.3. The redesign has no published release.
 
 The new panel has seven sections. **Overview** and **Analytics** share period, retailer and account filters. Select a spending bar, breakdown entry or total to open matching receipts. Monthly budgets refer to the end month of the filter. Upcoming shopping needs are household-wide. The reload arrow reads local data. Only **Settings → Accounts and retailers → Synchronize** explicitly contacts a retailer for a refresh.
 

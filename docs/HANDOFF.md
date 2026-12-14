@@ -1,6 +1,6 @@
 # BasketIQ handoff
 
-Branch `frontend-redesign` starts at the published v0.2.3 hotfix (`b26f384`). Keep v0.3.0 on this branch until visual approval. Read [status](PROJECT_STATUS.md), [functional acceptance](ACCEPTANCE_CHECKLIST.md) and [known limitations](KNOWN_LIMITATIONS.md) before testing live integrations.
+Branch `frontend-redesign` starts at the published v0.2.3 hotfix (`b26f384`). The approved review branch is the basis for the v0.3.0 pre-release. Read [status](PROJECT_STATUS.md), [functional acceptance](ACCEPTANCE_CHECKLIST.md) and [known limitations](KNOWN_LIMITATIONS.md) before testing live integrations.
 
 ## Start here
 

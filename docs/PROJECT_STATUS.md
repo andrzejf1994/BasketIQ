@@ -1,10 +1,10 @@
 # Development status · 2026-12-13
 
-v0.2.3 is the published development pre-release. Its synchronization checks passed on GitHub, including Hassfest and configured HACS checks. The reported retailer-side Biedronka failure still needs an authorized reproduction.
+v0.2.3 introduced the synchronization hotfix. Its synchronization checks passed on GitHub, including Hassfest and configured HACS checks. The reported retailer-side Biedronka failure still needs an authorized reproduction.
 
 ## v0.3.0 visual review
 
-The `frontend-redesign` branch contains the new seven-section panel and compiled assets. Local synthetic tests cover Polish default migration, mapped search, receipt reconciliation and price history, HA WebSocket reads, theme switching and browser navigation. Approval, live Home Assistant review and retailer checks remain pending. No deployment or release is planned before approval.
+The `frontend-redesign` branch contains the new seven-section panel and compiled assets. Local synthetic tests cover Polish default migration, mapped search, receipt reconciliation and price history, HA WebSocket reads, theme switching and browser navigation. Live Home Assistant review and retailer checks remain pending. Approved for publication as a GitHub pre-release.
 
 ## Functional acceptance build
 

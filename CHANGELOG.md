@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.3.0 • Unreleased · visual review
+## v0.3.0 development pre-release
 
 - Organize the Lit panel into seven bilingual sections with accessible local charts, responsive layouts, period filters and receipt drill-downs.
 - Search original or mapped names, compare historical unit prices by retailer and inspect mappings from purchases. Keep live price checks separate.
