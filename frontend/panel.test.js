@@ -62,7 +62,7 @@ panel.hass = {
         currency:"PLN",total:i === 0 ? 123 : 200,complete:true, account:"account", external:String(i)}));
     }
     if (message.view === "receipt") return {purchased:"2026-01-01",currency:"PLN",total:123,
-      complete:true,document_pdf:"${receiptPdf()}",
+      coverage:{quantities:false,known_unit_prices:false,amount_known:true},complete:true,document_pdf:"${receiptPdf()}",
       document_html:"<table><tr><td>Bezpieczny paragon</td></tr></table>",items:[{name:"<svg onload=alert(1)>",quantity:"1",unit:"l",total:123}]};
     return {currency_totals: []};
   },
@@ -88,6 +88,8 @@ const checks = [
   !root.querySelector("td svg"),
   root.textContent.includes("Zamknij"),
   root.querySelector("iframe").hasAttribute("sandbox"),
+  root.querySelector("iframe").style.colorScheme==="light",
+  root.textContent.includes("Znane ilości · Nie"),
   !root.querySelector("#receipt-pdf").hidden,
   root.querySelector("#receipt-pdf").getContext("2d").getImageData(25,340,1,1).data[0] === 0,
 ];

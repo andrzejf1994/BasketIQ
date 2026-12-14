@@ -27,7 +27,10 @@ export function receiptView(p: BasketPanel) {
           ),
         ].join(" · ")}
       </p>
-      <p>${p.t(p.detail.complete ? "complete" : "incomplete")}</p>
+      ${p.detail.receipt_points!=null?html`<p>${p.t("receipt_points")} · ${p.detail.receipt_points}</p>`:nothing}
+      ${p.detail.fiscal_total!=null?html`<p>${p.t("fiscal_total")} · ${p.value(p.detail.fiscal_total,"total",String(p.detail.currency))}</p>`:nothing}
+      ${p.detail.extraction==="pdf_candidate"?html`<small>${p.t("pdf_candidate")}</small>`:nothing}
+      <div class="cards">${Object.entries((p.detail.coverage as Row) ?? {}).map(([name,value])=>html`<small>${p.t(name)} · ${p.t(value?"yes":"no")}</small>`)}</div>
       <details>
         <summary>${p.t("receipt_exclusion")}</summary>
         <form
@@ -198,7 +201,7 @@ export function receiptView(p: BasketPanel) {
               title=${p.t("document_layout")}
               sandbox
               .srcdoc=${String(p.detail.document_html)}
-              style="width:100%;height:24rem;border:0"
+              style="background:white;color-scheme:light;width:100%;height:24rem;border:0"
             ></iframe>
             <button
               @click=${() => {

@@ -68,6 +68,9 @@ class Receipt:
     store: str | None = None
     adjustments: list[tuple[str, str | None, int | None]] = field(default_factory=list)
     net: int | None = None
+    source: str = "mobile"
+    parser: int = 1
+    conflict: str | None = None
 
 
 Status = Literal[

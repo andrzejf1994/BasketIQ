@@ -1,6 +1,6 @@
 # BasketIQ database
 
-The authoritative SQLAlchemy Core definitions are in `database/schema.py`. Revision 1 creates the tables and revision 2 ensures unique line position, raw receipt and account state indexes plus coupon and identifier indexes. Revisions 3–12 extend the existing schema. Opening the store checks the revision and queries every declared column. A later unknown revision fails closed.
+The authoritative SQLAlchemy Core definitions are in `database/schema.py`. Revision 1 creates the tables and revision 2 ensures unique line position, raw receipt and account state indexes plus coupon and identifier indexes. Revisions 3–13 extend the existing schema. Opening the store checks the revision and queries every declared column. A later unknown revision fails closed.
 
 | Tables | Relationships and semantics |
 | --- | --- |
@@ -25,10 +25,15 @@ Amounts are signed integer hundredths in the source currency. Missing amounts re
 | 10 | User-entered stock snapshots and interval overrides per purchasing group and normalized unit. |
 | 11 | Atomic split operation and undo records, external To-do write/confirmation records, package successor confirmations and an AI classification queue. Existing assignments and source receipts are preserved. |
 | 12 | Sanitized account synchronization reports with per-feature last success and cooldown deadlines. |
+| 13 | receipt_sources links a logical receipt to its source, external ID, observed amount, conflict and parser revision. source_jobs holds separate current, history, portal, wallet and repair states. catalog_snapshots holds observed metadata keyed by retailer, code and content hash. |
+
+Revision 13 uses check-first creation under the store transaction. Legacy receipt IDs are copied into source references without duplicating raw payloads. Old Rossmann and Lidl integer checkpoints are reset. No remote calls or reparsing run in the migration. On interrupted DDL, reopen with the same build to retry from the committed revision. MySQL and MariaDB can commit DDL independently. The older build rejects a later revision, so restore the pre-upgrade backup to roll back. Never lower the version row by hand.
+
+The legacy complete column means an item list exists. Detail reads derive independent coverage from nullable fields, documents and source conflicts. Historical paid observations are computed from receipt items and line_discounts. Catalog snapshots are never inputs to these calculations. Availability payloads remain provider observations. Validated GTINs may enrich missing product identifiers. The logical raw record holds complementary summary, detail, fiscal, PDF and extraction fields. It is not a byte-for-byte response archive.
 
 Canonical assignment priority is receipt item, retailer product and verified GTIN. Corrections can restore a prior mapping while keeping the audit trail. The application reads mappings and rules at query time so a correction affects historical reports. Purpose rules resolve in item, receipt, product, group, category, account and retailer order. Descendant categories are included when filtering by a parent category. Category exclusions apply to the assigned category itself.
 
-For reconciliation, net line value takes precedence over total line value. Refund lines contribute negative charges. A discount-kind adjustment reduces the basket total by its magnitude. If known line charges plus explicit adjustments equal the paid total, unattributed discounts are allocated to positive lines with no net value. Allocation uses proportional line value, integer floors and largest remainders with receipt line order breaking ties. Unknown or unreconciled amounts stay visible. Allocations do not overwrite source rows. Monthly budgets use known allocated product charges and count unknown lines separately.
+For reconciliation, net line value takes precedence over total line value. Refund lines contribute negative charges. A discount-kind adjustment reduces the basket total by its magnitude. If known line charges plus explicit adjustments equal the paid total, unattributed discounts are allocated to positive lines with no net value. Allocation uses proportional line value, integer floors and largest remainders with receipt line order breaking ties. Unknown or unreconciled amounts stay visible. Allocations do not overwrite source rows. Product budgets use known allocated charges. Whole-basket budgets replace fully eligible line sums with known paid totals, including packaging, and accept summary-only payments.
 
 Revision 2 and later logical snapshots can be restored to an empty current database. The receiver reconstructs missing derived discount allocations. Perform offline restoration before setting up the destination household, which seeds the category directory.
 

@@ -194,7 +194,9 @@ class Purchases:
                         count[0] * contained[0] * record["package_count"],
                         contained[1],
                     )
-            if normalized_quantity:
+            if purpose == "predictions" and record["quantity"] is None:
+                yield record, None, None
+            elif normalized_quantity:
                 yield record, *normalized_quantity
 
     async def prices(self, filters):
@@ -389,7 +391,8 @@ class Purchases:
                     interval=interval,
                 )
 
-    async def predictions(self, today, filters):
+    async def predictions(self, today, filters, *, occurrences=False):
+        dates = defaultdict(set)
         groups = defaultdict(lambda: defaultdict(Fraction))
         names = {}
         async for record, quantity, unit in self.observations(filters, "predictions"):
@@ -401,6 +404,10 @@ class Purchases:
                 continue
             if day > today:
                 continue
+            if quantity is None:
+                dates[record["equivalent"]].add(day)
+                names[record["equivalent"]] = record["group_name"]
+                continue
             key = record["equivalent"], unit
             names[key] = record["group_name"]
             groups[key][day] += quantity
@@ -408,7 +415,29 @@ class Purchases:
             (row["equivalent"], row["unit"]): row
             for row in await self.db.list_rows(s.stock_overrides)
         }
-        return [
+        frequency = []
+        if occurrences:
+            for group, observed in dates.items():
+                days = sorted(observed)[-9:]
+                if len(days) < 3:
+                    continue
+                interval = median(
+                    Fraction((b - a).days) for a, b in zip(days, days[1:], strict=False)
+                )
+                frequency.append(
+                    dict(
+                        group=group,
+                        name=names[group],
+                        purchase_days=len(observed),
+                        last_purchase=days[-1].isoformat(),
+                        next_purchase=(
+                            days[-1] + timedelta(days=ceil(interval))
+                        ).isoformat(),
+                        typical_interval_days=rational(interval),
+                        status="occurrence_only",
+                    )
+                )
+        return frequency + [
             {
                 "group": key[0],
                 "unit": key[1],

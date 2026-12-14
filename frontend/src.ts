@@ -18,7 +18,7 @@ import {sections,nav,subnav,sectionOf,accountCards,couponCards,products} from ".
 type Directory=Record<string,Row[]>;
 export class BasketPanel extends LitElement {
   static properties = {
-    extra:{state:true},selected:{state:true},hint:{state:true},notice:{state:true},scope:{state:true},period:{state:true},syncing:{state:true},
+    inbox:{state:true},extra:{state:true},selected:{state:true},hint:{state:true},notice:{state:true},scope:{state:true},period:{state:true},syncing:{state:true},
     hass: { attribute: false }, view: { state: true }, result: { state: true }, directory: { state: true },
     busy: { state: true }, error: { state: true }, detail: { state: true }, editor: { state: true },
     offset: { state: true }, account: { state: true }, aiResult: { state: true },
@@ -30,6 +30,7 @@ export class BasketPanel extends LitElement {
   declare view: string;
   declare result: Row | Row[] | null;
   declare directory: Directory;
+  declare inbox:Record<string,Row[]>;
   declare busy: boolean;
   declare error: boolean;
   declare detail: Row | null;
@@ -67,7 +68,7 @@ export class BasketPanel extends LitElement {
 
   constructor() {
     super();
-    this.view="overview";this.extra={};this.selected=null;this.notice=this.hint=this.syncing=this.scope="";this.period="month_now";
+    this.view="overview";this.inbox={};this.extra={};this.selected=null;this.notice=this.hint=this.syncing=this.scope="";this.period="month_now";
     this.result = null;
     this.directory = {};
     this.busy = false;
@@ -865,13 +866,13 @@ export class BasketPanel extends LitElement {
               ${this.select(scope,this.directory[key] ?? [],"",false)}<button>${this.t("coupon_link")}</button>
             </form>`)}
         </dialog>` : nothing}`;
-      case "loyalty":return result?html`${this.table([result],["card","balance"])}<h3>${this.t("campaigns")}</h3>
-      <div class="cards">${rows(result.campaigns).map(r=>html`<section><h3>${r.name}</h3><p>${r.headline}</p>${this.t("balance")} · ${this.value(r.balance)}<small>${this.date(r.end_on)}</small></section>`)}</div>`:html`<p>${this.t("empty")}</p>`;
+      case "loyalty":return result?html`${this.table([result],["card","balance"])}${this.table(rows(result.opening_hours),["date","opening_time","closing_time"])}<h3>${this.t("campaigns")}</h3>
+      <div class="cards">${rows(result.campaigns).map(r=>html`<section><h3>${r.name}</h3><p>${r.headline}</p>${this.t("balance")} · ${this.value(r.balance)}<small>${this.date(r.end_on)}</small>${this.table([r],["available_rewards","remaining"])}</section>`)}</div>`:html`<p>${this.t("empty")}</p>`;
       case "prices": return priceView(this,data);
       case "budgets": return this.budget(data);
       case "predictions": return html`<p>${this.t("model")}</p>
         ${this.table(data, ["name","unit","last_purchase","last_quantity","typical_interval_days","daily_consumption_estimate","next_purchase","suggested_quantity","status","confidence","purchase_days","seasonal_years"],
-          {action:"stock_override",run:row => {this.editor = row;}})}
+          {action:"stock_override",run:row => {if(row.status!=="occurrence_only")this.editor = row;}})}
         ${this.editor?.group ? html`<form @submit=${(event: SubmitEvent) => {
           const values = this.formData(event);
           void this.edit("stock_override",{equivalent:this.editor?.group,unit:this.editor?.unit,

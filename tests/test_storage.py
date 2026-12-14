@@ -62,6 +62,19 @@ async def test_storage(kind, tmp_path):
         result = await Finance(db).summary({"retailer": "rossmann"})
         assert result["currency_totals"][0]["actual_paid"] == 58
         assert result["expenditure"][0]["unknown_lines"] == 2
+        # Exercise additive DDL after a populated revision 12 installation.
+        async with db.transaction() as conn:
+            for table in reversed(s.MIGRATIONS[13]):
+                await conn.run_sync(table.drop)
+            await conn.execute(s.version.update().values(revision=12))
+            await conn.execute(
+                s.state.insert().values(id="one", account="one", cursor=30)
+            )
+        await db.migrate()
+        await db.migrate()
+        assert len(await db.list_rows(s.sources)) == 2
+        assert (await db.list_rows(s.state, "one"))[0]["cursor"] == 0
+        assert len(await db.list_rows(s.assignments)) >= 1
         data = await db.snapshot()
         assert "SECRET" not in str(data)
         await target.restore(data)

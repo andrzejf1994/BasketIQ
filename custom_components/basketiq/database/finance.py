@@ -70,7 +70,29 @@ def receipt_cohort(filters, purpose=None):
             .correlate(listing)
             .exists()
         )
-        query = query.where(~protected, listing.c.complete.is_(True))
+        denied = (
+            sa.select(s.rules.c.id)
+            .where(
+                s.rules.c.purpose == purpose,
+                s.rules.c.included.is_(False),
+                sa.or_(
+                    sa.and_(
+                        s.rules.c.scope == "receipt", s.rules.c.target == listing.c.id
+                    ),
+                    sa.and_(
+                        s.rules.c.scope == "account",
+                        s.rules.c.target == listing.c.account,
+                    ),
+                    sa.and_(
+                        s.rules.c.scope == "retailer",
+                        s.rules.c.target == s.accounts.c.retailer,
+                    ),
+                ),
+            )
+            .correlate(listing, s.accounts)
+            .exists()
+        )
+        query = query.where(~protected, sa.or_(listing.c.complete.is_(True), ~denied))
     return query.subquery()
 
 
@@ -394,6 +416,31 @@ class Finance:
                         )
                     )
                 ).one()
+                if not LINE_FILTERS.intersection(filters):
+                    # Replace fully eligible baskets' item sums with actual payments.
+                    # Retain line-level selection on partially excluded baskets.
+                    cohort = receipt_cohort(filters, "budgets")
+                    valid = sa.select(cohort.c.id).where(cohort.c.total.is_not(None))
+                    if purpose:
+                        additional = receipt_cohort(filters, purpose)
+                        valid = valid.where(cohort.c.id.in_(sa.select(additional.c.id)))
+                    paid = await conn.scalar(
+                        sa.select(sa.func.sum(s.receipts.c.total)).where(
+                            s.receipts.c.id.in_(valid)
+                        )
+                    )
+                    replaced, missing = (
+                        await conn.execute(
+                            sa.select(
+                                sa.func.sum(value),
+                                sa.func.count() - sa.func.count(value),
+                            )
+                            .select_from(line_source())
+                            .where(s.items.c.receipt.in_(valid))
+                        )
+                    ).one()
+                    actual = (actual or 0) + (paid or 0) - (replaced or 0)
+                    unknown -= missing
                 actual = int(actual or 0)
                 remaining = limit["amount"] - actual
                 forecast = Fraction(actual * days, elapsed) if elapsed else None

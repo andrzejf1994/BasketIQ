@@ -260,4 +260,23 @@ ai_queue = table(
 MIGRATIONS[11] = (product_splits, external_todo, package_successors, ai_queue)
 sync_reports = table("sync_reports", account="accounts", payload=text)
 MIGRATIONS[12] = (sync_reports,)
+sources = table(
+    "receipt_sources",
+    receipt="receipts",
+    source=ShortText,
+    external=ShortText,
+    parser=sa.Integer,
+    conflict=ShortText,
+    amount=Integer,
+    stamp=ShortText,
+)
+jobs = table("source_jobs", account="accounts", source=ShortText, payload=text)
+catalog_snapshots = table(
+    "catalog_snapshots",
+    retailer="retailers",
+    external=ShortText,
+    stamp=ShortText,
+    payload=text,
+)
+MIGRATIONS[13] = (sources, jobs, catalog_snapshots)
 REVISION = max(MIGRATIONS)

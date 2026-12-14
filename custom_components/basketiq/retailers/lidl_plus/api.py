@@ -185,10 +185,12 @@ class LidlPlusApi:
             if previous != self._refresh_token:
                 return
             tokens = await refresh_tokens(self._session, self._refresh_token)
-            self._access_token = tokens["access_token"]
-            self._refresh_token = tokens["refresh_token"]
             if self._save_tokens:
                 await self._save_tokens(tokens)
+            self._access_token, self._refresh_token = (
+                tokens["access_token"],
+                tokens["refresh_token"],
+            )
 
     async def request(
         self,

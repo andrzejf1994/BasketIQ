@@ -90,7 +90,8 @@ def layout(raw):
     parser.close()
     return (
         '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" '
-        "content=\"default-src 'none'; base-uri 'none'; form-action 'none'\">"
+        "content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\">"
+        + "<style>html,body{background:#fff;color:#161616;color-scheme:light}body{font:14px monospace;overflow-wrap:anywhere}span{display:block}</style>"
         + "".join(parser.parts)
     )
 

@@ -34,6 +34,7 @@ class Sync:
         self.retry_reason = "backoff"
         self.report = {}
         self.task = None
+        self.cancel_history = False
 
     async def stop(self):
         self.stopped = True
@@ -148,19 +149,25 @@ class Sync:
                             status="running",
                         )
 
+                previous_status = self.report.get("status", "pending")
                 initial = not last.get("success")
                 silent = initial or historical
                 profile = await run_feature("profile", self.profile)
                 if profile is not None:
                     if activate is None:
-                        cursor = 0 if historical else last.get("cursor") or 0
+                        self.client.historical = historical
+                        self.cancel_history = False
+                        job = await self.db.job(
+                            self.key, "history" if historical else "current"
+                        )
+                        cursor = job.get("cursor") or 0 if historical else 0
                         await run_feature(
-                            "receipts",
+                            "history" if historical else "receipts",
                             lambda: self.receipts(
                                 cursor, silent, historical, last.get("success")
                             ),
                         )
-                        if "receipts" in successes:
+                        if not historical and "receipts" in successes:
                             async with (
                                 self.step("database"),
                                 self.db.transaction() as conn,
@@ -177,10 +184,15 @@ class Sync:
                     if (
                         self._can_continue(errors)
                         and activate is None
+                        and not historical
                         and (caps.card or caps.balance or caps.transactions)
                     ):
                         await run_feature("loyalty", lambda: self.loyalty(profile))
-                    if self._can_continue(errors) and self.client.caps.coupons:
+                    if (
+                        not historical
+                        and self._can_continue(errors)
+                        and self.client.caps.coupons
+                    ):
                         offers = await run_feature(
                             "coupons", lambda: self.coupons(silent)
                         )
@@ -193,12 +205,39 @@ class Sync:
                 result = self.finish_report(
                     features, errors, successes, server_wait, started, activate
                 )
+                if activate is None:
+                    job_name = "history" if historical else "current"
+                    auth = (
+                        "reauth_required"
+                        if self._problem(errors) == "auth"
+                        else ("connected" if profile is not None else "pending")
+                    )
+                    await self.db.job(
+                        self.key,
+                        job_name,
+                        auth=auth,
+                        **(
+                            {
+                                "status": "paused"
+                                if historical and self.cancel_history
+                                else "partial_history"
+                                if historical
+                                else result["status"]
+                            }
+                            if profile is None
+                            or ("history" if historical else "receipts") in errors
+                            else {}
+                        ),
+                    )
+                if historical:
+                    self.report = {**self.report, "status": previous_status}
                 async with self.step("database"), self.db.transaction() as conn:
                     await put(conn, s.runs, run, status=result["status"])
                     problem = self._problem(errors)
-                    await put(
-                        conn, s.state, self.key, account=self.key, problem=problem
-                    )
+                    if not historical:
+                        await put(
+                            conn, s.state, self.key, account=self.key, problem=problem
+                        )
                     await put(
                         conn,
                         s.sync_reports,
@@ -327,8 +366,19 @@ class Sync:
         return profile
 
     async def loyalty(self, profile):
+        if self.name == "biedronka":
+            saved = await self.db.job(self.key, "wallet")
+            self.client.wallet_retry = {
+                k: datetime.fromisoformat(v) for k, v in saved.items()
+            }
         async with asyncio.timeout(180):
             await self.client.loyalty(profile)
+        if self.name == "biedronka" and self.client.wallet_retry:
+            await self.db.job(
+                self.key,
+                "wallet",
+                **{k: v.isoformat() for k, v in self.client.wallet_retry.items()},
+            )
         async with self.step("database"), self.db.transaction() as conn:
             await put(
                 conn,
@@ -363,6 +413,7 @@ class Sync:
                 async with asyncio.timeout(90):
                     async with self.step("profile"):
                         await self.profile()
+                    self.client.historical = True
                     cursor = 0
                     for _ in range(100):
                         batch, next_cursor = await self.client.page(cursor)
@@ -381,7 +432,9 @@ class Sync:
                                 self.key, self.name, receipt, uid(clean(row))
                             )
                             return
-                        if next_cursor is None or next_cursor <= cursor:
+                        if next_cursor is None or (
+                            isinstance(next_cursor, int) and next_cursor <= cursor
+                        ):
                             break
                         cursor = next_cursor
                 raise ValueError("Receipt unavailable in the retry window")
@@ -396,10 +449,21 @@ class Sync:
     async def receipts(self, cursor, silent, force, last):
         seen = set()
         incomplete = False
-        while True:
+        job = "history" if force else "current"
+        saved = await self.db.job(self.key, job)
+        head = None
+        count = saved.get("count", 0) if cursor else 0
+        await self.db.job(self.key, job, status="running", count=count)
+        processed = set()
+        for _ in range(250):
+            if force and self.cancel_history:
+                await self.db.job(self.key, job, status="paused")
+                raise ValueError("partial_history")
             async with asyncio.timeout(60):
                 batch, next_cursor = await self.client.page(cursor)
             keys = tuple(self.client.key(row) for row in batch)
+            if head is None and keys:
+                head = keys[0]
             if keys and keys in seen:
                 # The year-based Lidl API can repeat the last available year.
                 if self.client.caps.history != "year":
@@ -408,7 +472,14 @@ class Sync:
             seen.add(keys)
             async with self.step("database"):
                 known = await self.db.fingerprints(self.key, keys)
+            dans = set()
             for key, row in zip(keys, batch, strict=True):
+                if force and self.cancel_history:
+                    raise ValueError("partial_history")
+                if key in processed:
+                    continue
+                processed.add(key)
+                count += 1
                 fingerprint = uid(clean(row))
                 old = known.get(key)
                 previous_complete = old and old["complete"] and old["total"] is not None
@@ -422,12 +493,19 @@ class Sync:
                     receipt = await self.client.detail(row)
                     if receipt.external != key:
                         raise ValueError("invalid_response")
-                detail_missing = not receipt.items or receipt.total is None
+                detail_missing = (
+                    not receipt.items
+                    and self.name not in ("lidl_plus", "dm", "biedronka")
+                ) or receipt.total is None
                 incomplete |= detail_missing
                 if detail_missing and previous_complete:
                     continue
                 async with self.step("database"):
                     new = await self.db.save(self.key, self.name, receipt, fingerprint)
+                    if self.name == "dm" and not receipt.conflict:
+                        dans.update(p.external for p in receipt.items if p.external)
+                if force:
+                    await asyncio.sleep(0.1)
                 if (
                     new
                     and not detail_missing
@@ -443,14 +521,48 @@ class Sync:
                         date = date.replace(tzinfo=self.client.zone)
                     if date > datetime.fromisoformat(last):
                         self.emit("new_receipt", key)
-            if next_cursor is None:
+            if dans:
+                # A catalog timeout or token expiry must not roll back eBons.
+                async with self.step("catalog"), asyncio.timeout(60):
+                    await self.client.api.enrich(dans)
+                    await self.db.catalog(
+                        "dm",
+                        {
+                            dan: self.client.api.cache[dan]
+                            for dan in dans
+                            if dan in self.client.api.cache
+                        },
+                    )
+            if getattr(self.client, "partial", False):
+                raise ValueError("partial_history")
+            if next_cursor is None or (
+                not force and self.name == "rossmann" and saved.get("head") in keys
+            ):
                 break
-            if next_cursor <= cursor:
+            if next_cursor == cursor or (
+                isinstance(next_cursor, int) and next_cursor <= cursor
+            ):
                 raise ValueError("invalid_pagination")
             cursor = next_cursor
-            if not incomplete and not force:
-                async with self.step("database"), self.db.transaction() as conn:
-                    await put(conn, s.state, self.key, account=self.key, cursor=cursor)
+            if not incomplete and force:
+                await self.db.job(
+                    self.key, job, status="running", cursor=cursor, count=count
+                )
+            if force:
+                await asyncio.sleep(0.2)
+        else:
+            raise ValueError("partial_history")
+        if not incomplete:
+            await self.db.job(
+                self.key,
+                job,
+                status="limited"
+                if self.name in ("biedronka", "lidl_plus")
+                else "success",
+                cursor=None,
+                count=count,
+                head=head,
+            )
         if incomplete:
             async with self.step("receipt_details"):
                 raise ValueError("incomplete_receipt")

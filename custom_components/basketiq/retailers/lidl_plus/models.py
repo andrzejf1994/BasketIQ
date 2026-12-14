@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import gzip
 import html
+import io
 import json
 import re
 from dataclasses import dataclass
@@ -24,6 +25,9 @@ _TICKET_LINE_KEYS = (
     "quantity",
     "currentUnitPrice",
     "originalAmount",
+    "totalAmount",
+    "totalDiscount",
+    "discounts",
     "isWeight",
 )
 
@@ -222,7 +226,7 @@ _SKIP_PRE_NAME = re.compile(
 
 
 class _ArticleSpanParser(HTMLParser):
-    """Collect article spans, merging fragments that share the same HTML id."""
+    """Collect spans in document order, retaining repeated identifiers."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -240,14 +244,14 @@ class _ArticleSpanParser(HTMLParser):
         is_article = (
             "article" in classes
             or bool(parsed.get("data-art-id"))
+            or "discount" in classes
             or html_id.lower().startswith("purchase_list_line_")
         )
         self._span_is_article.append(is_article)
         if not is_article:
             return
-        key = html_id or f"anon-{self._anon}"
-        if not html_id:
-            self._anon += 1
+        key = str(self._anon)
+        self._anon += 1
         group = self.groups.get(key)
         if group is None:
             group = {"attrs": {}, "text": []}
@@ -316,8 +320,11 @@ def _decode_binary_html(text: str) -> str:
         return text
     if raw[:2] == b"\x1f\x8b":
         try:
-            raw = gzip.decompress(raw)
-        except OSError:
+            with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
+                raw = stream.read(250001)
+                if len(raw) > 250000:
+                    return ""
+        except OSError, EOFError:
             return text
     try:
         decoded = raw.decode("utf-8")
@@ -371,13 +378,41 @@ def _article_groups_from_regex(markup: str) -> list[dict[str, Any]]:
 
 def _rows_from_article_groups(groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
     lines: list[dict[str, Any]] = []
+    pending = None
     for group in groups:
         attrs: dict[str, str] = group["attrs"]
         texts: list[str] = group["text"]
+        text = " ".join(texts)
+        code = attrs.get("data-art-id")
+        if not text and not attrs.get("data-art-description"):
+            continue
+        if "discount" in attrs.get("class", "").lower() or not (
+            code or "article" in attrs.get("class", "").split()
+        ):
+            pending = None
+            continue
+        if re.fullmatch(r"(?:\d{4}-\d{2}-\d{2}.*|PLN|zł|EUR)", text, re.I):
+            pending = None
+            continue
+        match = AMOUNT.fullmatch(text)
+        if match and pending and code and pending.get("codeInput") == code:
+            qty, kg, price, total, vat = match.groups()
+            pending.update(
+                quantity=qty.replace(",", "."),
+                isWeight=bool(kg),
+                currentUnitPrice=price.replace(",", "."),
+                originalAmount=total.replace(",", "."),
+                vat=vat,
+            )
+            pending = None
+            continue
+        if match:
+            pending = None
+            continue
         name = (attrs.get("data-art-description") or "").strip()
         if not name:
             name = _name_from_article_texts(texts)
-        quantity = (attrs.get("data-art-quantity") or "1").strip() or "1"
+        quantity = (attrs.get("data-art-quantity") or "").strip()
         unit = (attrs.get("data-unit-price") or "").strip()
         code = (attrs.get("data-art-id") or "").strip()
         qty_num = _as_float_text(quantity)
@@ -388,7 +423,7 @@ def _rows_from_article_groups(groups: list[dict[str, Any]]) -> list[dict[str, An
             row["name"] = name
         if code:
             row["codeInput"] = code
-        row["quantity"] = quantity
+        row["quantity"] = quantity or None
         if unit:
             row["currentUnitPrice"] = unit
         if original:
@@ -396,6 +431,7 @@ def _rows_from_article_groups(groups: list[dict[str, Any]]) -> list[dict[str, An
         row["isWeight"] = is_weight
         if name or code:
             lines.append(row)
+            pending = row
     return lines
 
 
@@ -411,12 +447,12 @@ def _name_from_article_texts(texts: list[str]) -> str:
 def _html_line_total(texts: list[str], quantity: str, unit: str) -> str | None:
     qty = _as_float_text(quantity)
     price = _as_float_text(unit)
-    if qty is not None and price is not None:
-        return f"{qty * price:.2f}"
     for text in reversed(texts):
         parsed = _as_float_text(text) if _MONEY_TEXT.fullmatch(text) else None
         if parsed is not None:
             return f"{parsed:.2f}"
+    if qty is not None and price is not None:
+        return f"{qty * price:.2f}"
     return None
 
 
@@ -439,7 +475,7 @@ def _lines_from_preformatted_receipt(markup: str) -> list[dict[str, Any]]:
         lines.append(
             {
                 "name": name,
-                "quantity": "1",
+                "quantity": None,
                 "originalAmount": amount.replace(",", "."),
                 "isWeight": False,
             }
@@ -707,3 +743,27 @@ class Coupon:
             valid_from=validity_field(item.get("validity"), "start"),
             valid_to=validity_field(item.get("validity"), "end"),
         )
+
+
+PARSER_VERSION = 2
+AMOUNT = re.compile(
+    r"([-+]?\d+(?:[.,]\d+)?)\s*(kg)?\s*[*x×]\s*(\d+(?:[.,]\d+)?)\s+([-+]?\d+[.,]\d{1,2})\s*([A-Z])?",
+    re.I,
+)
+
+
+def printed_discount(data):
+    from ...core.models import money
+
+    blob = _find_html_printed_receipt(data)
+    if not blob:
+        return None
+    amounts = []
+    for group in _article_groups_from_parser(_decode_html_blob(blob)):
+        if "discount" in group["attrs"].get("class", "").lower():
+            match = re.search(
+                r"-\s*(\d+[.,]\d{2})\s*(?:PLN|zł)?$", " ".join(group["text"])
+            )
+            if match:
+                amounts.append(money(match[1]))
+    return sum(amounts) if amounts else None

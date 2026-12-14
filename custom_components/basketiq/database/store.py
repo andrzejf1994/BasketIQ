@@ -3,6 +3,7 @@ import hashlib
 import json
 import ssl
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -84,6 +85,32 @@ async def backfill_discounts(conn):
         latest = batch[-1]["id"]
 
 
+async def migrate_sources(conn):
+    """An old row proves a legacy import, not a particular portal login."""
+    r = s.receipts.c
+    await conn.execute(
+        s.sources.insert().from_select(
+            ["id", "receipt", "source", "external", "parser", "amount"],
+            sa.select(
+                r.id, r.id, sa.literal("legacy"), r.external, sa.literal(1), r.total
+            )
+            .select_from(s.receipts.outerjoin(s.sources, s.sources.c.receipt == r.id))
+            .where(s.sources.c.id.is_(None)),
+        )
+    )
+    await conn.execute(
+        s.state.update()
+        .where(
+            s.state.c.account.in_(
+                sa.select(s.accounts.c.id).where(
+                    s.accounts.c.retailer.in_(("rossmann", "lidl_plus"))
+                )
+            )
+        )
+        .values(cursor=0)
+    )
+
+
 class Store:
     def __init__(self, url, **options):
         self.engine = create_async_engine(
@@ -161,6 +188,8 @@ class Store:
                     await conn.run_sync(s.meta.create_all, tables=tables)
                     if number == 3:
                         await conn.run_sync(s.purchase_date.create, checkfirst=True)
+                    if number == 13:
+                        await migrate_sources(conn)
                     if number == 7:
                         await backfill_discounts(conn)
                     await put(conn, s.version, "schema", revision=number)
@@ -195,10 +224,130 @@ class Store:
 
     async def save_receipt(self, conn, account, retailer, r, fingerprint):
         key = uid(account, r.external)
-        if not r.items and await conn.scalar(
-            sa.select(s.receipts.c.complete).where(s.receipts.c.id == key)
-        ):
-            return False
+        old = await rows(conn, s.receipts.select().where(s.receipts.c.id == key))
+        prior = await rows(
+            conn,
+            s.items.select()
+            .where(s.items.c.receipt == key)
+            .order_by(s.items.c.position),
+        )
+        original = json.loads(
+            await conn.scalar(sa.select(s.raw.c.payload).where(s.raw.c.id == key))
+            or "{}"
+        )
+        incoming = clean(r.raw)
+        if r.raw.get("receiptPdf") and r.source in ("web", "ebon"):
+            # Binary base64 may accidentally contain substrings like "auth".
+            from ..core.receipt_document import pdf
+
+            if encoded := pdf(r.raw):
+                incoming["receiptPdf"] = encoded
+        if retailer == "lidl_plus" and original.get("detail"):
+            from ..retailers.lidl_plus.models import _find_html_printed_receipt
+
+            html = _find_html_printed_receipt(original["detail"])
+            if html and not _find_html_printed_receipt(incoming.get("detail") or {}):
+                incoming["detail"] = {
+                    **(incoming.get("detail") or {}),
+                    "htmlPrintedReceipt": html,
+                }
+        conflict = r.conflict
+        if old:
+            for field in (
+                ("currency", "total")
+                if retailer in ("biedronka", "dm", "lidl_plus")
+                else ()
+            ):
+                if old[0][field] is not None and getattr(r, field) not in (
+                    None,
+                    old[0][field],
+                ):
+                    conflict = field
+            if (
+                original.get("fiscal")
+                and incoming.get("fiscal")
+                and fiscal_hash(original) != fiscal_hash(incoming)
+            ):
+                conflict = "fiscal"
+        source_id = uid(key, r.source)
+
+        async def record():
+            await put(
+                conn,
+                s.sources,
+                source_id,
+                receipt=key,
+                source=r.source,
+                external=r.external,
+                parser=r.parser
+                if r.items
+                and not conflict
+                and (r.source == "repair" or len(r.items) >= len(prior))
+                else 0,
+                conflict=conflict,
+                amount=r.total,
+                stamp=stamp(),
+            )
+
+        if old:
+            await record()
+            if conflict:
+                return False
+            if (
+                r.source == "web"
+                and original.get("summary")
+                and original["summary"] != incoming.get("summary")
+            ):
+                incoming["web_summary"] = incoming.pop("summary", {})
+            r.total = r.total if r.total is not None else old[0]["total"]
+            r.purchased = r.purchased or old[0]["purchased"]
+            r.currency = r.currency or old[0]["currency"]
+            r.savings = r.savings if r.savings is not None else old[0]["savings"]
+            if prior and (
+                not r.items
+                or len(r.items) < len(prior)
+                and r.source != "repair"
+                or original.get("fiscal")
+                and not incoming.get("fiscal")
+            ):
+                for field in (
+                    "receiptPdf",
+                    "web_summary",
+                    "pdf_text",
+                    "json_unavailable",
+                ):
+                    if incoming.get(field):
+                        original[field] = incoming[field]
+                await put(conn, s.raw, key, payload=dump(original))
+                if old[0]["total"] is None and r.total is not None:
+                    await put(conn, s.receipts, key, total=r.total)
+                return False
+            if len(prior) == len(r.items):
+                for i, (before, after) in enumerate(zip(prior, r.items, strict=True)):
+                    if before["name"] == after.name and (
+                        after.total is None or before["total"] in (None, after.total)
+                    ):
+                        r.items[i] = replace(
+                            after,
+                            **{
+                                k: before[k]
+                                for k in (
+                                    "gtin",
+                                    "quantity",
+                                    "unit",
+                                    "price",
+                                    "total",
+                                    "net",
+                                )
+                                if getattr(after, k) is None
+                            },
+                        )
+        merged = {
+            **original,
+            **{k: v for k, v in incoming.items() if v is not None or k not in original},
+        }
+        if r.source == "web" and retailer == "biedronka" and "summary" in incoming:
+            merged["web_summary"] = merged.pop("summary", {})
         store = uid(retailer, r.store) if r.store else None
         if store:
             await put(conn, s.stores, store, retailer=retailer, name=r.store)
@@ -208,7 +357,7 @@ class Store:
             key,
             account=account,
             external=r.external,
-            store=store,
+            store=store or (old[0]["store"] if old else None),
             purchased=r.purchased,
             currency=r.currency,
             total=r.total,
@@ -217,20 +366,29 @@ class Store:
             complete=bool(r.items),
             fingerprint=fingerprint,
         )
-        prior = await rows(
-            conn,
-            s.items.select()
-            .where(s.items.c.receipt == key)
-            .order_by(s.items.c.position),
-        )
+        if new:
+            await record()
 
         def identity(line):
             return (line["product"], line["gtin"], line["name"], bool(line["refund"]))
 
+        protected = set()
+        if prior and retailer in ("lidl_plus", "dm", "biedronka"):
+            for table in (s.assignments, s.rules):
+                protected.update(
+                    (
+                        await conn.scalars(
+                            sa.select(table.c.target).where(
+                                table.c.scope == "item",
+                                table.c.target.in_([x["id"] for x in prior]),
+                            )
+                        )
+                    ).all()
+                )
         line_ids = []
         reused = set()
         historical_ids = {line["id"] for line in prior}
-        await put(conn, s.raw, key, receipt=key, payload=dump(clean(r.raw)))
+        await put(conn, s.raw, key, receipt=key, payload=dump(merged))
         await conn.execute(
             s.line_discounts.delete().where(
                 s.line_discounts.c.id.in_(
@@ -271,6 +429,14 @@ class Store:
                 for line in prior
                 if line["id"] not in reused and identity(line) == identity_key
             ]
+            if not matches and retailer in ("biedronka", "dm", "lidl_plus"):
+                matches = [
+                    line
+                    for line in prior
+                    if line["id"] not in reused
+                    and line["name"] == p.name
+                    and (line["product"] == product or not line["product"])
+                ]
             same_amount = [
                 line
                 for line in matches
@@ -278,7 +444,10 @@ class Store:
                 == (p.quantity, p.unit, p.total)
             ]
             if matches:
-                line_id = (same_amount or matches)[0]["id"]
+                line_id = (
+                    next((x for x in matches if x["id"] in protected), None)
+                    or (same_amount or matches)[0]
+                )["id"]
             elif new:
                 line_id = uid(key, index)
             else:
@@ -305,6 +474,8 @@ class Store:
                 gtin=p.gtin,
                 position=index,
             )
+        if protected - reused:
+            raise ValueError("source_conflict")
         for i, (kind, name, amount) in enumerate(r.adjustments):
             await put(
                 conn,
@@ -326,6 +497,75 @@ class Store:
                 [{"kind": kind, "amount": amount} for kind, _, amount in r.adjustments],
             )
         return new
+
+    async def catalog(self, retailer, observations):
+        """Keep current tiles separate. Only add previously unknown identifiers."""
+        from ..retailers.adapters import gtin
+        from ..retailers.dm import CATALOG
+
+        async with self.transaction() as conn:
+            for dan, metadata in observations.items():
+                product = uid(retailer, dan)
+                await put(
+                    conn,
+                    s.catalog_snapshots,
+                    uid(retailer, dan, metadata),
+                    retailer=retailer,
+                    external=dan,
+                    stamp=stamp(),
+                    payload=dump(clean(metadata)),
+                )
+                tile = metadata.get(CATALOG[0]) or metadata.get(CATALOG[1]) or {}
+                brand = tile.get("brand")
+                if isinstance(brand, str):
+                    await conn.execute(
+                        s.products.update()
+                        .where(s.products.c.id == product, s.products.c.brand.is_(None))
+                        .values(brand=brand[:191])
+                    )
+                code = gtin(tile.get("gtin") or tile.get("ean"))
+                if not code or await conn.scalar(
+                    sa.select(s.identifiers.c.id)
+                    .where(
+                        s.identifiers.c.product == product,
+                        s.identifiers.c.kind == "gtin",
+                        s.identifiers.c.value != code,
+                    )
+                    .limit(1)
+                ):
+                    continue
+                await put(
+                    conn,
+                    s.identifiers,
+                    uid(product, code),
+                    product=product,
+                    kind="gtin",
+                    value=code,
+                )
+                await conn.execute(
+                    s.items.update()
+                    .where(s.items.c.product == product, s.items.c.gtin.is_(None))
+                    .values(gtin=code)
+                )
+
+    async def job(self, account, source, **updates):
+        key = uid(account, source)
+        async with self.transaction() as conn:
+            data = json.loads(
+                await conn.scalar(sa.select(s.jobs.c.payload).where(s.jobs.c.id == key))
+                or "{}"
+            )
+            if updates:
+                data.update(updates)
+                await put(
+                    conn,
+                    s.jobs,
+                    key,
+                    account=account,
+                    source=source,
+                    payload=dump(data),
+                )
+            return data
 
     async def list_rows(
         self,
@@ -413,15 +653,68 @@ class Store:
             receipt["adjustments"] = await rows(
                 conn, s.adjustments.select().where(s.adjustments.c.receipt == key)
             )
+            receipt["sources"] = await rows(
+                conn, s.sources.select().where(s.sources.c.receipt == key)
+            )
+            document = json.loads(
+                await conn.scalar(sa.select(s.raw.c.payload).where(s.raw.c.id == key))
+                or "{}"
+            )
+            from ..retailers.lidl_plus.models import _find_html_printed_receipt
+
+            lines = receipt["items"]
+            if receipt["retailer"] == "dm":
+                receipt["receipt_points"] = (document.get("detail") or {}).get(
+                    "totalPaybackPoints"
+                )
+            if receipt["retailer"] == "biedronka":
+                from ..retailers.biedronka.models import slim_receipt_lines
+
+                fiscal = slim_receipt_lines(document.get("fiscal"))
+                receipt["fiscal_total"] = next(
+                    (
+                        line["sumInCurrency"].get("fiscalTotal")
+                        for line in fiscal
+                        if "sumInCurrency" in line
+                    ),
+                    None,
+                )
+                receipt["extraction"] = document.get("extraction")
+            receipt["coverage"] = {
+                "amount_known": receipt["total"] is not None,
+                "identified": bool(lines)
+                and all(x["name"] or x["product"] for x in lines),
+                "quantities": bool(lines)
+                and all(x["quantity"] is not None for x in lines),
+                "known_unit_prices": bool(lines)
+                and all(x["price"] is not None for x in lines),
+                "metadata": bool(lines) and all(x["gtin"] for x in lines),
+                "html": bool(_find_html_printed_receipt(document.get("detail") or {}))
+                if receipt["retailer"] == "lidl_plus"
+                else False,
+                "pdf": bool(document.get("receiptPdf")),
+                "fiscal_json": bool(document.get("fiscal")),
+                "source_conflict": any(x["conflict"] for x in receipt["sources"]),
+            }
             return receipt
 
-    async def coupon_state(self, account: str, offers: list[Coupon]) -> list[str]:
+    async def coupon_state(
+        self, account: str, offers: list[Coupon], *, portal=False
+    ) -> list[str]:
         created = []
         async with self.transaction() as conn:
             old = {
                 row["id"]: row["status"]
                 for row in await rows(
-                    conn, s.coupons.select().where(s.coupons.c.account == account)
+                    conn,
+                    s.coupons.select().where(
+                        s.coupons.c.account == account,
+                        s.coupons.c.kind == "web_offer"
+                        if portal
+                        else sa.or_(
+                            s.coupons.c.kind != "web_offer", s.coupons.c.kind.is_(None)
+                        ),
+                    ),
                 )
             }
             for offer in offers:
@@ -485,5 +778,14 @@ class Store:
                     await conn.execute(t.insert(), data[t.name])
                 if await rows(conn, t.select().order_by(t.c.id)) != data[t.name]:
                     raise ValueError("Verification failed")
+            if s.sources.name in missing:
+                await migrate_sources(conn)
             if s.line_discounts.name in missing:
                 await backfill_discounts(conn)
+
+
+def fiscal_hash(raw):
+    fiscal = raw.get("fiscal")
+    if not fiscal:
+        return None
+    return uid(fiscal.get("data", fiscal) if isinstance(fiscal, dict) else fiscal)

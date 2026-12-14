@@ -483,3 +483,24 @@ Object.assign(labels, {
 });
 
 Object.assign(labels,{new_product:["New canonical product","Nowy produkt kanoniczny"],choose:["Select","Wybierz"],select_create:["Create or select existing","Utwórz lub wybierz istniejący"]});
+
+Object.assign(labels,{
+  job_web_offers:["Portal promotions","Promocje z portalu"],web_offer:["Portal offer","Oferta z portalu"],
+  fiscal_total:["Fiscal total","Suma fiskalna"],receipt_points:["Points on this receipt","Punkty na tym paragonie"],
+  pdf_candidate:["Estimated from PDF text","Odczyt z tekstu PDF do weryfikacji"],
+  job_history:["Mobile backfill","Pobierz historię mobilną"],job_current:["Current sync","Bieżąca synchronizacja"],
+  job_repair:["Repair Lidl receipts","Napraw paragony Lidl"],job_web:["Portal import","Import z portalu"],
+  pause_history:["Pause backfill or repair","Wstrzymaj import lub naprawę"],
+  reauth_required:["Sign in again","Zaloguj ponownie"],connected:["Connected","Połączono"],
+  dm_login:["On demand only. In Home Assistant choose Reconfigure → Sign in again.","Tylko na żądanie. W Home Assistant wybierz Zmień konfigurację → Zaloguj ponownie."],
+  portal_login:["For portal history choose Reconfigure → Import from web portal.","Aby pobrać historię z portalu, wybierz Zmień konfigurację → Import z portalu."],
+  limited:["Limited history","Ograniczona historia"],partial_history:["Partial history","Częściowa historia"],
+  amount_known:["Payment amount known","Znana kwota płatności"], identified:["Products identified","Zidentyfikowane produkty"],
+  quantities:["Quantities known","Znane ilości"],known_unit_prices:["Historical unit prices known","Znane historyczne ceny jednostkowe"],
+  metadata:["GTINs available","Dostępne kody GTIN"],html:["Original HTML","Oryginalny HTML"],pdf:["Original PDF","Oryginalny PDF"],
+  fiscal_json:["Fiscal JSON","Fiskalny JSON"],source_conflict:["Source conflict","Konflikt źródeł"],
+  occurrence_only:["Based on dates only","Tylko na podstawie dat"],inbox:["Inbox","Wiadomości"],
+  available_rewards:["Available rewards","Dostępne nagrody"],opening_time:["Opens","Otwarcie"],closing_time:["Closes","Zamknięcie"],
+  account_mismatch:["Account mismatch","Niezgodność konta"],invalid_pagination:["Uncertain page boundary","Niepewna granica stron"],
+  incomplete:["Missing receipt details","Brak szczegółów paragonu"],
+});

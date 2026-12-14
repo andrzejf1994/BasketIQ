@@ -32,7 +32,8 @@
         "data": {
           "name": "Account name",
           "person": "Person",
-          "minutes": "Interval (minutes)"
+          "minutes": "Interval (minutes)",
+          "manual_code": "Enter authorization code manually"
         }
       },
       "region": {
@@ -60,11 +61,29 @@
         "data": {
           "name": "Account name",
           "person": "Person",
-          "minutes": "Interval (minutes)"
+          "minutes": "Interval (minutes)",
+          "login_again": "Sign in again",
+          "web_import": "Import from web portal"
         }
       },
       "companion": {
         "description": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
+      },
+      "manual_code": {
+        "title": "Biedronka",
+        "description": "[Sign in]({url}) and paste the code or redirect URL.",
+        "data": {
+          "code": "Code"
+        }
+      },
+      "web_import": {
+        "title": "Portal history import",
+        "description": "Use a secure connection and the Cookie header from your own signed-in retailer portal. The session is discarded after import. Confirm the same account. Lidl matching by exact ID is unverified.",
+        "data": {
+          "session": "Cookie",
+          "confirm_account": "I confirm this is the same account",
+          "start": "From date (Biedronka)"
+        }
       }
     },
     "abort": {
@@ -85,7 +104,8 @@
       "wrong_account": "Account mismatch.",
       "reauth_successful": "Signed in.",
       "reconfigure_successful": "Settings updated.",
-      "accounts_loaded": "Disable account entries before changing databases."
+      "accounts_loaded": "Disable account entries before changing databases.",
+      "web_started": "Check import progress in BasketIQ."
     },
     "error": {
       "invalid_name": "Enter an account name of 1–120 characters.",
@@ -393,6 +413,32 @@
       "name": "Export household to basketiq/export.json",
       "description": "Export household to basketiq/export.json.",
       "fields": {}
+    },
+    "nearby_stock": {
+      "name": "Nearby availability",
+      "description": "Check a product at Biedronka stores near the supplied coordinates.",
+      "fields": {
+        "account": {
+          "name": "Account ID",
+          "description": "Account ID."
+        },
+        "ean": {
+          "name": "EAN",
+          "description": "EAN."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Latitude."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Longitude."
+        },
+        "user_store": {
+          "name": "Store code",
+          "description": "Store code."
+        }
+      }
     }
   }
 }

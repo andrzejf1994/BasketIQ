@@ -61,7 +61,9 @@ class Coordinator(DataUpdateCoordinator[dict]):
             _LOGGER,
             name=name,
             config_entry=entry,
-            update_interval=timedelta(minutes=entry.data.get("minutes", 5)),
+            update_interval=None
+            if entry.data.get("retailer") == "dm"
+            else timedelta(minutes=entry.data.get("minutes", 5)),
         )
         self.db = db
         self.sync = sync
@@ -140,6 +142,11 @@ class Coordinator(DataUpdateCoordinator[dict]):
                 data["connected"] = data["status"] == "ready" or (
                     data["status"] == "partial"
                     and features.get("receipts", {}).get("status") == "success"
+                )
+            if self.sync.name == "dm" and self.sync.client.api.expired:
+                data.update(
+                    connected=False,
+                    status="authentication_failure" if self.enabled else "paused",
                 )
         if not self.sync:
             today = dt_util.now().date()
@@ -281,9 +288,13 @@ class Coordinator(DataUpdateCoordinator[dict]):
             automatic=target is None and self.automatic,
             activate=target,
         )
-        if result and any(
-            error["category"] == "authentication_failure"
-            for error in result["errors"].values()
+        if (
+            self.entry.data.get("retailer") != "dm"
+            and result
+            and any(
+                error["category"] == "authentication_failure"
+                for error in result["errors"].values()
+            )
         ):
             self.entry.async_start_reauth(self.hass)
         if home := self.hass.data[DOMAIN].get("home"):
@@ -295,7 +306,11 @@ class Coordinator(DataUpdateCoordinator[dict]):
         return result
 
     async def _async_update_data(self):
-        if self.sync and self.enabled:
+        if (
+            self.sync
+            and self.enabled
+            and not (self.sync.name == "dm" and self.sync.client.api.expired)
+        ):
             try:
                 await self._sync_account()
             except SyncBlocked:

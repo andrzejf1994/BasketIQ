@@ -109,14 +109,23 @@ async def test_history_and_activation(tmp_path):
         api.get_user.return_value = {"id": 1}
         api.get_loyalty_card.return_value = {"LoyaltyPointsAmount": 0}
         page = [
-            {"orderType": 7, "transactionId": i, "price": "0.29"} for i in range(1, 16)
+            {
+                "orderType": 7,
+                "orderDate": f"2026-01-{16 - i:02d}",
+                "transactionId": i,
+                "price": "0.29",
+            }
+            for i in range(1, 16)
         ]
         api.get_orders.side_effect = [
             {"orders": page},
+            {"orders": page},
             TimeoutError(),
-            {"orders": []},
+            {"orders": page},
             {"orders": page},
             {"orders": []},
+            {"orders": page},
+            {"orders": page},
         ]
         api.get_offline_order.return_value = {
             "productsSummary": {"products": [{"name": "Tea", "totalPrice": "0.29"}]},
@@ -133,7 +142,7 @@ async def test_history_and_activation(tmp_path):
         report = await sync.sync()
         assert report["status"] == "partial"
         assert report["errors"]["receipts"]["code"] == "timeout"
-        assert (await db.list_rows(s.state, key))[0]["cursor"] == 15
+        assert api.get_orders.call_args.kwargs["last_date"] == "2026-01-01"
         sync.retry = None
         await sync.sync()
         await sync.sync()

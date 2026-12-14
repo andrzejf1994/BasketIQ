@@ -115,10 +115,12 @@ class BiedronkaApi:
             if previous != self._refresh_token:
                 return
             tokens = await refresh_tokens(self._session, self._refresh_token)
-            self._access_token = tokens["access_token"]
-            self._refresh_token = tokens["refresh_token"]
             if self._save_tokens:
                 await self._save_tokens(tokens)
+            self._access_token, self._refresh_token = (
+                tokens["access_token"],
+                tokens["refresh_token"],
+            )
 
     async def request(
         self,
@@ -151,6 +153,7 @@ class BiedronkaApi:
         extra_headers: dict[str, str] | None,
         force_json: bool,
         retry: bool,
+        upgrade: bool = True,
     ) -> Any:
         url = f"{API_BASE}/{path.lstrip('/')}"
         headers = {
@@ -181,10 +184,11 @@ class BiedronkaApi:
                         extra_headers=extra_headers,
                         force_json=force_json,
                         retry=False,
+                        upgrade=upgrade,
                     )
                 if response.status == 401:
                     raise BiedronkaAuthError("unauthorized", status=401)
-                if response.status == 426:
+                if response.status == 426 and upgrade:
                     body = await response.text()
                     if await self._upgrade_app_version(
                         required_version(response.headers, body)
@@ -197,6 +201,7 @@ class BiedronkaApi:
                             extra_headers=extra_headers,
                             force_json=force_json,
                             retry=retry,
+                            upgrade=False,
                         )
                     raise BiedronkaError("upgrade_required", status=426)
                 if response.status == 204:

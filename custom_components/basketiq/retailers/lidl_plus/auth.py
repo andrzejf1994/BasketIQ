@@ -163,6 +163,7 @@ async def _token_request(
     try:
         async with session.post(
             TOKEN_URL,
+            allow_redirects=False,
             data=data,
             headers={
                 "Content-Type": "application/x-www-form-urlencoded",
@@ -171,11 +172,31 @@ async def _token_request(
             },
         ) as resp:
             check_rate(resp)
-            payload = await resp.json(content_type=None)
-            if resp.status >= 500:
-                raise LidlPlusCannotConnect("server error")
+            try:
+                payload = await resp.json(content_type=None)
+            except ValueError:
+                raise LidlPlusCannotConnect(
+                    "invalid_token_response", status=resp.status
+                ) from None
+            if not isinstance(payload, dict):
+                raise LidlPlusCannotConnect(
+                    "invalid_token_response", status=resp.status
+                )
             if resp.status >= 400:
-                raise LidlPlusAuthError("token_rejected")
+                error = payload.get("error")
+                if error not in (
+                    "invalid_grant",
+                    "invalid_client",
+                    "invalid_request",
+                    "temporarily_unavailable",
+                ):
+                    error = "token_rejected"
+                kind = (
+                    LidlPlusAuthError
+                    if error == "invalid_grant" or resp.status == 401
+                    else LidlPlusCannotConnect
+                )
+                raise kind(error, status=resp.status)
     except TimeoutError as err:
         raise LidlPlusCannotConnect("timeout") from err
     except aiohttp.ClientError as err:
@@ -184,6 +205,8 @@ async def _token_request(
     refresh = payload.get("refresh_token")
     if allow_same_refresh:
         refresh = refresh or data.get("refresh_token")
-    if not access or not refresh:
-        raise LidlPlusAuthError("token_rejected")
+    if not isinstance(access, str) or not access:
+        raise LidlPlusCannotConnect("missing_access_token", status=resp.status)
+    if not isinstance(refresh, str) or not refresh:
+        raise LidlPlusCannotConnect("missing_refresh_token", status=resp.status)
     return {"access_token": access, "refresh_token": refresh}

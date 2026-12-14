@@ -110,6 +110,7 @@ def parse(source, format):
             row["total"],
             items,
             {"source": "manual"},
+            source="manual",
             adjustments=[(a["kind"], a.get("name"), a["amount"]) for a in adjustments],
         )
         check = reconcile(

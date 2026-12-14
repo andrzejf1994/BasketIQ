@@ -1,4 +1,8 @@
-# Development status · 2026-12-13
+# Development status · 2026-12-14
+
+The [retailer branch](RETAILER_UPGRADE.md) supersedes the older retailer and validation notes below. Revision 13 is pending owner acceptance. No release is authorized.
+
+## Previous baseline · 2026-12-13
 
 v0.2.3 introduced the synchronization hotfix. Its synchronization checks passed on GitHub, including Hassfest and configured HACS checks. The reported retailer-side Biedronka failure still needs an authorized reproduction.
 

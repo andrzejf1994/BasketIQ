@@ -2,7 +2,7 @@ import asyncio
 from pathlib import Path
 
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
-from homeassistant.core import CoreState
+from homeassistant.core import CoreState, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -133,6 +133,28 @@ async def async_setup_entry(hass, entry: ConfigEntry[Coordinator]):
             await db.close()
         raise
     if coordinator.sync:
+        if coordinator.sync.name == "dm":
+            from time import time
+
+            from homeassistant.helpers.event import async_call_later
+
+            @callback
+            def expire(_now):
+                coordinator.async_set_updated_data(
+                    {
+                        **coordinator.data,
+                        "connected": False,
+                        "status": "authentication_failure"
+                        if coordinator.enabled
+                        else "paused",
+                    }
+                )
+
+            entry.async_on_unload(
+                async_call_later(
+                    hass, max(0, entry.data["expiry"] - time() - 3), expire
+                )
+            )
         entry.async_create_background_task(
             hass, coordinator.async_refresh(), "BasketIQ initial sync"
         )

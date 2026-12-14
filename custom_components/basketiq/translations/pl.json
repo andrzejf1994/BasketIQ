@@ -32,7 +32,8 @@
         "data": {
           "name": "Nazwa konta",
           "person": "Osoba",
-          "minutes": "Interwał (minuty)"
+          "minutes": "Interwał (minuty)",
+          "manual_code": "Ręczne wprowadzenie kodu logowania"
         }
       },
       "region": {
@@ -60,11 +61,29 @@
         "data": {
           "name": "Nazwa konta",
           "person": "Osoba",
-          "minutes": "Interwał (minuty)"
+          "minutes": "Interwał (minuty)",
+          "login_again": "Zaloguj ponownie",
+          "web_import": "Import z portalu"
         }
       },
       "companion": {
         "description": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
+      },
+      "manual_code": {
+        "title": "Biedronka",
+        "description": "[Zaloguj się]({url}) i wklej kod lub adres przekierowania.",
+        "data": {
+          "code": "Kod"
+        }
+      },
+      "web_import": {
+        "title": "Import z portalu",
+        "description": "Użyj bezpiecznego połączenia i nagłówka Cookie z własnej sesji portalu tej sieci. Sesja nie zostanie zapisana. Sprawdź konto. W Lidl powiązanie po identyfikatorze jest niezweryfikowane.",
+        "data": {
+          "session": "Cookie",
+          "confirm_account": "Potwierdzam zgodność konta",
+          "start": "Od dnia (Biedronka)"
+        }
       }
     },
     "abort": {
@@ -85,7 +104,8 @@
       "wrong_account": "Inne konto.",
       "reauth_successful": "Zalogowano.",
       "reconfigure_successful": "Zapisano ustawienia.",
-      "accounts_loaded": "Przed zmianą bazy wyłącz wpisy kont."
+      "accounts_loaded": "Przed zmianą bazy wyłącz wpisy kont.",
+      "web_started": "Postęp importu w panelu BasketIQ."
     },
     "error": {
       "invalid_name": "Wprowadź nazwę konta o długości od 1 do 120 znaków.",
@@ -393,6 +413,32 @@
       "name": "Eksportuj dane do basketiq/export.json",
       "description": "Eksportuj dane do basketiq/export.json.",
       "fields": {}
+    },
+    "nearby_stock": {
+      "name": "Dostępność w okolicy",
+      "description": "Sprawdź produkt w sklepach Biedronka w pobliżu podanej lokalizacji.",
+      "fields": {
+        "account": {
+          "name": "Identyfikator konta",
+          "description": "Identyfikator konta."
+        },
+        "ean": {
+          "name": "EAN",
+          "description": "EAN."
+        },
+        "latitude": {
+          "name": "Szerokość geograficzna",
+          "description": "Szerokość geograficzna."
+        },
+        "longitude": {
+          "name": "Długość geograficzna",
+          "description": "Długość geograficzna."
+        },
+        "user_store": {
+          "name": "Kod sklepu",
+          "description": "Kod sklepu."
+        }
+      }
     }
   }
 }

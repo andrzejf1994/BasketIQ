@@ -178,10 +178,11 @@ class RossmannApi:
         *,
         rows_count: int = 15,
         start_index: int = 0,
+        last_date: str = "",
         order_type: int | None = None,
     ) -> dict[str, Any]:
         params: dict[str, Any] = {
-            "lastDate": "",
+            "lastDate": last_date,
             "rowsCount": rows_count,
             "startIndex": start_index,
             "userId": user_id,

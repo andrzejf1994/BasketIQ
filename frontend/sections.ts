@@ -63,10 +63,16 @@ export function accountCards(p: BasketPanel) {
             <h3>${r.name}</h3>
             <b>${p.t(busy ? "syncing" : !r.enabled ? "paused" : String(sync.status ?? "pending"))}</b>
           </div>
+          ${Object.entries((r.jobs as Row) ?? {}).map(([name,v])=>{
+            const job=v as Row;
+            return html`<p>${p.t("job_"+name)} · ${p.t(String(job.status??"pending"))} ${job.count??""} ${job.expected!=null?"/ "+job.expected:""} ${job.auth?p.t(String(job.auth)):""}</p>`;
+          })}
+          ${r.retailer==="dm"?html`<small>${p.t("dm_login")}</small>`:nothing}
+          ${["lidl_plus","biedronka"].includes(String(r.retailer))?html`<small>${p.t("portal_login")}</small>`:nothing}
           ${Object.entries(sync.features ?? {}).map(([name, value]) => {
             const row = value as Row;
             return html`<div class="row">
-              <span>${p.t(name)}<small>${p.t("last_success")} · ${p.date(row.last_success)}</small></span
+              <span>${p.t(name==="history"?"job_history":name)}<small>${p.t("last_success")} · ${p.date(row.last_success)}</small></span
               >${p.t(String(row.status))}
             </div>`;
           })}
@@ -88,6 +94,11 @@ export function accountCards(p: BasketPanel) {
           >
             ${p.t("synchronize")}
           </button>
+          <button ?disabled=${!!busy||!r.enabled||waiting} @click=${()=>p.edit("history",{account:r.id})}>${p.t("job_history")}</button>
+          ${r.retailer==="lidl_plus"?html`<button ?disabled=${!!busy||!r.enabled} @click=${()=>p.edit("repair",{account:r.id})}>${p.t("job_repair")}</button>`:nothing}
+          ${busy?html`<button @click=${()=>p.edit("pause_history",{account:r.id})}>${p.t("pause_history")}</button>`:nothing}
+          ${r.retailer==="biedronka"?html`<button @click=${async()=>{const result=await p.edit("inbox",{account:r.id},false);p.inbox={...p.inbox,[String(r.id)]:rows(result)};}}>${p.t("inbox")}</button>
+          ${(p.inbox[String(r.id)]??[]).map(m=>html`<p><b>${m.title}</b> ${m.message}</p>`)}`:nothing}
         </section>`;
       })}
     </div>
