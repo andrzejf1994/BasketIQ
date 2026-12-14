@@ -122,7 +122,7 @@ async def state(conn, key):
     )
 
 
-async def initialize(db, path):
+async def initialize(db, path, protected=()):
     async with db.transaction() as conn:
         if result := await state(conn, SEED):
             return result
@@ -169,14 +169,20 @@ async def initialize(db, path):
                     s.category_options.c.parent
                     == ("food" if key == "beverages" else "cleaning")
                 )
-            if key in existing and await conn.scalar(
-                sa.select(s.categories.c.id)
-                .join(s.category_options, s.category_options.c.id == s.categories.c.id)
-                .where(
-                    s.categories.c.id == key,
-                    s.categories.c.name == name,
-                    sa.or_(*expected),
-                    s.category_options.c.archived.is_(False),
+            if (
+                key in existing
+                and key not in protected
+                and await conn.scalar(
+                    sa.select(s.categories.c.id)
+                    .join(
+                        s.category_options, s.category_options.c.id == s.categories.c.id
+                    )
+                    .where(
+                        s.categories.c.id == key,
+                        s.categories.c.name == name,
+                        sa.or_(*expected),
+                        s.category_options.c.archived.is_(False),
+                    )
                 )
             ):
                 if await remove_category(conn, key, strict=False):
@@ -411,6 +417,10 @@ async def search(db, filters, limit, offset):
             s.assignments.c.canonical.is_not(None), s.names.c.candidates.is_not(None)
         )
     )
+    if filters.get("conflicts"):
+        query = query.where(
+            s.names.c.candidates.is_not(None), s.assignments.c.canonical.is_(None)
+        )
     if retailer := filters.get("retailer"):
         query = query.where(s.names.c.retailer == retailer)
     if category := filters.get("category"):

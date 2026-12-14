@@ -197,7 +197,9 @@ class AccountSteps:
         try:
             async with asyncio.timeout(25):
                 db = await Store.open(
-                    self.data, Path(self.hass.config.path("basketiq", "basketiq.db"))
+                    self.data,
+                    Path(self.hass.config.path("basketiq", "basketiq.db")),
+                    seed=False,
                 )
                 await db.close()
         except Exception:

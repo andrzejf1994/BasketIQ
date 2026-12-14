@@ -136,7 +136,7 @@ class Store:
                 db.execute("PRAGMA foreign_keys=ON")
 
     @classmethod
-    async def open(cls, config: dict, path: Path, *, seed=True):
+    async def open(cls, config: dict, path: Path, *, seed=True, protected=()):
         kind = config["engine"]
         args = {}
         if kind not in ("sqlite", "postgresql", "mariadb", "mysql"):
@@ -161,7 +161,9 @@ class Store:
             from .classification import initialize
 
             if seed:
-                await initialize(db, path.parent / "basketiq_wydatkomierz_seed.zip")
+                await initialize(
+                    db, path.parent / "basketiq_wydatkomierz_seed.zip", protected
+                )
             return db
         except BaseException:
             await db.close()

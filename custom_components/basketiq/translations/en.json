@@ -327,7 +327,6 @@
     },
     "portal": {
       "title": "Connect Lidl history for {name}",
-      "description": "Authorize the Polish portal to import older receipts. Mobile sync continues independently.",
       "fix_flow": {
         "step": {
           "portal_connection": {
@@ -335,7 +334,8 @@
             "menu_options": {
               "portal_companion": "Connect with Browser Companion",
               "portal_manual": "Enter an existing Lidl Cookie header"
-            }
+            },
+            "description": "Authorize the Polish portal to import older receipts. Mobile sync continues independently."
           },
           "portal_companion": {
             "title": "Connect with Browser Companion",

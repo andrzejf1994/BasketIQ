@@ -61,6 +61,7 @@ export function mappings(p:BasketPanel){
   const vendors=["action","biedronka","dm","kaufland","lidl_plus","rossmann","zabka","manual"].map(id=>({id,name:retailer(id)}));
   const page=(offset:number)=>{p.nameOffset=offset;void p.load()};
   return html`<details><summary>${p.t("name_mappings")}</summary>
+    <p>${Object.entries(data.migration??{}).map(([key,v])=>html`${p.t("stat_"+key)} · ${v} `)}</p>
     <button @click=${()=>void p.edit("reclassify",{})} ?disabled=${p.busy}>${p.t("reclassify")}</button>
     <button @click=${()=>void p.load()}>${p.t("refresh")}</button>
     <p>${Object.entries(progress).filter(([key])=>key!=="cursor").map(([key,v])=>html`${p.t("stat_"+key)} · ${key==="status"?p.t(String(v)):v} `)}</p>
@@ -68,6 +69,7 @@ export function mappings(p:BasketPanel){
     <form @submit=${(event:SubmitEvent)=>{
       p.nameFilters=Object.fromEntries(Object.entries(p.formData(event)).filter(([,v])=>v));page(0)
     }}>
+    <label><input type="checkbox" name="conflicts">${p.t("stat_conflicts")}</label>
     <input type="search" name="search" placeholder=${p.t("search")} maxlength="191">
     ${p.select("retailer",vendors,"")}${p.select("category",p.directory.categories??[],"")}
     <button>${p.t("search")}</button></form>

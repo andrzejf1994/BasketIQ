@@ -606,6 +606,7 @@ function se(t) {
     t.nameOffset = o, t.load();
   };
   return n`<details><summary>${t.t("name_mappings")}</summary>
+    <p>${Object.entries(e.migration ?? {}).map(([o, c]) => n`${t.t("stat_" + o)} · ${c} `)}</p>
     <button @click=${() => {
     t.edit("reclassify", {});
   }} ?disabled=${t.busy}>${t.t("reclassify")}</button>
@@ -617,6 +618,7 @@ function se(t) {
     <form @submit=${(o) => {
     t.nameFilters = Object.fromEntries(Object.entries(t.formData(o)).filter(([, c]) => c)), r(0);
   }}>
+    <label><input type="checkbox" name="conflicts">${t.t("stat_conflicts")}</label>
     <input type="search" name="search" placeholder=${t.t("search")} maxlength="191">
     ${t.select("retailer", a, "")}${t.select("category", t.directory.categories ?? [], "")}
     <button>${t.t("search")}</button></form>
@@ -2156,6 +2158,11 @@ Object.assign(b, {
   delete_category: ["Delete category", "Usunąć kategorię"],
   remove_record: ["Delete", "Usuń"],
   find_category: ["Find a category", "Szukaj kategorii"],
+  stat_legacy_categories: ["Retained categories", "Zachowane kategorie"],
+  stat_categories: ["Imported categories", "Zaimportowane kategorie"],
+  stat_mappings: ["Imported mappings", "Zaimportowane mapowania"],
+  stat_preserved: ["Existing names", "Istniejące nazwy"],
+  stat_previous_assignments: ["Prior assignments", "Wcześniejsze przypisania"],
   stat_same: ["Same retailer", "Ta sama sieć"],
   stat_cross: ["Other retailers", "Inne sieci"],
   stat_other: ["Other accepted", "Pozostałe zatwierdzone"],

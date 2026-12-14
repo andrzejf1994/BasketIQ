@@ -273,3 +273,51 @@ async def test_local_package(tmp_path, upgrade):
             )
     finally:
         await db.close()
+
+
+async def test_dm_reauth_startup_and_transient_errors():
+    from custom_components.basketiq.coordinator import Coordinator
+
+    entry = MagicMock(data={"retailer": "dm"}, options={})
+    hass = MagicMock(data={"basketiq": {}})
+    sync = MagicMock(name="dm")
+    sync.name = "dm"
+    sync.client.api.reauth_required = True
+    sync.sync = AsyncMock()
+    coordinator = SimpleNamespace(
+        sync=sync,
+        entry=entry,
+        hass=hass,
+        enabled=True,
+        automatic=False,
+        read=AsyncMock(),
+    )
+    await Coordinator._async_update_data(coordinator)
+    entry.async_start_reauth.assert_called_once_with(hass)
+    sync.sync.assert_not_awaited()
+    entry.async_start_reauth.reset_mock()
+    for status in (429, 503, 401):
+        sync.sync.return_value = {
+            "errors": {
+                "profile": {
+                    "category": "authentication_failure",
+                    "http_status": status,
+                    "code": "unauthorized",
+                }
+            }
+        }
+        await Coordinator._sync_account(coordinator)
+    entry.async_start_reauth.assert_called_once_with(hass)
+
+
+async def test_portal_repair_resolves_same_entry():
+    hass = MagicMock()
+    entry = MagicMock(data={"retailer": "lidl_plus"})
+    hass.config_entries.async_get_entry.return_value = entry
+    flow = await repairs.async_create_fix_flow(
+        hass, "portal_example", {"entry_id": "example"}
+    )
+    flow.hass = hass
+    assert (await flow.async_step_init())["step_id"] == "portal_connection"
+    hass.config_entries.async_get_entry.assert_called_once_with("example")
+    assert flow.existing is entry

@@ -327,7 +327,6 @@
     },
     "portal": {
       "title": "Połącz historię Lidl dla {name}",
-      "description": "Połącz polski portal, aby zaimportować starsze paragony. Synchronizacja mobilna działa niezależnie.",
       "fix_flow": {
         "step": {
           "portal_connection": {
@@ -335,7 +334,8 @@
             "menu_options": {
               "portal_companion": "Połącz przez Browser Companion",
               "portal_manual": "Wprowadź istniejący nagłówek Cookie Lidl"
-            }
+            },
+            "description": "Połącz polski portal, aby zaimportować starsze paragony. Synchronizacja mobilna działa niezależnie."
           },
           "portal_companion": {
             "title": "Połącz przez Browser Companion",

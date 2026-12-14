@@ -52,6 +52,7 @@ FILTERS = vol.Schema(
         },
         vol.Optional("currency"): CURRENCY,
         vol.Optional("search"): TEXT,
+        vol.Optional("conflicts"): vol.In(("on",)),
         vol.Optional("label"): TEXT,
         vol.Optional("start"): vol.All(str, date.fromisoformat, date.isoformat),
         vol.Optional("end"): vol.All(str, date.fromisoformat, date.isoformat),
@@ -522,6 +523,10 @@ async def edit(hass, connection, msg):
             result = await classification.change(home.db, **data)
         elif operation == "category_delete":
             data = vol.Schema({vol.Required("key"): KEY})(msg["data"])
+            if data["key"] in home.entry.options.get("todo_destinations", {}).get(
+                "category", {}
+            ):
+                raise ValueError("Category in use")
             async with home.db.transaction() as conn:
                 result = await classification.remove_category(conn, data["key"])
         elif operation == "review":

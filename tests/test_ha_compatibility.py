@@ -105,6 +105,19 @@ async def test_http_config_flow_serialization_and_names(tmp_path, monkeypatch):
             )
             assert entry.title == "My Rossmann" and entry.data["name"] == entry.title
 
+            options = hass.config_entries.options
+            for configured in hass.config_entries.async_entries("basketiq"):
+                assert configured.supports_options
+                gear = await options.async_init(configured.entry_id)
+                assert gear["step_id"] == "init"
+                if configured is entry:
+                    login = await options.async_configure(
+                        gear["flow_id"],
+                        {"login_again": True, "name": entry.title, "minutes": 25},
+                    )
+                    assert login["step_id"] == "credentials"
+                options.async_abort(gear["flow_id"])
+
             reconfigure = await post(
                 {"handler": "basketiq", "entry_id": entry.entry_id}
             )

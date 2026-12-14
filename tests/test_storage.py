@@ -87,6 +87,22 @@ async def test_storage(kind, tmp_path):
         assert await db.job("three", "history") == {}
         assert (await db.job("three", "current"))["count"] == 6
         assert len(await db.list_rows(s.history)) >= 2
+        # A populated v0.3.4 database must upgrade without any private package.
+        async with db.transaction() as conn:
+            for table in reversed(s.MIGRATIONS[15]):
+                await conn.run_sync(table.drop)
+            await conn.execute(s.version.update().values(revision=14))
+        await db.migrate()
+        from custom_components.basketiq.database import classification
+
+        await classification.change(db, "lidl", "ŻÓŁĆ １２-g.", "dairy")
+        await classification.change(db, "lidl", "zolc 12-g.", "food")
+        async with db.transaction() as conn:
+            assert (await classification.decide(conn, "lidl_plus", "żółć 12-g."))[
+                0
+            ] == "same"
+            assert (await classification.decide(conn, "dm", "ZOLC 12-g."))[0] == "cross"
+        assert len(await db.list_rows(s.names)) == 2
         from types import SimpleNamespace
 
         from custom_components.basketiq.core.actions import reserve

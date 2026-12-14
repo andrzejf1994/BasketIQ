@@ -93,7 +93,11 @@ async def async_setup_entry(hass, entry: ConfigEntry[Coordinator]):
     if entry.unique_id == HOUSE:
         try:
             db = await Store.open(
-                entry.data, Path(hass.config.path("basketiq", "basketiq.db"))
+                entry.data,
+                Path(hass.config.path("basketiq", "basketiq.db")),
+                protected=entry.options.get("todo_destinations", {}).get(
+                    "category", {}
+                ),
             )
         except Exception:
             database_issue(hass, True)
