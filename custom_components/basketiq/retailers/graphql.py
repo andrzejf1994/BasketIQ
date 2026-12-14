@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from yarl import URL
 
 from .documents import bounded
-from .transport import check_rate
+from .transport import RateLimited, check_rate
 
 ACTION = "https://gateway.action.com/api/gateway"
 SUPER = "https://super-account.spapp.zabka.pl/"
@@ -16,6 +16,10 @@ ZAPPKA = "https://api.spapp.zabka.pl/"
 
 class LoginRequired(Exception):
     """No supported renewal is available."""
+
+
+class InvalidCursor(ValueError):
+    """The provider rejected the supplied pagination checkpoint."""
 
 
 def extract(response):
@@ -28,13 +32,36 @@ def extract(response):
         for err in errors:
             if not isinstance(err, dict):
                 raise ValueError("graphql_error")
-            code = (err.get("extensions") or {}).get("code")
+            info = err.get("extensions")
+            if not isinstance(info, dict):
+                info = {}
+            code = info.get("code")
+            if code in (
+                "INVALID_CURSOR",
+                "CURSOR_EXPIRED",
+                "INVALID_OFFSET",
+                "EXPIRED_CURSOR",
+            ):
+                raise InvalidCursor("invalid_cursor")
+            if code in ("RATE_LIMITED", "TOO_MANY_REQUESTS", "RATE_LIMIT_EXCEEDED"):
+                delay = info.get("retryAfter")
+                raise RateLimited(
+                    delay if type(delay) is int and 0 < delay <= 86400 else 60
+                )
+            if code in (
+                "BAD_USER_INPUT",
+                "GRAPHQL_VALIDATION_FAILED",
+                "INTERNAL_SERVER_ERROR",
+                "FORBIDDEN",
+                "GRAPHQL_PARSE_FAILED",
+            ):
+                raise ValueError("graphql_" + code.lower())
             if (
                 code in ("PERSISTED_QUERY_NOT_FOUND", "PERSISTED_QUERY_NOT_SUPPORTED")
                 or err.get("message") == "PersistedQueryNotFound"
             ):
                 raise ValueError("operation_unavailable")
-            if code == "UNAUTHENTICATED":
+            if code in ("UNAUTHENTICATED", "TOKEN_EXPIRED", "INVALID_TOKEN"):
                 raise LoginRequired("unauthorized")
         raise ValueError("partial_graphql" if response.get("data") else "graphql_error")
     if not isinstance(response.get("data"), dict):
@@ -42,10 +69,14 @@ def extract(response):
     return response["data"]
 
 
-async def execute(session, endpoint, operation, token=None, *, read=False):
+async def execute(
+    session, endpoint, operation, token=None, *, read=False, extra_headers=None
+):
     if endpoint not in (ACTION, SUPER, ZAPPKA):
         raise ValueError("unsupported_authorization")
     headers = {"Accept": "application/graphql-response+json, application/json"}
+    if extra_headers and endpoint == ZAPPKA:
+        headers.update(extra_headers)
     if endpoint == ACTION:
         headers.update(
             {
@@ -93,7 +124,7 @@ async def execute(session, endpoint, operation, token=None, *, read=False):
         check_rate(response)
         if response.status in (401, 403):
             raise LoginRequired("unauthorized")
-        if response.status != 200:
+        if response.status not in (200, 400):
             raise ValueError(f"http_{response.status}")
         if response.content_type not in (
             "application/json",
@@ -104,4 +135,8 @@ async def execute(session, endpoint, operation, token=None, *, read=False):
             data = json.loads(await bounded(response), parse_float=str)
         except ValueError:
             raise ValueError("invalid_response") from None
+        if response.status == 400 and not (
+            isinstance(data, dict) and data.get("errors")
+        ):
+            raise ValueError("http_400")
         return extract(data)

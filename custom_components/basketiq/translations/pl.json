@@ -96,6 +96,22 @@
           "start": "Od dnia (Biedronka)",
           "remember_session": "Zapamiętaj sesję portalu Lidl"
         }
+      },
+      "phone": {
+        "title": "Żappka",
+        "data": {
+          "phone": "Numer telefonu z kodem kraju"
+        }
+      },
+      "sms": {
+        "title": "Weryfikacja SMS",
+        "data": {
+          "code": "Kod weryfikacyjny"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Zaloguj ponownie",
+        "description": "Kontynuuj, aby zalogować się ponownie na to konto."
       }
     },
     "abort": {
@@ -118,7 +134,7 @@
       "reconfigure_successful": "Zapisano ustawienia.",
       "accounts_loaded": "Przed zmianą bazy wyłącz wpisy kont.",
       "web_started": "Postęp importu w panelu BasketIQ.",
-      "app_check": "Połączenie z Żabką jest niedostępne. Brak niezależnej autoryzacji App Check."
+      "app_check": "Żabka musi zatwierdzić klienta Super Account, aplikację Firebase z dostawcą App Check i tożsamość partnera e-paragonów."
     },
     "error": {
       "invalid_cookie_names": "Podaj tylko nazwy ciasteczek, bez wartości.",
@@ -308,6 +324,70 @@
     "database": {
       "title": "Błąd połączenia.",
       "description": "Sprawdź połączenie z bazą BasketIQ i jej ustawienia."
+    },
+    "portal": {
+      "title": "Połącz historię Lidl dla {name}",
+      "description": "Połącz polski portal, aby zaimportować starsze paragony. Synchronizacja mobilna działa niezależnie.",
+      "fix_flow": {
+        "step": {
+          "portal_connection": {
+            "title": "Połącz historię z portalu Lidl",
+            "menu_options": {
+              "portal_companion": "Połącz przez Browser Companion",
+              "portal_manual": "Wprowadź istniejący nagłówek Cookie Lidl"
+            }
+          },
+          "portal_companion": {
+            "title": "Połącz przez Browser Companion",
+            "description": "Podaj dokładne nazwy ciasteczek wysyłanych do listy paragonów Lidl Polska, oddzielone przecinkami lub spacjami. W następnym kroku zaloguj się na to samo konto Lidl. BasketIQ sprawdzi zgodność konta i rozpocznie import historii.",
+            "data": {
+              "cookie_names": "Nazwy ciasteczek listy paragonów Lidl"
+            }
+          },
+          "web_import": {
+            "title": "Import z portalu",
+            "description": "Użyj bezpiecznego połączenia i nagłówka Cookie z własnej sesji portalu tej sieci. Potwierdź zgodność konta. W Lidl możesz zapisać zweryfikowaną sesję i wznawiać import, dopóki portal ją akceptuje.",
+            "data": {
+              "session": "Cookie",
+              "confirm_account": "Potwierdzam zgodność konta",
+              "start": "Od dnia (Biedronka)",
+              "remember_session": "Zapamiętaj sesję portalu Lidl"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Błąd połączenia.",
+          "already_configured": "Już skonfigurowano.",
+          "requires_supervisor": "Logowanie przez Browser Companion wymaga instalacji Home Assistant z Supervisorem.",
+          "requires_companion": "Zainstaluj i uruchom Browser Companion w aplikacjach Home Assistant.",
+          "supervisor_unavailable": "Home Assistant nie mógł pobrać listy zainstalowanych aplikacji z Supervisora. Sprawdź jego dostępność i spróbuj ponownie.",
+          "companion_stopped": "Browser Companion jest zainstalowany, ale zatrzymany. Uruchom go w aplikacjach Home Assistant i spróbuj ponownie.",
+          "companion_unreachable": "Home Assistant nie może połączyć się z API Browser Companion. Sprawdź stan aplikacji, sieć i dzienniki, a następnie spróbuj ponownie.",
+          "companion_timeout": "Sesja Browser Companion wygasła. Rozpocznij logowanie ponownie i ukończ je w przeglądarce przed upływem czasu.",
+          "companion_browser_unavailable": "Browser Companion nie mógł uruchomić Chromium. Sprawdź dzienniki i uruchom ponownie aplikację.",
+          "companion_session_failed": "Browser Companion nie mógł utworzyć lub ukończyć sesji logowania. Sprawdź dzienniki oraz wersję aplikacji.",
+          "companion_session_lost": "Browser Companion nie ma już tej sesji logowania. Rozpocznij logowanie ponownie i ukończ je przed kolejną próbą w przeglądarce.",
+          "companion_cancelled": "Anulowano logowanie w przeglądarce.",
+          "busy": "Najpierw zakończ bieżące logowanie.",
+          "invalid_auth": "Logowanie nie powiodło się.",
+          "wrong_account": "Inne konto.",
+          "reauth_successful": "Zalogowano.",
+          "reconfigure_successful": "Zapisano ustawienia.",
+          "accounts_loaded": "Przed zmianą bazy wyłącz wpisy kont.",
+          "web_started": "Postęp importu w panelu BasketIQ.",
+          "app_check": "Żabka musi zatwierdzić klienta Super Account, aplikację Firebase z dostawcą App Check i tożsamość partnera e-paragonów."
+        },
+        "error": {
+          "invalid_cookie_names": "Podaj tylko nazwy ciasteczek, bez wartości.",
+          "invalid_name": "Wprowadź nazwę konta o długości od 1 do 120 znaków.",
+          "cannot_connect": "Błąd połączenia."
+        },
+        "progress": {
+          "portal_companion_wait": "Otwórz [{companion_url}]({companion_href}) i zaloguj się do Lidl Polska na to samo konto. Browser Companion otworzy listę paragonów, gdy podane ciasteczka będą dostępne.",
+          "companion_starting": "Wyszukiwanie Browser Companion i uruchamianie przeglądarki.",
+          "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
+        }
+      }
     }
   },
   "services": {
@@ -538,6 +618,107 @@
           "name": "Identyfikator oferty"
         }
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Ustawienia BasketIQ",
+        "data": {
+          "name": "Nazwa konta",
+          "person": "Osoba",
+          "minutes": "Interwał (minuty)",
+          "login_again": "Zaloguj ponownie",
+          "web_import": "Import z portalu",
+          "enabled": "Włącz synchronizację",
+          "auto": "Automatycznie aktywuj dostępne bezpłatne oferty",
+          "auto_gift": "Otwieraj bezpłatne prezenty",
+          "auto_scratch": "Odkrywaj bezpłatne zdrapki",
+          "auto_shakeomarka": "Włącz Shakeomarkę"
+        }
+      },
+      "credentials": {
+        "title": "Zaloguj się",
+        "data": {
+          "username": "Nazwa użytkownika",
+          "password": "Hasło"
+        }
+      },
+      "otp": {
+        "title": "Weryfikacja",
+        "data": {
+          "code": "Kod jednorazowy"
+        }
+      },
+      "portal_connection": {
+        "title": "Połącz historię z portalu Lidl",
+        "menu_options": {
+          "portal_companion": "Połącz przez Browser Companion",
+          "portal_manual": "Wprowadź istniejący nagłówek Cookie Lidl"
+        }
+      },
+      "portal_companion": {
+        "title": "Połącz przez Browser Companion",
+        "description": "Podaj dokładne nazwy ciasteczek wysyłanych do listy paragonów Lidl Polska, oddzielone przecinkami lub spacjami. W następnym kroku zaloguj się na to samo konto Lidl. BasketIQ sprawdzi zgodność konta i rozpocznie import historii.",
+        "data": {
+          "cookie_names": "Nazwy ciasteczek listy paragonów Lidl"
+        }
+      },
+      "web_import": {
+        "title": "Import z portalu",
+        "description": "Użyj bezpiecznego połączenia i nagłówka Cookie z własnej sesji portalu tej sieci. Potwierdź zgodność konta. W Lidl możesz zapisać zweryfikowaną sesję i wznawiać import, dopóki portal ją akceptuje.",
+        "data": {
+          "session": "Cookie",
+          "confirm_account": "Potwierdzam zgodność konta",
+          "start": "Od dnia (Biedronka)",
+          "remember_session": "Zapamiętaj sesję portalu Lidl"
+        }
+      },
+      "phone": {
+        "title": "Żappka",
+        "data": {
+          "phone": "Numer telefonu z kodem kraju"
+        }
+      },
+      "sms": {
+        "title": "Weryfikacja SMS",
+        "data": {
+          "code": "Kod weryfikacyjny"
+        }
+      }
+    },
+    "error": {
+      "invalid_cookie_names": "Podaj tylko nazwy ciasteczek, bez wartości.",
+      "invalid_name": "Wprowadź nazwę konta o długości od 1 do 120 znaków.",
+      "cannot_connect": "Błąd połączenia."
+    },
+    "abort": {
+      "cannot_connect": "Błąd połączenia.",
+      "already_configured": "Już skonfigurowano.",
+      "requires_supervisor": "Logowanie przez Browser Companion wymaga instalacji Home Assistant z Supervisorem.",
+      "requires_companion": "Zainstaluj i uruchom Browser Companion w aplikacjach Home Assistant.",
+      "supervisor_unavailable": "Home Assistant nie mógł pobrać listy zainstalowanych aplikacji z Supervisora. Sprawdź jego dostępność i spróbuj ponownie.",
+      "companion_stopped": "Browser Companion jest zainstalowany, ale zatrzymany. Uruchom go w aplikacjach Home Assistant i spróbuj ponownie.",
+      "companion_unreachable": "Home Assistant nie może połączyć się z API Browser Companion. Sprawdź stan aplikacji, sieć i dzienniki, a następnie spróbuj ponownie.",
+      "companion_timeout": "Sesja Browser Companion wygasła. Rozpocznij logowanie ponownie i ukończ je w przeglądarce przed upływem czasu.",
+      "companion_browser_unavailable": "Browser Companion nie mógł uruchomić Chromium. Sprawdź dzienniki i uruchom ponownie aplikację.",
+      "companion_session_failed": "Browser Companion nie mógł utworzyć lub ukończyć sesji logowania. Sprawdź dzienniki oraz wersję aplikacji.",
+      "companion_session_lost": "Browser Companion nie ma już tej sesji logowania. Rozpocznij logowanie ponownie i ukończ je przed kolejną próbą w przeglądarce.",
+      "companion_cancelled": "Anulowano logowanie w przeglądarce.",
+      "busy": "Najpierw zakończ bieżące logowanie.",
+      "invalid_auth": "Logowanie nie powiodło się.",
+      "wrong_account": "Inne konto.",
+      "reauth_successful": "Zalogowano.",
+      "reconfigure_successful": "Zapisano ustawienia.",
+      "accounts_loaded": "Przed zmianą bazy wyłącz wpisy kont.",
+      "web_started": "Postęp importu w panelu BasketIQ.",
+      "app_check": "Żabka musi zatwierdzić klienta Super Account, aplikację Firebase z dostawcą App Check i tożsamość partnera e-paragonów.",
+      "invalid_name": "Wprowadź nazwę konta o długości od 1 do 120 znaków."
+    },
+    "progress": {
+      "portal_companion_wait": "Otwórz [{companion_url}]({companion_href}) i zaloguj się do Lidl Polska na to samo konto. Browser Companion otworzy listę paragonów, gdy podane ciasteczka będą dostępne.",
+      "companion_starting": "Wyszukiwanie Browser Companion i uruchamianie przeglądarki.",
+      "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
     }
   }
 }

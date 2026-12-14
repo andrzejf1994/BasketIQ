@@ -789,10 +789,12 @@ class Action(GatewayAdapter):
 
 class Zabka(GatewayAdapter):
     caps = Capabilities(
-        "blocked", "opaque", coupons=True, balance=True, deposits=True, refunds=True
+        "sms", "opaque", coupons=True, balance=True, deposits=True, refunds=True
     )
 
     async def profile(self):
+        if self.api.auth:
+            return Profile(await self.api.auth.identity())
         return Profile(str((await self.api.query("UserProfile"))["id"]))
 
     async def loyalty(self, profile):
@@ -815,12 +817,25 @@ ADAPTERS = {
 }
 
 
-def adapter(session, data, save) -> Adapter:
+def adapter(session, data, save, provider=None) -> Adapter:
     name = data["retailer"]
     if name == "action":
         return Action(action.Client(session, data))
     if name == "zabka":
-        raise LoginRequired("unsupported_authorization")
+        from . import zabka
+
+        if not provider and not data.get("user_id"):
+            raise LoginRequired("unsupported_authorization")
+        auth = zabka.Authorization(session, provider, data, save)
+        return Zabka(
+            zabka.Client(
+                session,
+                None,
+                {},
+                auth=auth,
+                deal_listing_id=getattr(provider, "deal_listing_id", None),
+            )
+        )
     if name == "dm":
         return DM(dm.Client(session, data, save))
     if name == "kaufland":

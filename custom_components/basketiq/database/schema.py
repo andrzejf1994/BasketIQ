@@ -293,4 +293,26 @@ actions = table(
     payload=text,
 )
 MIGRATIONS[14] = (offer_details, actions)
+category_labels = table("category_labels", source_id=text, english=ShortText)
+names = table(
+    "catalog_names",
+    retailer=sa.String(32),
+    label=ShortText,
+    digest=sa.String(64),
+    prefix=sa.String(64),
+    candidates=text,
+)
+sa.Index("uq_name_retailer_digest", names.c.retailer, names.c.digest, unique=True)
+sa.Index("ix_name_digest", names.c.digest)
+sa.Index("ix_name_prefix", names.c.prefix)
+classified = table(
+    "classified_items",
+    target="catalog_names",
+    method=ShortText,
+    digest=sa.String(64),
+    retailer=sa.String(32),
+)
+sa.Index("ix_classified_digest", classified.c.digest)
+catalog_state = table("catalog_state", payload=text)
+MIGRATIONS[15] = (category_labels, names, classified, catalog_state)
 REVISION = max(MIGRATIONS)

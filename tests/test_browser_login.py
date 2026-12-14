@@ -137,13 +137,14 @@ async def test_companion_reauth_uses_supervisor_hostname_and_closes(
                 )
             ),
         )
-        start = await flow.async_step_reauth(data)
+        assert (await flow.async_step_reauth(data))["step_id"] == "reauth_confirm"
+        start = await flow.async_step_reauth_confirm({})
         assert start["type"] == FlowResultType.SHOW_PROGRESS
         await start["progress_task"]
         assert (await flow.async_step_companion_starting())["step_id"] == "companion"
         progress = await flow.async_step_companion()
         assert progress["description_placeholders"]["companion_href"].endswith(
-            "/repo_browser_companion"
+            "/app/repo_browser_companion"
         )
         await progress["progress_task"]
         assert (await flow.async_step_companion())["step_id"] == "companion_done"

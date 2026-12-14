@@ -72,6 +72,12 @@ async def prefer_existing(conn, suggestion):
     return suggestion
 
 
+async def needs_ai(conn, item):
+    from .database.classification import review
+
+    return (await review(conn, item)).get("method") == "unrecognized"
+
+
 async def classify(hass, home, entity, item, context):
     if not hass.states.get(entity):
         raise HomeAssistantError("AI Task entity unavailable")
@@ -82,8 +88,8 @@ async def classify(hass, home, entity, item, context):
             .select_from(line_source())
             .where(s.items.c.id == item, included("ai"))
         )
-        if not name:
-            raise ValueError("Unknown receipt item")
+        if not name or not await needs_ai(conn, item):
+            raise ValueError("Manual review or existing classification")
         key = uid("classification-pl-v2", entity, name)
         cached = await conn.scalar(
             sa.select(s.ai_cache.c.payload).where(s.ai_cache.c.id == key)
@@ -361,7 +367,11 @@ async def process_queue(hass, home):
                     .select_from(line_source())
                     .where(s.items.c.id == row["item"], included("ai"))
                 )
-                if not name or row["attempts"] >= 3:
+                if (
+                    not name
+                    or row["attempts"] >= 3
+                    or not await needs_ai(conn, row["item"])
+                ):
                     await put(conn, s.ai_queue, row["id"], status="failed")
                     continue
                 row["cache"] = uid("classification-pl-v2", entity, name)

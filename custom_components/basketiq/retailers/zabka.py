@@ -1,8 +1,4 @@
-"""Żappka read operations using supplied documents and scoped credentials.
-
-No client identity, App Check integration or partner token exchange is bundled.
-The injectable transport boundary intentionally has no live credential factory.
-"""
+"""Żappka operations with a retailer-authorized provider integration."""
 
 import asyncio
 import json
@@ -14,7 +10,7 @@ from time import monotonic, time
 from ..core.models import Coupon, clean
 from ..core.policy import zero
 from . import fiscal
-from .documents import bounded, pdf_document, segment
+from .documents import bounded, pdf_document, request, segment
 from .graphql import SUPER, ZAPPKA, LoginRequired, execute
 from .transport import check_rate
 
@@ -191,8 +187,119 @@ def parse(row, raw):
     return receipt
 
 
+class Authorization:
+    """The registered provider owns SMS, attestation, app and partner grants."""
+
+    def __init__(self, session, provider, data, save):
+        self.session = session
+        self.provider = provider
+        self.data = dict(data)
+        self.save = save
+        self.check = None
+        self.grants = {}
+
+    async def app_check(self):
+        if not self.check or self.check["expires"] <= time() + 60:
+            proof = await self.provider.attest()
+            if (
+                not proof.get("value")
+                or proof["expires"] <= time() + 60
+                or proof["app_id"] != self.provider.app_id
+            ):
+                raise LoginRequired("unsupported_authorization")
+            self.check = proof
+        return self.check["value"]
+
+    async def firebase(self, custom=None):
+        if custom is None and self.data.get("firebase_expiry", 0) > time() + 60:
+            return self.data["firebase_id"]
+        issued = time()
+        if custom:
+            url = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken"
+            body = {"json": {"token": custom, "returnSecureToken": True}}
+        elif self.data.get("firebase_refresh"):
+            url = "https://securetoken.googleapis.com/v1/token"
+            body = {
+                "data": {
+                    "grant_type": "refresh_token",
+                    "refresh_token": self.data["firebase_refresh"],
+                }
+            }
+        else:
+            raise LoginRequired("unauthorized")
+        try:
+            result = await request(
+                self.session,
+                url,
+                method="POST",
+                params={"key": self.provider.api_key},
+                headers={"X-Firebase-AppCheck": await self.app_check()},
+                **body,
+            )
+        except (ValueError, PermissionError) as exc:
+            if isinstance(exc, PermissionError) or str(exc) == "http_400":
+                raise LoginRequired("token_rejected") from None
+            raise
+        token = result.get("idToken") or result.get("id_token")
+        refresh = result.get("refreshToken") or result.get("refresh_token")
+        expires = issued + int(result.get("expiresIn") or result.get("expires_in") or 0)
+        if (
+            not token
+            or not refresh
+            or token == refresh
+            or token == await self.app_check()
+            or expires <= time() + 5
+        ):
+            raise LoginRequired("invalid_token_response")
+        update = dict(
+            firebase_id=token, firebase_refresh=refresh, firebase_expiry=expires
+        )
+        await self.save(update)
+        self.data.update(update)
+        self.grants.clear()
+        return token
+
+    async def grant(self, host):
+        if host not in (ZAPPKA, PARTNER):
+            raise LoginRequired("unsupported_authorization")
+        user = await self.firebase()
+        proof = await self.app_check()
+        grant = self.grants.get(host)
+        if not grant or grant["expires"] <= time() + 30:
+            if host == ZAPPKA:
+                grant = await self.provider.app_session(user, proof)
+            else:
+                app = await self.grant(ZAPPKA)
+                grant = await self.provider.authorize_partner(app["value"], proof)
+            if (
+                grant.get("audience") != host
+                or grant["expires"] <= time() + 5
+                or not grant.get("value")
+                or grant["value"] in (user, proof, self.data["firebase_refresh"])
+                or host == PARTNER
+                and grant["value"] in (user, self.grants[ZAPPKA]["value"])
+            ):
+                raise LoginRequired("unsupported_authorization")
+            self.grants[host] = grant
+        return grant
+
+    async def identity(self):
+        if not self.provider:
+            raise LoginRequired("unsupported_authorization")
+        identity = await self.provider.profile_id(
+            await self.firebase(), await self.app_check()
+        )
+        if not identity or self.data.get("user_id", str(identity)) != str(identity):
+            raise LoginRequired("account_mismatch")
+        await self.grant(ZAPPKA)
+        return str(identity)
+
+
 class Client:
-    def __init__(self, session, documents, credentials, *, deal_listing_id=None):
+    def __init__(
+        self, session, documents, credentials, *, deal_listing_id=None, auth=None
+    ):
+        self.auth = auth
         self.session = session
         self.documents = documents
         self.credentials = credentials
@@ -234,11 +341,16 @@ class Client:
             or name not in OPERATIONS.get(op.host, ())
         ):
             raise ValueError("operation_unavailable")
+        headers = {}
+        if self.auth:
+            self.credentials[op.host] = await self.auth.grant(op.host)
+            headers = {"X-Firebase-AppCheck": await self.auth.app_check()}
         data = await execute(
             self.session,
             op.host,
             dict(operationName=name, variables=variables, query=op.query),
             self.token(op.host),
+            extra_headers=headers,
         )
         if not isinstance(data.get(op.root), dict):
             raise ValueError("invalid_response")
@@ -287,6 +399,11 @@ class Client:
                     "Deal",
                     promotion.get("validFrom"),
                     promotion.get("validUntil"),
+                    products=tuple(
+                        str(p["sku"])
+                        for p in promotion.get("products") or []
+                        if p.get("sku")
+                    ),
                     metadata={
                         "points": max(points, default=None),
                         "blocked": "point_cost" if points else "unknown_cost",
@@ -306,6 +423,8 @@ class Client:
             "html": "text/html",
         }[fmt]
         url = f"{PARTNER}/kill-bill/v2/bills/by-id/{segment(key)}/receipt.{fmt}"
+        if self.auth:
+            self.credentials[PARTNER] = await self.auth.grant(PARTNER)
         token = self.token(PARTNER)
         async with (
             asyncio.timeout(25),
@@ -341,6 +460,9 @@ class Client:
             try:
                 raw.update(await self.document(row["id"], fmt))
             except LoginRequired:
+                if self.auth:
+                    self.auth.grants.pop(PARTNER, None)
+                    raise
                 break
             except ValueError, TimeoutError:
                 continue

@@ -13,6 +13,7 @@ from ..database import schema as s
 from ..database.offers import Offers
 from ..database.store import Store, dump, put, stamp, uid
 from ..retailers.adapters import Adapter
+from ..retailers.graphql import InvalidCursor
 from ..retailers.transport import RateLimited
 from .models import clean
 from .sync_errors import StageFailure, SyncBlocked, describe_error
@@ -539,7 +540,7 @@ class Sync:
             )
 
     async def receipts(self, cursor, silent, force, last, action_codes):
-        seen = set()
+        seen: set[frozenset[str]] = set()
         incomplete = False
         detail_failure = None
         duplicates = saved_duplicates = 0
@@ -552,12 +553,30 @@ class Sync:
         await self.db.job(self.key, job, status="running", count=count)
         processed: set[str] = set()
         cursors = {cursor}
+        recovered = False
         for _ in range(250):
             if force and self.cancel_history:
                 await self.db.job(self.key, job, status="paused")
                 raise ValueError("partial_history")
             async with asyncio.timeout(60):
-                batch, next_cursor = await self.client.page(cursor)
+                try:
+                    batch, next_cursor = await self.client.page(cursor)
+                except InvalidCursor:
+                    if not (
+                        force
+                        and self.name in ("action", "zabka")
+                        and cursor
+                        and not recovered
+                    ):
+                        raise
+                    recovered = True
+                    cursor = count = duplicates = saved_duplicates = 0
+                    seen.clear()
+                    processed.clear()
+                    cursors = {0}
+                    head = None
+                    await self.db.job(self.key, job, cursor=None, count=0, duplicates=0)
+                    continue
             if self.name == "zabka":
                 await self.db.job(self.key, "savings", total=self.client.api.savings)
             keys = tuple(self.client.key(row) for row in batch)

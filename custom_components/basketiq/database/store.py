@@ -136,7 +136,7 @@ class Store:
                 db.execute("PRAGMA foreign_keys=ON")
 
     @classmethod
-    async def open(cls, config: dict, path: Path):
+    async def open(cls, config: dict, path: Path, *, seed=True):
         kind = config["engine"]
         args = {}
         if kind not in ("sqlite", "postgresql", "mariadb", "mysql"):
@@ -158,6 +158,10 @@ class Store:
         db = cls(url, connect_args=args)
         try:
             await db.migrate()
+            from .classification import initialize
+
+            if seed:
+                await initialize(db, path.parent / "basketiq_wydatkomierz_seed.zip")
             return db
         except BaseException:
             await db.close()
@@ -416,6 +420,10 @@ class Store:
                 )
             )
         )
+        if prior:
+            await conn.execute(
+                s.classified.delete().where(s.classified.c.id.in_(historical_ids))
+            )
         for table in (s.items, s.adjustments):
             await conn.execute(table.delete().where(table.c.receipt == key))
         for index, p in enumerate(r.items):
@@ -500,6 +508,10 @@ class Store:
                 gtin=p.gtin,
                 position=index,
             )
+        if line_ids:
+            from .classification import classify_lines
+
+            await classify_lines(conn, line_ids)
         if protected - reused:
             raise ValueError("source_conflict")
         for i, (kind, name, amount) in enumerate(r.adjustments):

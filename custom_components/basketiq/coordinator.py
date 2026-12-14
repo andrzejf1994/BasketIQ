@@ -15,7 +15,7 @@ from .core.sync_errors import SyncBlocked, describe_error
 from .database import schema as s
 from .database.catalog import line_source
 from .database.finance import Finance
-from .repairs import database_issue
+from .repairs import database_issue, portal_issue
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -299,13 +299,13 @@ class Coordinator(DataUpdateCoordinator[dict]):
         )
         if self.sync.name == "action" and self.sync.retry_reason == "rate_limited":
             await self._schedule_action_retry()
-        if (
-            self.entry.data.get("retailer") != "dm"
-            and result
-            and any(
-                error["category"] == "authentication_failure"
-                for error in result["errors"].values()
-            )
+        if result and any(
+            error["category"] == "authentication_failure"
+            and (error.get("http_status") or 0) < 500
+            and error.get("http_status") != 429
+            and error["code"]
+            not in ("temporarily_unavailable", "timeout", "connection_failed")
+            for error in result["errors"].values()
         ):
             if any(
                 error["code"]
@@ -331,6 +331,20 @@ class Coordinator(DataUpdateCoordinator[dict]):
         return result
 
     async def _async_update_data(self):
+        if self.sync and self.enabled:
+            if self.entry.data.get("login_required") or (
+                self.sync.name == "dm" and self.sync.client.api.reauth_required
+            ):
+                self.entry.async_start_reauth(self.hass)
+            if self.sync.name == "lidl_plus" and self.entry.data.get("country") == "PL":
+                web = await self.db.job(self.key, "web")
+                portal_issue(
+                    self.hass,
+                    self.entry,
+                    not self.entry.data.get("portal_session")
+                    or web.get("auth") == "reauth_required",
+                )
+
         if (
             self.sync
             and self.enabled
@@ -338,7 +352,7 @@ class Coordinator(DataUpdateCoordinator[dict]):
             and not (self.sync.name == "dm" and self.sync.client.api.reauth_required)
         ):
             try:
-                if self.sync.name == "action":
+                if self.sync.name in ("action", "zabka"):
                     history = await self.db.job(self.key, "history")
                     if history.get("status") not in ("success", "paused"):
                         await self._sync_account(historical=True)
@@ -408,7 +422,10 @@ class Coordinator(DataUpdateCoordinator[dict]):
             lambda: backfill(self.sync, portal, verify_lidl=True),
             resume_on_cancel=True,
         )
-        return await self.db.job(self.key, "web")
+        state = await self.db.job(self.key, "web")
+        if state.get("auth") == "reauth_required":
+            portal_issue(self.hass, self.entry, True)
+        return state
 
     @staticmethod
     def _require_success(result):

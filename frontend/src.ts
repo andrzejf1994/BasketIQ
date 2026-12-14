@@ -1,3 +1,4 @@
+import {categoryTree,mappings,nameEditor} from "./classification";
 import {suggestionsView} from "./suggestionsView";
 import {priceView} from "./priceView";
 import {receiptView} from "./receiptView";
@@ -17,7 +18,11 @@ import {dashboard,receiptList,priceCharts} from "./dashboard";
 import {sections,nav,subnav,sectionOf,accountCards,couponCards,products} from "./sections";
 type Directory=Record<string,Row[]>;
 export class BasketPanel extends LitElement {
+  nameOffset=0;
+  nameFilters:Row={};
+  declare categoryTerm:string;
   static properties = {
+    categoryTerm:{state:true},
     inbox:{state:true},extra:{state:true},selected:{state:true},hint:{state:true},notice:{state:true},scope:{state:true},period:{state:true},syncing:{state:true},
     hass: { attribute: false }, view: { state: true }, result: { state: true }, directory: { state: true },
     busy: { state: true }, error: { state: true }, detail: { state: true }, editor: { state: true },
@@ -67,7 +72,7 @@ export class BasketPanel extends LitElement {
   request = 0;
 
   constructor() {
-    super();
+    super();this.categoryTerm="";
     this.view="overview";this.inbox={};this.extra={};this.selected=null;this.notice=this.hint=this.syncing=this.scope="";this.period="month_now";
     this.result = null;
     this.directory = {};
@@ -200,6 +205,10 @@ export class BasketPanel extends LitElement {
   assign(row:Row){
     this.editor={...row,product:typeof row.product==="string"?row.product:null,kind:"assignment",sample_item:row.sample_item??row.id};
     this.aiResult=null;this.similarityRows=[];
+    const selected=this.editor;
+    void this.hass.callWS<Row>({type:"basketiq/edit",operation:"review",data:{item:selected.sample_item}}).then(review=>{
+      if(this.editor===selected&&review?.retailer)this.editor={...selected,...review,label:review.name}
+    }).catch(()=>{});
     void this.updateComplete.then(()=>this.renderRoot.querySelector<HTMLDialogElement>("#assign")?.showModal());
   }
   async load(force=false) {
@@ -211,6 +220,7 @@ export class BasketPanel extends LitElement {
       if(force||!this.directory.accounts||["accounts","diagnostics"].includes(screen)){
         const directory=await query<Directory>("directory");
         if(request!==this.request)return;
+        if(!this.hass.language?.startsWith("pl"))for(const node of directory.categories??[])if(node.english)node.name=node.english;
         this.directory=directory;
         clearTimeout(this.statusTimer);
         if(["accounts","diagnostics"].includes(screen)){
@@ -244,6 +254,7 @@ export class BasketPanel extends LitElement {
       if(view==="suggestions")jobs.destinations=query("todo_destinations");
       if(["products","mapping","intelligence","product_detail"].includes(screen))jobs.splits=query("split_history");
       if(view==="mapping"){
+        if(screen==="mapping")jobs.names=query("name_mappings",{filters:this.nameFilters,offset:this.nameOffset});
         jobs.history=query("mapping_history");
         if(Object.keys(this.hass.states).some(entity=>entity.startsWith("ai_task.")))jobs.queue=this.loadQueue(this.aiOffset,request);
       }
@@ -366,7 +377,7 @@ export class BasketPanel extends LitElement {
     this.error = false;
     try {
       const result = await this.hass.callWS<Row>({ type: "basketiq/edit", operation, data });
-      if (reload) { if(operation==="assign"&&this.detail)await this.receipt(this.detail);this.editor = null; this.checked = new Set(); this.notice=this.t("saved");await this.load(true); }
+      if (reload) { if(["assign","name_mapping"].includes(operation)&&this.detail)await this.receipt(this.detail);this.editor = null; this.checked = new Set(); this.notice=this.t("saved");await this.load(true); }
       return result;
     } catch {
       this.error = true;
@@ -543,6 +554,7 @@ export class BasketPanel extends LitElement {
 
   mapping(data: Row[],bulk=false) {
     return html`
+      ${this.view==="mapping"?mappings(this):nothing}
       ${bulk?nothing:this.splitForm()}
       ${this.queueForm()}
       ${this.view === "mapping" ? html`<details><summary>${this.t("history")}</summary>
@@ -584,6 +596,7 @@ export class BasketPanel extends LitElement {
           <button class="primary">${this.t("assignments")}</button>
         </form>
         ${this.error?html`<p class="error" role="alert">${this.t("failed")}</p>`:nothing}
+        ${this.editor.label&&this.editor.retailer?nameEditor(this,this.editor):nothing}
         <details><summary>${this.t("new_product")}</summary><form @submit=${async(event:SubmitEvent)=>{
           const {name,category,equivalent}=this.formData(event);
           const clean=name.trim();
@@ -843,14 +856,14 @@ export class BasketPanel extends LitElement {
       case "mapping": return this.mapping(data);
       case "categories": return html`
         <details><summary>${this.t("merge_category")}</summary>
-          <form @submit=${(event: SubmitEvent) => void this.edit("merge_category",this.formData(event))}>
+          <form @submit=${(event: SubmitEvent) => {const data=this.formData(event);if(confirm(this.t("merge_category")+"?"))void this.edit("merge_category",data)}}>
             ${this.select("source",this.directory.categories ?? [],"",false)}
             ${this.select("destination",this.directory.categories ?? [],"",false)}
             <button>${this.t("merge_category")}</button>
           </form>
         </details>
         ${this.catalogEditor("category")}
-        ${this.table(this.directory.categories ?? [], ["name","parent","archived"], {action:"edit",run:row => {this.editor = {...row,kind:"category"};}})}
+        ${categoryTree(this)}
         ${this.catalogEditor("group")}
         ${this.table(this.directory.groups ?? [], ["name"], {action:"edit",run:row => {this.editor = {...row,kind:"group"};}})}`;
       case "coupons": return html`${couponCards(this,data)}${this.couponFilter()}

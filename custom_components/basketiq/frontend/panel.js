@@ -1,15 +1,15 @@
-const L = globalThis, G = L.ShadowRoot && (L.ShadyCSS === void 0 || L.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, J = /* @__PURE__ */ Symbol(), nt = /* @__PURE__ */ new WeakMap();
-let bt = class {
+const L = globalThis, J = L.ShadowRoot && (L.ShadyCSS === void 0 || L.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, X = /* @__PURE__ */ Symbol(), rt = /* @__PURE__ */ new WeakMap();
+let _t = class {
   constructor(e, i, s) {
-    if (this._$cssResult$ = !0, s !== J) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
+    if (this._$cssResult$ = !0, s !== X) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
     this.cssText = e, this.t = i;
   }
   get styleSheet() {
     let e = this.o;
     const i = this.t;
-    if (G && e === void 0) {
+    if (J && e === void 0) {
       const s = i !== void 0 && i.length === 1;
-      s && (e = nt.get(i)), e === void 0 && ((this.o = e = new CSSStyleSheet()).replaceSync(this.cssText), s && nt.set(i, e));
+      s && (e = rt.get(i)), e === void 0 && ((this.o = e = new CSSStyleSheet()).replaceSync(this.cssText), s && rt.set(i, e));
     }
     return e;
   }
@@ -17,28 +17,28 @@ let bt = class {
     return this.cssText;
   }
 };
-const qt = (t) => new bt(typeof t == "string" ? t : t + "", void 0, J), Dt = (t, ...e) => {
+const Ot = (t) => new _t(typeof t == "string" ? t : t + "", void 0, X), Dt = (t, ...e) => {
   const i = t.length === 1 ? t[0] : e.reduce((s, a, r) => s + ((o) => {
     if (o._$cssResult$ === !0) return o.cssText;
     if (typeof o == "number") return o;
     throw Error("Value passed to 'css' function must be a 'css' function result: " + o + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
   })(a) + t[r + 1], t[0]);
-  return new bt(i, t, J);
-}, Ot = (t, e) => {
-  if (G) t.adoptedStyleSheets = e.map((i) => i instanceof CSSStyleSheet ? i : i.styleSheet);
+  return new _t(i, t, X);
+}, Rt = (t, e) => {
+  if (J) t.adoptedStyleSheets = e.map((i) => i instanceof CSSStyleSheet ? i : i.styleSheet);
   else for (const i of e) {
     const s = document.createElement("style"), a = L.litNonce;
     a !== void 0 && s.setAttribute("nonce", a), s.textContent = i.cssText, t.appendChild(s);
   }
-}, rt = G ? (t) => t : (t) => t instanceof CSSStyleSheet ? ((e) => {
+}, ot = J ? (t) => t : (t) => t instanceof CSSStyleSheet ? ((e) => {
   let i = "";
   for (const s of e.cssRules) i += s.cssText;
-  return qt(i);
+  return Ot(i);
 })(t) : t;
-const { is: Rt, defineProperty: Ct, getOwnPropertyDescriptor: Mt, getOwnPropertyNames: Et, getOwnPropertySymbols: Nt, getPrototypeOf: Tt } = Object, I = globalThis, ot = I.trustedTypes, Lt = ot ? ot.emptyScript : "", Ut = I.reactiveElementPolyfillSupport, q = (t, e) => t, K = { toAttribute(t, e) {
+const { is: Ct, defineProperty: Mt, getOwnPropertyDescriptor: Et, getOwnPropertyNames: Nt, getOwnPropertySymbols: Tt, getPrototypeOf: Lt } = Object, H = globalThis, ct = H.trustedTypes, Ut = ct ? ct.emptyScript : "", Wt = H.reactiveElementPolyfillSupport, q = (t, e) => t, K = { toAttribute(t, e) {
   switch (e) {
     case Boolean:
-      t = t ? Lt : null;
+      t = t ? Ut : null;
       break;
     case Object:
     case Array:
@@ -63,8 +63,8 @@ const { is: Rt, defineProperty: Ct, getOwnPropertyDescriptor: Mt, getOwnProperty
       }
   }
   return i;
-} }, _t = (t, e) => !Rt(t, e), ct = { attribute: !0, type: String, converter: K, reflect: !1, useDefault: !1, hasChanged: _t };
-Symbol.metadata ??= /* @__PURE__ */ Symbol("metadata"), I.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
+} }, vt = (t, e) => !Ct(t, e), lt = { attribute: !0, type: String, converter: K, reflect: !1, useDefault: !1, hasChanged: vt };
+Symbol.metadata ??= /* @__PURE__ */ Symbol("metadata"), H.litPropertyMetadata ??= /* @__PURE__ */ new WeakMap();
 let S = class extends HTMLElement {
   static addInitializer(e) {
     this._$Ei(), (this.l ??= []).push(e);
@@ -72,14 +72,14 @@ let S = class extends HTMLElement {
   static get observedAttributes() {
     return this.finalize(), this._$Eh && [...this._$Eh.keys()];
   }
-  static createProperty(e, i = ct) {
+  static createProperty(e, i = lt) {
     if (i.state && (i.attribute = !1), this._$Ei(), this.prototype.hasOwnProperty(e) && ((i = Object.create(i)).wrapped = !0), this.elementProperties.set(e, i), !i.noAccessor) {
       const s = /* @__PURE__ */ Symbol(), a = this.getPropertyDescriptor(e, s, i);
-      a !== void 0 && Ct(this.prototype, e, a);
+      a !== void 0 && Mt(this.prototype, e, a);
     }
   }
   static getPropertyDescriptor(e, i, s) {
-    const { get: a, set: r } = Mt(this.prototype, e) ?? { get() {
+    const { get: a, set: r } = Et(this.prototype, e) ?? { get() {
       return this[i];
     }, set(o) {
       this[i] = o;
@@ -90,17 +90,17 @@ let S = class extends HTMLElement {
     }, configurable: !0, enumerable: !0 };
   }
   static getPropertyOptions(e) {
-    return this.elementProperties.get(e) ?? ct;
+    return this.elementProperties.get(e) ?? lt;
   }
   static _$Ei() {
     if (this.hasOwnProperty(q("elementProperties"))) return;
-    const e = Tt(this);
+    const e = Lt(this);
     e.finalize(), e.l !== void 0 && (this.l = [...e.l]), this.elementProperties = new Map(e.elementProperties);
   }
   static finalize() {
     if (this.hasOwnProperty(q("finalized"))) return;
     if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(q("properties"))) {
-      const i = this.properties, s = [...Et(i), ...Nt(i)];
+      const i = this.properties, s = [...Nt(i), ...Tt(i)];
       for (const a of s) this.createProperty(a, i[a]);
     }
     const e = this[Symbol.metadata];
@@ -119,8 +119,8 @@ let S = class extends HTMLElement {
     const i = [];
     if (Array.isArray(e)) {
       const s = new Set(e.flat(1 / 0).reverse());
-      for (const a of s) i.unshift(rt(a));
-    } else e !== void 0 && i.push(rt(e));
+      for (const a of s) i.unshift(ot(a));
+    } else e !== void 0 && i.push(ot(e));
     return i;
   }
   static _$Eu(e, i) {
@@ -146,7 +146,7 @@ let S = class extends HTMLElement {
   }
   createRenderRoot() {
     const e = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
-    return Ot(e, this.constructor.elementStyles), e;
+    return Rt(e, this.constructor.elementStyles), e;
   }
   connectedCallback() {
     this.renderRoot ??= this.createRenderRoot(), this.enableUpdating(!0), this._$EO?.forEach((e) => e.hostConnected?.());
@@ -178,7 +178,7 @@ let S = class extends HTMLElement {
   requestUpdate(e, i, s, a = !1, r) {
     if (e !== void 0) {
       const o = this.constructor;
-      if (a === !1 && (r = this[e]), s ??= o.getPropertyOptions(e), !((s.hasChanged ?? _t)(r, i) || s.useDefault && s.reflect && r === this._$Ej?.get(e) && !this.hasAttribute(o._$Eu(e, s)))) return;
+      if (a === !1 && (r = this[e]), s ??= o.getPropertyOptions(e), !((s.hasChanged ?? vt)(r, i) || s.useDefault && s.reflect && r === this._$Ej?.get(e) && !this.hasAttribute(o._$Eu(e, s)))) return;
       this.C(e, i, s);
     }
     this.isUpdatePending === !1 && (this._$ES = this._$EP());
@@ -246,54 +246,54 @@ let S = class extends HTMLElement {
   firstUpdated(e) {
   }
 };
-S.elementStyles = [], S.shadowRootOptions = { mode: "open" }, S[q("elementProperties")] = /* @__PURE__ */ new Map(), S[q("finalized")] = /* @__PURE__ */ new Map(), Ut?.({ ReactiveElement: S }), (I.reactiveElementVersions ??= []).push("2.1.2");
-const X = globalThis, lt = (t) => t, U = X.trustedTypes, dt = U ? U.createPolicy("lit-html", { createHTML: (t) => t }) : void 0, vt = "$lit$", w = `lit$${Math.random().toFixed(9).slice(2)}$`, wt = "?" + w, Wt = `<${wt}>`, x = document, O = () => x.createComment(""), R = (t) => t === null || typeof t != "object" && typeof t != "function", Y = Array.isArray, Ht = (t) => Y(t) || typeof t?.[Symbol.iterator] == "function", B = `[ 	
-\f\r]`, P = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ut = /-->/g, ht = />/g, k = RegExp(`>|${B}(?:([^\\s"'>=/]+)(${B}*=${B}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), pt = /'/g, mt = /"/g, kt = /^(?:script|style|textarea|title)$/i, zt = (t) => (e, ...i) => ({ _$litType$: t, strings: e, values: i }), n = zt(1), V = zt(2), j = /* @__PURE__ */ Symbol.for("lit-noChange"), l = /* @__PURE__ */ Symbol.for("lit-nothing"), gt = /* @__PURE__ */ new WeakMap(), z = x.createTreeWalker(x, 129);
-function xt(t, e) {
-  if (!Y(t) || !t.hasOwnProperty("raw")) throw Error("invalid template strings array");
-  return dt !== void 0 ? dt.createHTML(e) : e;
+S.elementStyles = [], S.shadowRootOptions = { mode: "open" }, S[q("elementProperties")] = /* @__PURE__ */ new Map(), S[q("finalized")] = /* @__PURE__ */ new Map(), Wt?.({ ReactiveElement: S }), (H.reactiveElementVersions ??= []).push("2.1.2");
+const Y = globalThis, dt = (t) => t, U = Y.trustedTypes, ut = U ? U.createPolicy("lit-html", { createHTML: (t) => t }) : void 0, kt = "$lit$", k = `lit$${Math.random().toFixed(9).slice(2)}$`, wt = "?" + k, It = `<${wt}>`, x = document, D = () => x.createComment(""), R = (t) => t === null || typeof t != "object" && typeof t != "function", tt = Array.isArray, Ht = (t) => tt(t) || typeof t?.[Symbol.iterator] == "function", B = `[ 	
+\f\r]`, P = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, ht = /-->/g, pt = />/g, w = RegExp(`>|${B}(?:([^\\s"'>=/]+)(${B}*=${B}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`, "g"), mt = /'/g, gt = /"/g, zt = /^(?:script|style|textarea|title)$/i, xt = (t) => (e, ...i) => ({ _$litType$: t, strings: e, values: i }), n = xt(1), V = xt(2), j = /* @__PURE__ */ Symbol.for("lit-noChange"), l = /* @__PURE__ */ Symbol.for("lit-nothing"), ft = /* @__PURE__ */ new WeakMap(), z = x.createTreeWalker(x, 129);
+function St(t, e) {
+  if (!tt(t) || !t.hasOwnProperty("raw")) throw Error("invalid template strings array");
+  return ut !== void 0 ? ut.createHTML(e) : e;
 }
-const It = (t, e) => {
+const Ft = (t, e) => {
   const i = t.length - 1, s = [];
   let a, r = e === 2 ? "<svg>" : e === 3 ? "<math>" : "", o = P;
   for (let c = 0; c < i; c++) {
     const d = t[c];
     let u, p, h = -1, g = 0;
-    for (; g < d.length && (o.lastIndex = g, p = o.exec(d), p !== null); ) g = o.lastIndex, o === P ? p[1] === "!--" ? o = ut : p[1] !== void 0 ? o = ht : p[2] !== void 0 ? (kt.test(p[2]) && (a = RegExp("</" + p[2], "g")), o = k) : p[3] !== void 0 && (o = k) : o === k ? p[0] === ">" ? (o = a ?? P, h = -1) : p[1] === void 0 ? h = -2 : (h = o.lastIndex - p[2].length, u = p[1], o = p[3] === void 0 ? k : p[3] === '"' ? mt : pt) : o === mt || o === pt ? o = k : o === ut || o === ht ? o = P : (o = k, a = void 0);
-    const y = o === k && t[c + 1].startsWith("/>") ? " " : "";
-    r += o === P ? d + Wt : h >= 0 ? (s.push(u), d.slice(0, h) + vt + d.slice(h) + w + y) : d + w + (h === -2 ? c : y);
+    for (; g < d.length && (o.lastIndex = g, p = o.exec(d), p !== null); ) g = o.lastIndex, o === P ? p[1] === "!--" ? o = ht : p[1] !== void 0 ? o = pt : p[2] !== void 0 ? (zt.test(p[2]) && (a = RegExp("</" + p[2], "g")), o = w) : p[3] !== void 0 && (o = w) : o === w ? p[0] === ">" ? (o = a ?? P, h = -1) : p[1] === void 0 ? h = -2 : (h = o.lastIndex - p[2].length, u = p[1], o = p[3] === void 0 ? w : p[3] === '"' ? gt : mt) : o === gt || o === mt ? o = w : o === ht || o === pt ? o = P : (o = w, a = void 0);
+    const y = o === w && t[c + 1].startsWith("/>") ? " " : "";
+    r += o === P ? d + It : h >= 0 ? (s.push(u), d.slice(0, h) + kt + d.slice(h) + k + y) : d + k + (h === -2 ? c : y);
   }
-  return [xt(t, r + (t[i] || "<?>") + (e === 2 ? "</svg>" : e === 3 ? "</math>" : "")), s];
+  return [St(t, r + (t[i] || "<?>") + (e === 2 ? "</svg>" : e === 3 ? "</math>" : "")), s];
 };
 class C {
   constructor({ strings: e, _$litType$: i }, s) {
     let a;
     this.parts = [];
     let r = 0, o = 0;
-    const c = e.length - 1, d = this.parts, [u, p] = It(e, i);
+    const c = e.length - 1, d = this.parts, [u, p] = Ft(e, i);
     if (this.el = C.createElement(u, s), z.currentNode = this.el.content, i === 2 || i === 3) {
       const h = this.el.content.firstChild;
       h.replaceWith(...h.childNodes);
     }
     for (; (a = z.nextNode()) !== null && d.length < c; ) {
       if (a.nodeType === 1) {
-        if (a.hasAttributes()) for (const h of a.getAttributeNames()) if (h.endsWith(vt)) {
-          const g = p[o++], y = a.getAttribute(h).split(w), f = /([.?@])?(.*)/.exec(g);
-          d.push({ type: 1, index: r, name: f[2], strings: y, ctor: f[1] === "." ? Bt : f[1] === "?" ? Zt : f[1] === "@" ? Kt : F }), a.removeAttribute(h);
-        } else h.startsWith(w) && (d.push({ type: 6, index: r }), a.removeAttribute(h));
-        if (kt.test(a.tagName)) {
-          const h = a.textContent.split(w), g = h.length - 1;
+        if (a.hasAttributes()) for (const h of a.getAttributeNames()) if (h.endsWith(kt)) {
+          const g = p[o++], y = a.getAttribute(h).split(k), f = /([.?@])?(.*)/.exec(g);
+          d.push({ type: 1, index: r, name: f[2], strings: y, ctor: f[1] === "." ? Zt : f[1] === "?" ? Kt : f[1] === "@" ? Vt : F }), a.removeAttribute(h);
+        } else h.startsWith(k) && (d.push({ type: 6, index: r }), a.removeAttribute(h));
+        if (zt.test(a.tagName)) {
+          const h = a.textContent.split(k), g = h.length - 1;
           if (g > 0) {
             a.textContent = U ? U.emptyScript : "";
-            for (let y = 0; y < g; y++) a.append(h[y], O()), z.nextNode(), d.push({ type: 2, index: ++r });
-            a.append(h[g], O());
+            for (let y = 0; y < g; y++) a.append(h[y], D()), z.nextNode(), d.push({ type: 2, index: ++r });
+            a.append(h[g], D());
           }
         }
       } else if (a.nodeType === 8) if (a.data === wt) d.push({ type: 2, index: r });
       else {
         let h = -1;
-        for (; (h = a.data.indexOf(w, h + 1)) !== -1; ) d.push({ type: 7, index: r }), h += w.length - 1;
+        for (; (h = a.data.indexOf(k, h + 1)) !== -1; ) d.push({ type: 7, index: r }), h += k.length - 1;
       }
       r++;
     }
@@ -309,7 +309,7 @@ function A(t, e, i = t, s) {
   const r = R(e) ? void 0 : e._$litDirective$;
   return a?.constructor !== r && (a?._$AO?.(!1), r === void 0 ? a = void 0 : (a = new r(t), a._$AT(t, i, s)), s !== void 0 ? (i._$Co ??= [])[s] = a : i._$Cl = a), a !== void 0 && (e = A(t, a._$AS(t, e.values), a, s)), e;
 }
-class Ft {
+class Bt {
   constructor(e, i) {
     this._$AV = [], this._$AN = void 0, this._$AD = e, this._$AM = i;
   }
@@ -326,7 +326,7 @@ class Ft {
     for (; d !== void 0; ) {
       if (o === d.index) {
         let u;
-        d.type === 2 ? u = new E(r, r.nextSibling, this, e) : d.type === 1 ? u = new d.ctor(r, d.name, d.strings, this, e) : d.type === 6 && (u = new Vt(r, this, e)), this._$AV.push(u), d = s[++c];
+        d.type === 2 ? u = new E(r, r.nextSibling, this, e) : d.type === 1 ? u = new d.ctor(r, d.name, d.strings, this, e) : d.type === 6 && (u = new Qt(r, this, e)), this._$AV.push(u), d = s[++c];
       }
       o !== d?.index && (r = z.nextNode(), o++);
     }
@@ -368,28 +368,28 @@ class E {
     this._$AH !== l && R(this._$AH) ? this._$AA.nextSibling.data = e : this.T(x.createTextNode(e)), this._$AH = e;
   }
   $(e) {
-    const { values: i, _$litType$: s } = e, a = typeof s == "number" ? this._$AC(e) : (s.el === void 0 && (s.el = C.createElement(xt(s.h, s.h[0]), this.options)), s);
+    const { values: i, _$litType$: s } = e, a = typeof s == "number" ? this._$AC(e) : (s.el === void 0 && (s.el = C.createElement(St(s.h, s.h[0]), this.options)), s);
     if (this._$AH?._$AD === a) this._$AH.p(i);
     else {
-      const r = new Ft(a, this), o = r.u(this.options);
+      const r = new Bt(a, this), o = r.u(this.options);
       r.p(i), this.T(o), this._$AH = r;
     }
   }
   _$AC(e) {
-    let i = gt.get(e.strings);
-    return i === void 0 && gt.set(e.strings, i = new C(e)), i;
+    let i = ft.get(e.strings);
+    return i === void 0 && ft.set(e.strings, i = new C(e)), i;
   }
   k(e) {
-    Y(this._$AH) || (this._$AH = [], this._$AR());
+    tt(this._$AH) || (this._$AH = [], this._$AR());
     const i = this._$AH;
     let s, a = 0;
-    for (const r of e) a === i.length ? i.push(s = new E(this.O(O()), this.O(O()), this, this.options)) : s = i[a], s._$AI(r), a++;
+    for (const r of e) a === i.length ? i.push(s = new E(this.O(D()), this.O(D()), this, this.options)) : s = i[a], s._$AI(r), a++;
     a < i.length && (this._$AR(s && s._$AB.nextSibling, a), i.length = a);
   }
   _$AR(e = this._$AA.nextSibling, i) {
     for (this._$AP?.(!1, !0, i); e !== this._$AB; ) {
-      const s = lt(e).nextSibling;
-      lt(e).remove(), e = s;
+      const s = dt(e).nextSibling;
+      dt(e).remove(), e = s;
     }
   }
   setConnected(e) {
@@ -421,7 +421,7 @@ class F {
     e === l ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, e ?? "");
   }
 }
-class Bt extends F {
+class Zt extends F {
   constructor() {
     super(...arguments), this.type = 3;
   }
@@ -429,7 +429,7 @@ class Bt extends F {
     this.element[this.name] = e === l ? void 0 : e;
   }
 }
-class Zt extends F {
+class Kt extends F {
   constructor() {
     super(...arguments), this.type = 4;
   }
@@ -437,7 +437,7 @@ class Zt extends F {
     this.element.toggleAttribute(this.name, !!e && e !== l);
   }
 }
-class Kt extends F {
+class Vt extends F {
   constructor(e, i, s, a, r) {
     super(e, i, s, a, r), this.type = 5;
   }
@@ -450,7 +450,7 @@ class Kt extends F {
     typeof this._$AH == "function" ? this._$AH.call(this.options?.host ?? this.element, e) : this._$AH.handleEvent(e);
   }
 }
-class Vt {
+class Qt {
   constructor(e, i, s) {
     this.element = e, this.type = 6, this._$AN = void 0, this._$AM = i, this.options = s;
   }
@@ -461,19 +461,19 @@ class Vt {
     A(this, e);
   }
 }
-const Qt = X.litHtmlPolyfillSupport;
-Qt?.(C, E), (X.litHtmlVersions ??= []).push("3.3.3");
-const Gt = (t, e, i) => {
+const Gt = Y.litHtmlPolyfillSupport;
+Gt?.(C, E), (Y.litHtmlVersions ??= []).push("3.3.3");
+const Jt = (t, e, i) => {
   const s = i?.renderBefore ?? e;
   let a = s._$litPart$;
   if (a === void 0) {
     const r = i?.renderBefore ?? null;
-    s._$litPart$ = a = new E(e.insertBefore(O(), r), r, void 0, i ?? {});
+    s._$litPart$ = a = new E(e.insertBefore(D(), r), r, void 0, i ?? {});
   }
   return a._$AI(t), a;
 };
-const tt = globalThis;
-class D extends S {
+const et = globalThis;
+class O extends S {
   constructor() {
     super(...arguments), this.renderOptions = { host: this }, this._$Do = void 0;
   }
@@ -483,7 +483,7 @@ class D extends S {
   }
   update(e) {
     const i = this.render();
-    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = Gt(i, this.renderRoot, this.renderOptions);
+    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(e), this._$Do = Jt(i, this.renderRoot, this.renderOptions);
   }
   connectedCallback() {
     super.connectedCallback(), this._$Do?.setConnected(!0);
@@ -495,20 +495,20 @@ class D extends S {
     return j;
   }
 }
-D._$litElement$ = !0, D.finalized = !0, tt.litElementHydrateSupport?.({ LitElement: D });
-const Jt = tt.litElementPolyfillSupport;
-Jt?.({ LitElement: D });
-(tt.litElementVersions ??= []).push("4.2.2");
+O._$litElement$ = !0, O.finalized = !0, et.litElementHydrateSupport?.({ LitElement: O });
+const Xt = et.litElementPolyfillSupport;
+Xt?.({ LitElement: O });
+(et.litElementVersions ??= []).push("4.2.2");
 const m = (t) => Array.isArray(t) ? t : [], M = (t) => typeof t == "object" && t && "numerator" in t ? Number(t.numerator) / Number(t.denominator) : Number(t);
 function T(t) {
   const [e, i = ""] = t.replace(",", ".").split(".");
   if (!/^-?\d+(?:[.,]\d{1,2})?$/.test(t)) throw Error("Invalid currency amount");
   return Number(e + i.padEnd(2, "0"));
 }
-function ft(t) {
+function $t(t) {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: t }).format(/* @__PURE__ */ new Date());
 }
-function Xt(t, e) {
+function Yt(t, e) {
   const i = String(t ?? "");
   return /^\d{4}-\d\d-\d\d/.test(i) ? /[Zz]$|[+-]\d\d:?\d\d$/.test(i) && Number.isFinite(Date.parse(i)) ? new Intl.DateTimeFormat("pl-PL", {
     timeZone: e,
@@ -531,7 +531,7 @@ function $(t) {
     manual: "Zakupy ręczne"
   }[String(t)] ?? String(t ?? "—");
 }
-const Yt = {
+const te = {
   overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   receipts: "M5 3h14v18l-3-2-4 2-4-2-3 2z M9 8h6 M9 12h6",
   products: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M8 5l9 5",
@@ -553,8 +553,84 @@ const Yt = {
     stroke-linejoin="round"
     aria-hidden="true"
   >
-    <path d=${Yt[t]} />
-  </svg>`, St = [
+    <path d=${te[t]} />
+  </svg>`;
+function ee(t) {
+  const e = t.directory.categories ?? [], i = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Set();
+  for (const r of e) {
+    const o = String(r.parent ?? ""), c = i.get(o) ?? [];
+    if (c.push(r), i.set(o, c), String(r.name).toLocaleLowerCase().includes(t.categoryTerm)) {
+      let d = r;
+      for (; d && !s.has(d.id); ) {
+        s.add(d.id);
+        const u = d.parent;
+        d = e.find((p) => p.id === u);
+      }
+    }
+  }
+  function a(r) {
+    return n`<ul>${i.get(r)?.filter((o) => s.has(o.id)).map((o) => {
+      const c = String(o.id), d = n`<button @click=${() => t.editor = { ...o, kind: "category" }}>${t.t("edit")}</button>
+      <button @click=${() => {
+        confirm(t.t("delete_category") + " " + o.name + "?") && t.edit("category_delete", { key: c });
+      }}>${t.t("remove_record")}</button>`;
+      return n`<li>${i.has(c) ? n`<details ?open=${!!t.categoryTerm}><summary>${o.name}</summary>${d}${a(c)}</details>` : n`${o.name} ${d}`}</li>`;
+    })}</ul>`;
+  }
+  return n`<label>${t.t("find_category")}<input type="search" .value=${t.categoryTerm}
+    @input=${(r) => t.categoryTerm = r.target.value.toLocaleLowerCase()}></label>${a("")}`;
+}
+function Q(t, e = {}) {
+  const i = ["action", "biedronka", "dm", "kaufland", "lidl_plus", "rossmann", "zabka", "manual"].map((a) => ({ id: a, name: $(a) })), s = Object.entries(e.candidates ?? {});
+  return n`<form @submit=${(a) => {
+    const r = t.formData(a);
+    t.edit("name_mapping", { name: e.label ?? r.name, retailer: e.retailer ?? r.retailer, category: r.category });
+  }}>
+    ${e.label ? n`<strong>${e.label} · ${$(e.retailer)}</strong>` : n`
+      <label>${t.t("name")}<input name="name" required maxlength="191"></label>
+      ${t.select("retailer", i, "", !1)}`}
+    ${s.map(([a, r]) => n`<span>${t.lookup("category", a)} × ${r}</span>`)}
+    ${ie(e.suggestions).map((a) => n`<span>${t.t("similarity")} · ${t.lookup("category", a)}</span>`)}
+    <label>${t.t("category")}<select name="category" required>
+      <option value="">${t.t("choose")}</option>
+      ${(t.directory.categories ?? []).filter((a) => !a.archived).map((a) => n`<option value=${a.id} ?selected=${a.id === e.category}>${a.name} ${a.parent ? " · " + t.lookup("category", a.parent) : ""}</option>`)}
+    </select></label>
+    <button>${t.t("save_mapping")}</button>
+  </form>`;
+}
+function ie(t) {
+  return Array.isArray(t) ? t : [];
+}
+function se(t) {
+  const e = t.extra.names ?? {}, i = m(e.records), s = e.progress ?? {}, a = ["action", "biedronka", "dm", "kaufland", "lidl_plus", "rossmann", "zabka", "manual"].map((o) => ({ id: o, name: $(o) })), r = (o) => {
+    t.nameOffset = o, t.load();
+  };
+  return n`<details><summary>${t.t("name_mappings")}</summary>
+    <button @click=${() => {
+    t.edit("reclassify", {});
+  }} ?disabled=${t.busy}>${t.t("reclassify")}</button>
+    <button @click=${() => {
+    t.load();
+  }}>${t.t("refresh")}</button>
+    <p>${Object.entries(s).filter(([o]) => o !== "cursor").map(([o, c]) => n`${t.t("stat_" + o)} · ${o === "status" ? t.t(String(c)) : c} `)}</p>
+    <details><summary>${t.t("create")}</summary>${Q(t)}</details>
+    <form @submit=${(o) => {
+    t.nameFilters = Object.fromEntries(Object.entries(t.formData(o)).filter(([, c]) => c)), r(0);
+  }}>
+    <input type="search" name="search" placeholder=${t.t("search")} maxlength="191">
+    ${t.select("retailer", a, "")}${t.select("category", t.directory.categories ?? [], "")}
+    <button>${t.t("search")}</button></form>
+    ${i.map((o) => n`<div class="row"><span>${o.label} · ${$(o.retailer)}<small>${t.lookup("category", o.category)}</small></span>
+       <button @click=${() => t.editor = { ...o, kind: "name" }}>${t.t("edit")}</button>
+       ${o.canonical ? n`<button @click=${() => {
+    confirm(t.t("remove_record") + " " + o.label + "?") && t.edit("name_mapping", { name: o.label, retailer: o.retailer, category: null });
+  }}>${t.t("remove_record")}</button>` : l}</div>
+       ${t.editor?.kind === "name" && t.editor.id === o.id ? Q(t, o) : l}`)}
+    <button ?disabled=${t.nameOffset === 0} @click=${() => r(t.nameOffset - 25)}>${t.t("previous")}</button>
+    <button ?disabled=${i.length < 25} @click=${() => r(t.nameOffset + 25)}>${t.t("next")}</button>
+  </details>`;
+}
+const jt = [
   "accounts",
   "categories",
   "mapping",
@@ -565,34 +641,34 @@ const Yt = {
   "intelligence",
   "database",
   "diagnostics"
-], te = ["overview", "receipts", "products", "analytics", "coupons", "shopping", "settings"], ee = {
+], ae = ["overview", "receipts", "products", "analytics", "coupons", "shopping", "settings"], ne = {
   categories: "catalog",
   mapping: "mappings",
   settings: "rules",
   product_detail: "product"
 };
-function et(t) {
-  return St.includes(t) ? "settings" : ["product_detail", "prices"].includes(t) ? "products" : t === "loyalty" ? "coupons" : ["predictions", "suggestions", "shopping_items"].includes(t) ? "shopping" : t;
+function it(t) {
+  return jt.includes(t) ? "settings" : ["product_detail", "prices"].includes(t) ? "products" : t === "loyalty" ? "coupons" : ["predictions", "suggestions", "shopping_items"].includes(t) ? "shopping" : t;
 }
-function jt(t, e, i = !1) {
+function At(t, e, i = !1) {
   const s = i ? { settings: "accounts", shopping: "suggestions" }[e] ?? e : e;
   return n`<button
-    aria-current=${(i ? et(t.view) : t.view) === e ? "page" : "false"}
+    aria-current=${(i ? it(t.view) : t.view) === e ? "page" : "false"}
     @click=${() => t.navigate(s)}
   >
-    ${i ? W(e) : l}${t.t(i ? e : ee[e] ?? e)}
+    ${i ? W(e) : l}${t.t(i ? e : ne[e] ?? e)}
   </button>`;
 }
-function ie(t) {
+function re(t) {
   const e = {
     products: ["products", "prices"],
-    settings: St,
+    settings: jt,
     coupons: ["coupons", "loyalty"],
     shopping: ["suggestions", "shopping_items", "predictions"]
-  }[et(t.view)];
-  return e ? n`<div class="sub">${e.map((i) => jt(t, i))}</div>` : l;
+  }[it(t.view)];
+  return e ? n`<div class="sub">${e.map((i) => At(t, i))}</div>` : l;
 }
-function Q(t, e) {
+function G(t, e) {
   return e.map((i) => {
     const s = i.price, a = typeof s == "object" ? s?.amount ?? s?.value : s, r = i.image ?? (Array.isArray(i.images) ? i.images[0] : null);
     return n`<div class="row">
@@ -601,7 +677,7 @@ function Q(t, e) {
       <b>${a ?? "—"} ${s?.currency ?? i.currency ?? ""}</b></div>`;
   });
 }
-function se(t, e, i) {
+function oe(t, e, i) {
   const s = String(e.id);
   if (e.retailer === "action") {
     const a = e.weekly ?? {};
@@ -613,10 +689,10 @@ function se(t, e, i) {
         <input name="external" required maxlength="191" aria-label=${t.t("action_search")}>
         <button ?disabled=${i}>${t.t("action_search")}</button>
       </form>
-      ${s in t.inbox ? n`<h4>${t.t("catalog_price")}</h4>${Q(t, t.inbox[s])}` : l}
+      ${s in t.inbox ? n`<h4>${t.t("catalog_price")}</h4>${G(t, t.inbox[s])}` : l}
       ${["current", "upcoming"].map((r) => m(a[r]).length ? n`
         <details><summary>${t.t("week_" + r)} · ${t.date(a.stamp)}</summary>
-        ${Q(t, m(a[r]))}</details>` : l)}`;
+        ${G(t, m(a[r]))}</details>` : l)}`;
   }
   return n`${"gift" in e ? n`
     <p>${t.t("reward_settings")}</p>
@@ -637,7 +713,7 @@ function se(t, e, i) {
     ${m(e.actions).map((a) => n`<small>${t.t(String(a.kind))} · ${t.t(a.state === "pending" ? "pending_confirmation" : String(a.state))}
       ${a.state === "blocked" ? t.t(String(a.decision)) : t.date(a.confirmed ?? a.requested)}</small>`)}`;
 }
-function ae(t) {
+function ce(t) {
   const e = (t.directory.accounts ?? []).filter((i) => i.retailer !== "manual");
   return n`<div class="cards">
       ${e.map((i) => {
@@ -651,7 +727,7 @@ function ae(t) {
       const u = d;
       return n`<p>${t.t("job_" + c)} · ${t.t(String(u.status ?? "pending"))} ${u.count ?? ""} ${u.expected != null ? "/ " + u.expected : ""} ${u.auth ? t.t(String(u.auth)) : ""}</p>`;
     })}
-          ${se(t, i, !!r || !i.enabled || o || t.busy)}
+          ${oe(t, i, !!r || !i.enabled || o || t.busy)}
           ${i.retailer === "dm" ? n`<small>${t.t("dm_login")}</small>` : l}
           ${["lidl_plus", "biedronka"].includes(String(i.retailer)) ? n`<small>${t.t("portal_login")}</small>` : l}
           ${Object.entries(s.features ?? {}).map(([c, d]) => {
@@ -690,7 +766,7 @@ function ae(t) {
       >${t.t("settings_ha")} →</a
     >`;
 }
-function ne(t, e) {
+function le(t, e) {
   const i = t.directory.accounts?.find((s) => s.id === t.account);
   return e.length ? [...new Set(e.map((s) => String(s.status)))].map(
     (s) => n`<h3>${$(i?.retailer)} · ${t.t(s)}</h3>
@@ -729,7 +805,7 @@ function ne(t, e) {
             </div>`
   ) : n`<p>${t.t("empty")}</p>`;
 }
-function re(t, e) {
+function de(t, e) {
   const i = (a) => t.value(a, "amount", String(e.currency ?? ""));
   return n`<div class="table responsive">
     <table>
@@ -753,7 +829,7 @@ function re(t, e) {
               </td>
               <td data-label=${t.t("price")}>${i(a.price)}
                 ${a.regular_price != null ? n`<small>${t.t("regular_price")} · ${i(a.regular_price)}</small>` : l}
-                ${a.catalog ? n`<small>${t.t("catalog_price")} · ${t.date(a.catalog.stamp)}</small>${Q(t, [a.catalog])}` : l}
+                ${a.catalog ? n`<small>${t.t("catalog_price")} · ${t.date(a.catalog.stamp)}</small>${G(t, [a.catalog])}` : l}
               </td>
               <td data-label=${t.t("per_unit")}>${i(a.effective_price)}</td>
               <td data-label=${t.t("allocated")}>${i(a.allocated)}</td>
@@ -778,7 +854,7 @@ function re(t, e) {
     </table>
   </div>`;
 }
-function At(t, e) {
+function Pt(t, e) {
   return n`<div class="sub">
       ${["recent_products", "frequent", "impact", "increase", "decrease"].map((i, s) => {
     const a = ["newest", "frequent", "highest", "increase", "decrease"][s];
@@ -811,7 +887,7 @@ function At(t, e) {
   )}
         </section>` : n`<p>${t.t("empty")}</p>`}`;
 }
-function oe(t, e) {
+function ue(t, e) {
   return e.length ? n`<section class="shop">
     ${e.map((i) => {
     const s = ["pending", "accepted", "snoozed"].includes(String(i.status)), a = String(i.id), r = m(i.coupons);
@@ -853,14 +929,14 @@ function oe(t, e) {
   })}
   </section>` : n`<section>${t.t("no_suggestions")}</section>`;
 }
-function ce(t, e) {
+function he(t, e) {
   return n`<div class="actions">
       <button @click=${() => t.navigate("lists")}>${t.t("advanced")}</button
       ><button class="primary" @click=${() => {
     t.edit("generate", {});
   }}>${t.t("generate")}</button>
     </div>
-    ${oe(t, e)}
+    ${ue(t, e)}
     ${t.checked.size ? n`<form
           @submit=${(i) => {
     const { status: s } = t.formData(i);
@@ -910,7 +986,7 @@ function ce(t, e) {
               </form>` : l}
         ${t.error ? n`<p class="error" role="alert">${t.t("failed")}</p>` : l}</dialog>` : l}`;
 }
-function le(t, e) {
+function pe(t, e) {
   const i = (t.directory.accounts ?? []).filter(
     (s) => s.retailer === "biedronka" && s.enabled !== !1
   );
@@ -956,7 +1032,7 @@ function le(t, e) {
     } }
   ) : l}
         </details>` : l}
-    ${["increase", "decrease"].includes(t.sort) ? At(t, e) : l}
+    ${["increase", "decrease"].includes(t.sort) ? Pt(t, e) : l}
     <h3>${t.t("historical_prices")}</h3>
     ${t.table(
     e,
@@ -1038,7 +1114,7 @@ function le(t, e) {
     "comparable"
   ])}`;
 }
-const H = ["#159b79", "#4273ae", "#df983d", "#896bb6", "#86cfb2", "#bb6170"];
+const I = ["#159b79", "#4273ae", "#df983d", "#896bb6", "#86cfb2", "#bb6170"];
 function yt(t, e, i, s, a = "daily") {
   const r = e.slice().reverse().filter((h) => h[s] != null);
   if (!r.length) return t.t("empty");
@@ -1094,7 +1170,7 @@ function yt(t, e, i, s, a = "daily") {
     >
   </section>`;
 }
-function $t(t, e, i, s) {
+function bt(t, e, i, s) {
   const a = e.filter((d) => d.amount != null).slice(0, 6), r = a.reduce((d, u) => d + Math.max(0, Number(u.amount)), 0);
   let o = 0;
   const c = (d) => s === "retailer" ? $(d.target) : t.lookup(s, d.target);
@@ -1107,7 +1183,7 @@ function $t(t, e, i, s) {
       ${r && a.every((d) => Number(d.amount) >= 0) ? n`<svg viewBox="0 0 120 120" aria-hidden="true">
             ${a.map((d, u) => {
     const p = Number(d.amount) / r * 100, h = o;
-    return o += p, V`<circle cx="60" cy="60" r="48" transform="rotate(-90 60 60)" fill="none" stroke=${H[u]} stroke-width="16" pathLength="100" stroke-dasharray="${p} ${100 - p}" stroke-dashoffset=${-h} />`;
+    return o += p, V`<circle cx="60" cy="60" r="48" transform="rotate(-90 60 60)" fill="none" stroke=${I[u]} stroke-width="16" pathLength="100" stroke-dasharray="${p} ${100 - p}" stroke-dashoffset=${-h} />`;
   })}
           </svg>` : l}
       <div class="legend">
@@ -1120,7 +1196,7 @@ function $t(t, e, i, s) {
       ...i ? { currency: i } : {}
     }) : t.navigate("mapping", t.filters)}
                 >
-                  <span><i class="dot" style="background:${H[u]}"></i>${c(d)}</span
+                  <span><i class="dot" style="background:${I[u]}"></i>${c(d)}</span
                   ><strong>${t.value(d.amount, "amount", i)}</strong>
                 </button>`
   ) : t.t("empty")}
@@ -1128,7 +1204,7 @@ function $t(t, e, i, s) {
     </div>
   </section>`;
 }
-function it(t, e, i = !1) {
+function st(t, e, i = !1) {
   const s = ["date", "store_name", "account", "entries", "known_savings", "total", "receipt"];
   return e.length ? n`<div class="table responsive">
         <table>
@@ -1161,7 +1237,7 @@ function it(t, e, i = !1) {
         </table>
       </div>` : n`<p>${t.t("no_data")}</p>`;
 }
-function de(t, e) {
+function me(t, e) {
   const i = m(e.currency_totals), s = t.view === "analytics", a = t.extra.upcoming ?? {}, r = (o, c) => n`<div class="line">
       <h3>${t.t(o)}</h3>
       <button
@@ -1198,7 +1274,7 @@ function de(t, e) {
     )}
         </div>
         <div class="grid">
-          ${yt(t, d(u), c, "actual_paid", u)}${$t(
+          ${yt(t, d(u), c, "actual_paid", u)}${bt(
       t,
       d("category"),
       c,
@@ -1209,7 +1285,7 @@ function de(t, e) {
           ${s ? yt(t, d(u), c, "receipts", u) : Z(
       t,
       m(t.extra.budgets).filter((h) => h.currency === o.currency)
-    )}${$t(t, d("retailer"), c, "retailer")}
+    )}${bt(t, d("retailer"), c, "retailer")}
         </div> `;
   })}
     ${!i.length || s ? Z(t, m(t.extra.budgets)) : m(t.extra.budgets).some((o) => !i.some((c) => c.currency === o.currency)) ? Z(
@@ -1239,7 +1315,7 @@ function de(t, e) {
     "comparable"
   ])}
             ${r("shrinkflation", "prices")}${t.shrinkage.length ? t.table(t.shrinkage, ["name", "status", "old_size", "new_size", "unit"]) : t.t("insufficient_evidence")}
-          </section>` : n`<section>${r("recent", "receipts")}${it(t, m(t.extra.recent), !0)}</section>
+          </section>` : n`<section>${r("recent", "receipts")}${st(t, m(t.extra.recent), !0)}</section>
           <div class="grid">
             ${["suggestions", "coupons"].map(
     (o) => n`<section>
@@ -1284,7 +1360,7 @@ function Z(t, e) {
   }) : n`<button @click=${() => t.navigate("budgets")}>${t.t("no_budget")}</button>`}
   </section>`;
 }
-function ue(t, e) {
+function ge(t, e) {
   const i = /* @__PURE__ */ new Map();
   for (const s of e) {
     const a = s.currency + " / " + String(s.unit);
@@ -1298,7 +1374,7 @@ function ue(t, e) {
       <div class="line"><h3>${t.t("historical_prices")} · ${s}</h3></div>
       ${a.map(
       (f, v) => n`<span
-            ><i class="dot" style="background:${H[v % 6]}"></i>${$(f.retailer)} · ${f.name}
+            ><i class="dot" style="background:${I[v % 6]}"></i>${$(f.retailer)} · ${f.name}
             ${f.package_size ? [f.package_count, "×", f.package_size, f.package_unit].join(" ") : ""}
           </span>`
     )}
@@ -1309,12 +1385,12 @@ function ue(t, e) {
       </div>
       <svg class="pricechart" viewBox="0 0 600 160" preserveAspectRatio="none">
         ${a.map((f, v) => {
-      const st = m(f.history), at = H[v % 6];
-      return V`<polyline stroke=${at} fill="none" stroke-width="2.5" points=${st.map((b) => g(b) + "," + y(b)).join(" ")} />
- ${st.map((b) => {
-        const N = $(f.retailer) + " · " + t.date(b.date) + " · " + t.value(b.price, "price", String(f.currency));
-        return V`<circle tabindex="0" role="button" aria-label=${N} cx=${g(b)} cy=${y(b)} r="5" fill=${at} @focus=${() => t.hint = N} @mouseenter=${() => t.hint = N} @click=${() => t.openReceipt(b)} @keydown=${(Pt) => {
-          Pt.key === "Enter" && t.openReceipt(b);
+      const at = m(f.history), nt = I[v % 6];
+      return V`<polyline stroke=${nt} fill="none" stroke-width="2.5" points=${at.map((_) => g(_) + "," + y(_)).join(" ")} />
+ ${at.map((_) => {
+        const N = $(f.retailer) + " · " + t.date(_.date) + " · " + t.value(_.price, "price", String(f.currency));
+        return V`<circle tabindex="0" role="button" aria-label=${N} cx=${g(_)} cy=${y(_)} r="5" fill=${nt} @focus=${() => t.hint = N} @mouseenter=${() => t.hint = N} @click=${() => t.openReceipt(_)} @keydown=${(qt) => {
+          qt.key === "Enter" && t.openReceipt(_);
         }}><title>${N}</title></circle>`;
       })}`;
     })}
@@ -1331,7 +1407,7 @@ function ue(t, e) {
     </section>`;
   });
 }
-function he(t) {
+function fe(t) {
   return t.detail ? n`<section>
       <button
         @click=${() => {
@@ -1410,7 +1486,7 @@ function he(t) {
       ${!t.detail.document_html && !t.detail.document_pdf ? n`<p>${t.t("reconstructed")}</p>` : l}
       <p>${t.t("known_savings")} · ${t.value(t.detail.savings, "amount", String(t.detail.currency ?? ""))}</p>
       ${["returning_period", "warranty_years"].map((e) => t.detail?.[e] != null ? n`<small>${t.t(e)} · ${t.detail?.[e]}</small>` : l)}
-      ${re(t, t.detail)}
+      ${de(t, t.detail)}
       ${t.editor?.id ? n`<form
             @submit=${async (e) => {
     const i = t.formData(e);
@@ -1522,9 +1598,9 @@ function he(t) {
       <summary>${t.t("add_receipt")}</summary>
       ${t.manualForm()}${t.importForm()}${t.imageForm()}
     </details>
-    ${it(t, m(t.result))}`;
+    ${st(t, m(t.result))}`;
 }
-const _ = {
+const b = {
   product_search: ["Search retailer products", "Szukaj produktów sieci"],
   split_history: ["Split history", "Historia podziałów"],
   mapped_expenditure: ["Moved line expenditure", "Wydatki z przeniesionych pozycji"],
@@ -1879,7 +1955,7 @@ const _ = {
   bulk_shopping: ["Review selected suggestions", "Sprawdź zaznaczone sugestie"],
   history_price: ["Observation history", "Historia obserwacji"]
 };
-Object.assign(_, {
+Object.assign(b, {
   shopping: ["Shopping", "Zakupy"],
   accounts: ["Accounts and retailers", "Konta i sieci handlowe"],
   catalog: ["Categories and purchasing groups", "Kategorie i grupy zakupowe"],
@@ -1965,7 +2041,7 @@ Object.assign(_, {
     "Podział obejmuje analizowane pozycje. Ich suma może się różnić od kwot paragonów."
   ]
 });
-Object.assign(_, {
+Object.assign(b, {
   coupon: ["Coupon", "Kupon"],
   voucher: ["Voucher", "Bon"],
   personal: ["Personal offer", "Oferta indywidualna"],
@@ -1991,23 +2067,23 @@ Object.assign(_, {
   no_results: ["No matching results", "Brak pasujących wyników"],
   no_mapping: ["No assignment", "Brak przypisania"]
 });
-Object.assign(_, {
+Object.assign(b, {
   pcs: ["pcs", "szt."],
   receipt_exclusion: ["Receipt rules and exclusions", "Reguły i wykluczenia paragonu"]
 });
-Object.assign(_, {
+Object.assign(b, {
   no_suggestions: [
     "Generate suggestions from purchase history or add an item to My list.",
     "Utwórz propozycje na podstawie historii zakupów lub dodaj produkt w sekcji Moja lista."
   ]
 });
-Object.assign(_, {
+Object.assign(b, {
   receipt_details: ["Receipt details", "Szczegóły paragonu"],
   incomplete_receipt: ["Incomplete receipt", "Niekompletny paragon"],
   pending_confirmation: ["Waiting for confirmation", "Oczekuje na potwierdzenie"]
 });
-Object.assign(_, { new_product: ["New canonical product", "Nowy produkt kanoniczny"], choose: ["Select", "Wybierz"], select_create: ["Create or select existing", "Utwórz lub wybierz istniejący"] });
-Object.assign(_, {
+Object.assign(b, { new_product: ["New canonical product", "Nowy produkt kanoniczny"], choose: ["Select", "Wybierz"], select_create: ["Create or select existing", "Utwórz lub wybierz istniejący"] });
+Object.assign(b, {
   job_web_offers: ["Portal promotions", "Promocje z portalu"],
   web_offer: ["Portal offer", "Oferta z portalu"],
   fiscal_total: ["Fiscal total", "Suma fiskalna"],
@@ -2042,7 +2118,7 @@ Object.assign(_, {
   invalid_pagination: ["Uncertain page boundary", "Niepewna granica stron"],
   incomplete: ["Missing receipt details", "Brak szczegółów paragonu"]
 });
-Object.assign(_, {
+Object.assign(b, {
   regular_price: ["Regular unit price", "Cena regularna za jednostkę"],
   validity_unknown: ["Validity unconfirmed", "Niepotwierdzony okres ważności"],
   catalog_image: ["Product image", "Zdjęcie produktu"],
@@ -2073,7 +2149,26 @@ Object.assign(_, {
   returning_period: ["Return period", "Okres zwrotu"],
   warranty_years: ["Warranty (years)", "Gwarancja (lata)"]
 });
-const pe = Dt`
+Object.assign(b, {
+  name_mappings: ["Retailer name mappings", "Mapowania nazw sieci"],
+  reclassify: ["Reclassify local purchases / resume", "Klasyfikuj zakupy lokalne / wznów"],
+  save_mapping: ["Save for this retailer", "Zapisz dla tej sieci"],
+  delete_category: ["Delete category", "Usunąć kategorię"],
+  remove_record: ["Delete", "Usuń"],
+  find_category: ["Find a category", "Szukaj kategorii"],
+  stat_same: ["Same retailer", "Ta sama sieć"],
+  stat_cross: ["Other retailers", "Inne sieci"],
+  stat_other: ["Other accepted", "Pozostałe zatwierdzone"],
+  stat_manual: ["Preserved decisions", "Zachowane decyzje"],
+  stat_conflicts: ["Conflicts", "Konflikty"],
+  stat_errors: ["Errors", "Błędy"],
+  stat_skipped: ["Skipped", "Pominięte"],
+  stat_unrecognized: ["Unknown", "Nieznane"],
+  stat_processed: ["Processed", "Przetworzone"],
+  stat_suggestions: ["Suggestions", "Sugestie"],
+  stat_status: ["Status", "Stan"]
+});
+const $e = Dt`
   :host {
     display: block;
     min-height: 100%;
@@ -2763,8 +2858,11 @@ const pe = Dt`
     }
   }
 `;
-class me extends D {
+class ye extends O {
+  nameOffset = 0;
+  nameFilters = {};
   static properties = {
+    categoryTerm: { state: !0 },
     inbox: { state: !0 },
     extra: { state: !0 },
     selected: { state: !0 },
@@ -2813,9 +2911,9 @@ class me extends D {
   month = "";
   request = 0;
   constructor() {
-    super(), this.view = "overview", this.inbox = {}, this.extra = {}, this.selected = null, this.notice = this.hint = this.syncing = this.scope = "", this.period = "month_now", this.result = null, this.directory = {}, this.busy = !1, this.error = !1, this.detail = null, this.editor = null, this.offset = 0, this.account = "", this.aiResult = null, this.indexResult = [], this.effective = null, this.manualLines = 1, this.notificationSettings = {}, this.aiPending = !1, this.checked = /* @__PURE__ */ new Set(), this.mappingHistory = [], this.splitRows = [], this.splitSource = "", this.splitOffset = 0, this.splitSelection = /* @__PURE__ */ new Set(), this.similarityRows = [], this.priceResult = null, this.todoDestinations = {}, this.shrinkage = [], this.aiQueue = [], this.aiCounts = {}, this.aiOffset = 0, this.pdfPages = 0, this.priceProducts = [], this.priceBarcode = "", this.splitHistory = [];
+    super(), this.categoryTerm = "", this.view = "overview", this.inbox = {}, this.extra = {}, this.selected = null, this.notice = this.hint = this.syncing = this.scope = "", this.period = "month_now", this.result = null, this.directory = {}, this.busy = !1, this.error = !1, this.detail = null, this.editor = null, this.offset = 0, this.account = "", this.aiResult = null, this.indexResult = [], this.effective = null, this.manualLines = 1, this.notificationSettings = {}, this.aiPending = !1, this.checked = /* @__PURE__ */ new Set(), this.mappingHistory = [], this.splitRows = [], this.splitSource = "", this.splitOffset = 0, this.splitSelection = /* @__PURE__ */ new Set(), this.similarityRows = [], this.priceResult = null, this.todoDestinations = {}, this.shrinkage = [], this.aiQueue = [], this.aiCounts = {}, this.aiOffset = 0, this.pdfPages = 0, this.priceProducts = [], this.priceBarcode = "", this.splitHistory = [];
   }
-  static styles = pe;
+  static styles = $e;
   timer;
   statusTimer;
   periodFilters = {};
@@ -2823,7 +2921,7 @@ class me extends D {
     return this.hass.config?.time_zone;
   }
   date(e) {
-    return Xt(e, this.zone());
+    return Yt(e, this.zone());
   }
   lookup(e, i) {
     if (e === "retailer") return $(i);
@@ -2840,7 +2938,7 @@ class me extends D {
     return this.directory.accounts?.some((e) => e.retailer !== "manual" && (!e.enabled || e.sync?.status !== "success"));
   }
   dates(e) {
-    const i = ft(this.zone()), s = new Date(i);
+    const i = $t(this.zone()), s = new Date(i);
     return e === "month_now" ? s.setUTCDate(1) : s.setUTCDate(s.getUTCDate() - Number(e.slice(4)) + 1), { start: s.toISOString().slice(0, 10), end: i };
   }
   setPeriod(e, i) {
@@ -2922,7 +3020,12 @@ class me extends D {
     this.navigate("product_detail", i), this.splitSource = String(e.canonical ?? ""), this.splitRows = [], this.splitSelection = /* @__PURE__ */ new Set(), this.selected = { ...e, sample_item: e.sample_item ?? e.id };
   }
   assign(e) {
-    this.editor = { ...e, product: typeof e.product == "string" ? e.product : null, kind: "assignment", sample_item: e.sample_item ?? e.id }, this.aiResult = null, this.similarityRows = [], this.updateComplete.then(() => this.renderRoot.querySelector("#assign")?.showModal());
+    this.editor = { ...e, product: typeof e.product == "string" ? e.product : null, kind: "assignment", sample_item: e.sample_item ?? e.id }, this.aiResult = null, this.similarityRows = [];
+    const i = this.editor;
+    this.hass.callWS({ type: "basketiq/edit", operation: "review", data: { item: i.sample_item } }).then((s) => {
+      this.editor === i && s?.retailer && (this.editor = { ...i, ...s, label: s.name });
+    }).catch(() => {
+    }), this.updateComplete.then(() => this.renderRoot.querySelector("#assign")?.showModal());
   }
   async load(e = !1) {
     const i = ++this.request;
@@ -2932,6 +3035,8 @@ class me extends D {
       if (e || !this.directory.accounts || ["accounts", "diagnostics"].includes(s)) {
         const p = await a("directory");
         if (i !== this.request) return;
+        if (!this.hass.language?.startsWith("pl"))
+          for (const h of p.categories ?? []) h.english && (h.name = h.english);
         if (this.directory = p, clearTimeout(this.statusTimer), ["accounts", "diagnostics"].includes(s)) {
           const h = p.accounts.map((g) => g.busy ? 5e3 : Date.parse(String(g.sync?.retry_deadline)) - Date.now()).filter((g) => g > 0);
           h.length && (this.statusTimer = window.setTimeout(() => {
@@ -2941,7 +3046,7 @@ class me extends D {
         p.accounts.some((h) => h.id === this.account) || (this.account = String(p.accounts.find((h) => h.retailer !== "manual")?.id ?? ""));
       }
       const r = { analytics: "overview", settings: "rules", product_detail: "prices", notifications: "notification_settings", lists: "todo_destinations", intelligence: "mapping" }[s] ?? s, o = { filters: this.filters, sort: this.sort, offset: this.offset, ...s === "budgets" && this.month ? { month: this.month } : {} }, c = {};
-      ["categories", "diagnostics", "database", "accounts"].includes(r) || (["coupons", "loyalty"].includes(r) ? this.account && (c.main = a(r, { ...o, account: this.account })) : s !== "product_detail" && (c.main = a(r, o))), r === "overview" && (c.budgets = a("budgets", { month: String(this.filters.end ?? ft(this.zone())).slice(0, 7) }), s === "overview" ? (c.recent = a("receipts", { filters: this.filters, limit: 5 }), c.upcoming = a("upcoming", { filters: this.filters })) : (c.frequent = a("products", { filters: this.filters, sort: "frequent", limit: 5 }), c.impact = a("products", { filters: this.filters, sort: "highest", limit: 5 }))), s === "product_detail" && (c.purchases = a("receipts", o), c.main = a("prices", { ...o, offset: 0, limit: 100 })), ["prices", "analytics"].includes(s) && (c.index = a("price_index", { filters: this.filters }), c.shrinkage = a("shrinkflation", { filters: this.filters, offset: this.offset })), r === "suggestions" && (c.destinations = a("todo_destinations")), ["products", "mapping", "intelligence", "product_detail"].includes(s) && (c.splits = a("split_history")), r === "mapping" && (c.history = a("mapping_history"), Object.keys(this.hass.states).some((p) => p.startsWith("ai_task.")) && (c.queue = this.loadQueue(this.aiOffset, i)));
+      ["categories", "diagnostics", "database", "accounts"].includes(r) || (["coupons", "loyalty"].includes(r) ? this.account && (c.main = a(r, { ...o, account: this.account })) : s !== "product_detail" && (c.main = a(r, o))), r === "overview" && (c.budgets = a("budgets", { month: String(this.filters.end ?? $t(this.zone())).slice(0, 7) }), s === "overview" ? (c.recent = a("receipts", { filters: this.filters, limit: 5 }), c.upcoming = a("upcoming", { filters: this.filters })) : (c.frequent = a("products", { filters: this.filters, sort: "frequent", limit: 5 }), c.impact = a("products", { filters: this.filters, sort: "highest", limit: 5 }))), s === "product_detail" && (c.purchases = a("receipts", o), c.main = a("prices", { ...o, offset: 0, limit: 100 })), ["prices", "analytics"].includes(s) && (c.index = a("price_index", { filters: this.filters }), c.shrinkage = a("shrinkflation", { filters: this.filters, offset: this.offset })), r === "suggestions" && (c.destinations = a("todo_destinations")), ["products", "mapping", "intelligence", "product_detail"].includes(s) && (c.splits = a("split_history")), r === "mapping" && (s === "mapping" && (c.names = a("name_mappings", { filters: this.nameFilters, offset: this.nameOffset })), c.history = a("mapping_history"), Object.keys(this.hass.states).some((p) => p.startsWith("ai_task.")) && (c.queue = this.loadQueue(this.aiOffset, i)));
       const d = await Promise.allSettled(Object.values(c));
       if (i !== this.request) return;
       const u = {};
@@ -2958,7 +3063,7 @@ class me extends D {
     clearTimeout(this.timer), clearTimeout(this.statusTimer), this.view = e, this.hint = this.notice = this.scope = "", this.detail = this.selected = this.editor = this.aiResult = this.effective = this.priceResult = null, this.priceProducts = [], this.offset = 0, this.sort = s, this.extra = {}, this.filters = ["overview", "analytics"].includes(e) ? { ...this.periodFilters } : i, this.checked = /* @__PURE__ */ new Set(), this.result = null, this.load();
   }
   t(e) {
-    return _[e]?.[this.hass?.language?.startsWith("pl") ? 1 : 0] ?? e.replaceAll("_", " ");
+    return b[e]?.[this.hass?.language?.startsWith("pl") ? 1 : 0] ?? e.replaceAll("_", " ");
   }
   firstUpdated() {
     this.filters = this.periodFilters = this.dates(this.period), this.load();
@@ -3048,7 +3153,7 @@ class me extends D {
       this.notice = "", this.aiPending = ["classify", "receipt_image", "explain"].includes(e), this.busy = !0, this.error = !1;
       try {
         const a = await this.hass.callWS({ type: "basketiq/edit", operation: e, data: i });
-        return s && (e === "assign" && this.detail && await this.receipt(this.detail), this.editor = null, this.checked = /* @__PURE__ */ new Set(), this.notice = this.t("saved"), await this.load(!0)), a;
+        return s && (["assign", "name_mapping"].includes(e) && this.detail && await this.receipt(this.detail), this.editor = null, this.checked = /* @__PURE__ */ new Set(), this.notice = this.t("saved"), await this.load(!0)), a;
       } catch {
         this.error = !0;
       } finally {
@@ -3216,6 +3321,7 @@ class me extends D {
   }
   mapping(e, i = !1) {
     return n`
+      ${this.view === "mapping" ? se(this) : l}
       ${i ? l : this.splitForm()}
       ${this.queueForm()}
       ${this.view === "mapping" ? n`<details><summary>${this.t("history")}</summary>
@@ -3269,6 +3375,7 @@ class me extends D {
           <button class="primary">${this.t("assignments")}</button>
         </form>
         ${this.error ? n`<p class="error" role="alert">${this.t("failed")}</p>` : l}
+        ${this.editor.label && this.editor.retailer ? Q(this, this.editor) : l}
         <details><summary>${this.t("new_product")}</summary><form @submit=${async (e) => {
       const { name: i, category: s, equivalent: a } = this.formData(e), r = i.trim();
       if (!r) return;
@@ -3540,7 +3647,7 @@ class me extends D {
     switch (this.view) {
       case "overview":
       case "analytics":
-        return n`${de(this, i ?? {})}
+        return n`${me(this, i ?? {})}
           ${this.view === "analytics" ? n`<details><summary>${this.t("details")}</summary>
           ${this.table(i?.currency_totals ?? [], ["currency", "actual_paid", "known_savings", "receipts", "average_basket", "median_basket", "incomplete"], { money: !0, run: () => {
         } })}
@@ -3558,9 +3665,9 @@ class me extends D {
             <h3>${this.t(s)}</h3>${this.table(m(i?.[s]).map((a) => ({ ...a, target: this.lookup(s, a.target) })), [s === "adjustments" ? "kind" : "target", "currency", "amount"], { money: !0, run: () => {
         } })}`) : l}</details>` : l}`;
       case "receipts":
-        return he(this);
+        return fe(this);
       case "products":
-        return n`${At(this, e)}${this.splitForm()}<details><summary>${this.t("mappings")}</summary>${this.mapping(e, !0)}</details>`;
+        return n`${Pt(this, e)}${this.splitForm()}<details><summary>${this.t("mappings")}</summary>${this.mapping(e, !0)}</details>`;
       case "product_detail":
         return n`<section><h3>${this.selected?.canonical_name || this.selected?.name}</h3><small>${this.selected?.name}</small>
         <div class="actions"><button @click=${() => this.assign(this.selected)}>${this.t("mapping")}</button>
@@ -3570,15 +3677,16 @@ class me extends D {
         ${this.directory.accounts?.some((s) => s.retailer === "biedronka" && s.enabled) ? n`<button @click=${() => {
           this.priceBarcode = String(this.selected?.gtin ?? ""), this.navigate("prices", this.filters);
         }}>${this.t("current_price")}</button>` : l}</div></section>
-        ${ue(this, e)}${e.length ? l : n`<p>${this.t("insufficient_evidence")}</p>`}
-        ${this.splitForm()}<h3>${this.t("receipts")}</h3>${it(this, m(this.extra.purchases))}`;
+        ${ge(this, e)}${e.length ? l : n`<p>${this.t("insufficient_evidence")}</p>`}
+        ${this.splitForm()}<h3>${this.t("receipts")}</h3>${st(this, m(this.extra.purchases))}`;
       case "mapping":
         return this.mapping(e);
       case "categories":
         return n`
         <details><summary>${this.t("merge_category")}</summary>
           <form @submit=${(s) => {
-          this.edit("merge_category", this.formData(s));
+          const a = this.formData(s);
+          confirm(this.t("merge_category") + "?") && this.edit("merge_category", a);
         }}>
             ${this.select("source", this.directory.categories ?? [], "", !1)}
             ${this.select("destination", this.directory.categories ?? [], "", !1)}
@@ -3586,15 +3694,13 @@ class me extends D {
           </form>
         </details>
         ${this.catalogEditor("category")}
-        ${this.table(this.directory.categories ?? [], ["name", "parent", "archived"], { action: "edit", run: (s) => {
-          this.editor = { ...s, kind: "category" };
-        } })}
+        ${ee(this)}
         ${this.catalogEditor("group")}
         ${this.table(this.directory.groups ?? [], ["name"], { action: "edit", run: (s) => {
           this.editor = { ...s, kind: "group" };
         } })}`;
       case "coupons":
-        return n`${ne(this, e)}${this.couponFilter()}
+        return n`${le(this, e)}${this.couponFilter()}
         ${this.editor ? n`<dialog id="coupon" @close=${() => this.editor = null}><button @click=${() => this.editor = null}>${this.t("close")}</button><h3>${this.editor.title}</h3>${this.error ? n`<p role="alert" class="error">${this.t("failed")}</p>` : l}
           ${this.table(m(this.editor.matches).map((s) => ({ ...s, key: s.target, target: this.lookup(String(s.scope), s.target) })), ["scope", "target"], {
           action: "remove",
@@ -3614,7 +3720,7 @@ class me extends D {
         return i ? n`${this.table([i], ["card", "balance"])}${this.table(m(i.opening_hours), ["date", "opening_time", "closing_time"])}<h3>${this.t("campaigns")}</h3>
       <div class="cards">${m(i.campaigns).map((s) => n`<section><h3>${s.name}</h3><p>${s.headline}</p>${this.t("balance")} · ${this.value(s.balance)}<small>${this.date(s.end_on)}</small>${this.table([s], ["available_rewards", "remaining"])}</section>`)}</div>` : n`<p>${this.t("empty")}</p>`;
       case "prices":
-        return le(this, e);
+        return pe(this, e);
       case "budgets":
         return this.budget(e);
       case "predictions":
@@ -3643,10 +3749,10 @@ class me extends D {
       case "shopping_items":
         return this.owned(i ?? {});
       case "suggestions":
-        return ce(this, e);
+        return he(this, e);
       case "accounts":
       case "diagnostics":
-        return ae(this);
+        return ce(this);
       case "database":
         return n`<section><button @click=${() => {
           this.action("export");
@@ -3673,16 +3779,16 @@ class me extends D {
     }
   }
   render() {
-    const e = ["receipts", "products", "product_detail", "mapping", "coupons", "prices", "predictions", "suggestions", "settings", "intelligence", "shopping_items"].includes(this.view) && !this.detail, i = et(this.view);
+    const e = ["receipts", "products", "product_detail", "mapping", "coupons", "prices", "predictions", "suggestions", "settings", "intelligence", "shopping_items"].includes(this.view) && !this.detail, i = it(this.view);
     return n`<header><div><ha-menu-button .hass=${this.hass} .narrow=${this.narrow}></ha-menu-button><img src="/basketiq_static/icon.png" alt=""><h1>BasketIQ</h1>
-      <nav aria-label="BasketIQ">${te.map((s) => jt(this, s, !0))}</nav>
+      <nav aria-label="BasketIQ">${ae.map((s) => At(this, s, !0))}</nav>
       <button title=${this.t("reload")} aria-label=${this.t("reload")} @click=${() => {
       this.load(!0);
     }} ?disabled=${this.busy}>${W("reload")}</button></div></header>
       <main aria-busy=${this.busy}>
         <div class="title"><h2>${this.t(i)}</h2>${["overview", "analytics"].includes(this.view) ? this.toolbar() : l}
         ${["overview", "products"].includes(this.view) ? this.quick() : l}</div>
-        ${ie(this)}
+        ${re(this)}
         ${["receipts", "products", "mapping", "prices", "predictions"].includes(this.view) && !this.detail ? n`<details><summary>${this.t("filters")} · ${this.filters.start ? this.date(this.filters.start) : this.t("all_time")} ${this.filters.end ? this.date(this.filters.end) : ""} ${this.filters.retailer ? $(this.filters.retailer) : ""} ${this.filters.category ? this.lookup("category", this.filters.category) : ""} ${this.filters.account ? this.lookup("account", this.filters.account) : ""}</summary>${this.filtersForm()}</details>` : l}
         ${this.mappingDialog()}
         ${this.notice ? n`<p role="status">${this.notice}</p>` : l}
@@ -3706,7 +3812,7 @@ class me extends D {
       </main>`;
   }
 }
-customElements.define("basketiq-panel", me);
+customElements.define("basketiq-panel", ye);
 export {
-  me as BasketPanel
+  ye as BasketPanel
 };

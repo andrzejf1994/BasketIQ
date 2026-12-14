@@ -5,7 +5,7 @@ from pathlib import Path
 
 import probatio as vol
 from ha_browser_companion import CompanionStart
-from ha_browser_companion.client import DEFAULT_TIMEOUT, companion_placeholders
+from ha_browser_companion.client import DEFAULT_TIMEOUT
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.helpers import selector
@@ -59,7 +59,7 @@ def settings(data):
     }
 
 
-class Flow(config_entries.ConfigFlow, domain=DOMAIN):
+class AccountSteps:
     _companion_task = None
     _companion_client = None
     _companion_endpoint = None
@@ -90,7 +90,9 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                     }
                 ),
             )
-        if user_input["retailer"] == "zabka":
+        if user_input["retailer"] == "zabka" and not self.hass.data.get(
+            "basketiq_zabka_provider"
+        ):
             return self.async_abort(reason="app_check")
         self.data = {"retailer": user_input["retailer"], "country": "PL"}
         return await self.async_step_account()
@@ -228,7 +230,57 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             self.data["language"] = country.locale(user_input.get("language"))
         return await self.authenticate()
 
+    async def async_step_phone(self, user_input=None):
+        from .retailers.zabka import Challenge
+
+        if user_input is None:
+            self.challenge = Challenge()
+            return self.async_show_form(
+                step_id="phone",
+                data_schema=vol.Schema(
+                    {required("phone"): vol.Match(r"^\+[1-9][0-9]{7,14}$")}
+                ),
+            )
+        try:
+            await self.challenge.start(user_input["phone"], self.provider.send_code)
+        except Exception:
+            return self.async_abort(reason="cannot_connect")
+        return await self.async_step_sms()
+
+    async def async_step_sms(self, user_input=None):
+        from .retailers.zabka import Authorization
+
+        if user_input is None:
+            return self.async_show_form(
+                step_id="sms", data_schema=vol.Schema({required("code"): password})
+            )
+
+        async def save(update):
+            self.data.update(update)
+
+        try:
+            custom = await self.challenge.verify(
+                user_input["code"], self.provider.sign_in
+            )
+            auth = Authorization(
+                async_get_clientsession(self.hass), self.provider, self.data, save
+            )
+            if not custom:
+                return self.async_abort(reason="invalid_auth")
+            await auth.firebase(custom)
+            identity = await auth.identity()
+        except AUTH_ERRORS:
+            return self.async_abort(reason="invalid_auth")
+        except Exception:
+            return self.async_abort(reason="cannot_connect")
+        return await self.finish(identity)
+
     async def authenticate(self):
+        if self.data["retailer"] == "zabka":
+            self.provider = self.hass.data.get("basketiq_zabka_provider")
+            if not self.provider:
+                return self.async_abort(reason="app_check")
+            return await self.async_step_phone()
         if ADAPTERS[self.data["retailer"]].caps.auth == "password":
             return await self.async_step_credentials()
         return await self._start_companion()
@@ -311,7 +363,10 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             "portal_companion_wait" if self._portal_cookie_names else "companion_wait",
             self._wait_browser,
             "companion_done",
-            companion_placeholders(self.hass, self._companion_endpoint.slug),
+            {
+                key: f"/app/{self._companion_endpoint.slug}"
+                for key in ("companion_url", "companion_href")
+            },
         )
 
     async def async_step_companion_done(self, user_input=None):
@@ -471,18 +526,28 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="invalid_auth")
         self.data["user_id"] = str(identity)
         key = uid(self.data["retailer"], str(identity))
-        await self.async_set_unique_id(key)
+        if isinstance(self, config_entries.ConfigFlow):
+            await self.async_set_unique_id(key)
         if self.existing:
             if self.existing.unique_id != key:
                 return self.async_abort(reason="wrong_account")
             self.data.pop("login_required", None)
-            return self.async_update_reload_and_abort(self.existing, data=self.data)
+            return self._update_account(self.data)
         self._abort_if_unique_id_configured()
         return self.async_create_entry(title=self.data["name"], data=self.data)
 
     async def async_step_reauth(self, entry_data):
         self.existing = self._get_reauth_entry()
         self.data = dict(entry_data)
+        if ADAPTERS[self.data["retailer"]].caps.auth != "password":
+            return await self.async_step_reauth_confirm()
+        return await self.authenticate()
+
+    async def async_step_reauth_confirm(self, user_input=None):
+        if user_input is None:
+            return self.async_show_form(
+                step_id="reauth_confirm", data_schema=vol.Schema({})
+            )
         return await self.authenticate()
 
     async def async_step_reconfigure(self, user_input=None):
@@ -633,12 +698,15 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         sync = account.sync
 
         async def save_session():
+            from .repairs import portal_issue
+
             data = dict(entry.data)
             if remember:
                 data["portal_session"] = portal.cookie
             else:
                 data.pop("portal_session", None)
             self.hass.config_entries.async_update_entry(entry, data=data)
+            portal_issue(self.hass, entry, False)
 
         entry.async_create_background_task(
             self.hass,
@@ -656,3 +724,88 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             "BasketIQ portal import",
         )
         return self.async_abort(reason="web_started")
+
+    def _update_account(self, data):
+        return self.async_update_reload_and_abort(self.existing, data=data)
+
+
+class Flow(AccountSteps, config_entries.ConfigFlow, domain=DOMAIN):
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return Options()
+
+
+class Options(AccountSteps, config_entries.OptionsFlow):
+    async def async_step_init(self, user_input=None):
+        entry = self.existing = self.config_entry
+        if entry.unique_id == HOUSE:
+            if user_input is None:
+                return self.async_show_form(
+                    step_id="init",
+                    data_schema=vol.Schema(
+                        {
+                            required(
+                                "minutes", default=entry.data.get("minutes", 5)
+                            ): vol.All(vol.Coerce(int), vol.Range(min=5, max=1440))
+                        }
+                    ),
+                )
+            from datetime import timedelta
+
+            self.hass.config_entries.async_update_entry(
+                entry, data={**entry.data, **user_input}
+            )
+            if account := getattr(entry, "runtime_data", None):
+                account.update_interval = timedelta(minutes=user_input["minutes"])
+            return self.async_abort(reason="reconfigure_successful")
+        if user_input is None:
+            fields = settings({**entry.data, "name": entry.title})
+            caps = ADAPTERS[entry.data["retailer"]].caps
+            switches = ["enabled"]
+            if caps.activation or caps.shake:
+                switches.append("auto")
+            if caps.shake:
+                switches.append("auto_shakeomarka")
+            if (
+                entry.data["retailer"] == "lidl_plus"
+                and entry.data.get("country") == "PL"
+            ):
+                switches.extend(["auto_gift", "auto_scratch"])
+            if (
+                entry.data["retailer"] in ("lidl_plus", "biedronka")
+                and entry.data.get("country", "PL") == "PL"
+            ):
+                fields[optional("web_import", default=False)] = bool
+            for key in switches:
+                fields[
+                    optional(key, default=entry.options.get(key, key == "enabled"))
+                ] = bool
+            fields[optional("login_again", default=False)] = bool
+            return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))
+        if user_input.pop("login_again", False):
+            if any(entry.async_get_active_flows(self.hass, {"reauth", "reconfigure"})):
+                return self.async_abort(reason="busy")
+            self.data = dict(entry.data)
+            return await self.authenticate()
+        if user_input.pop("web_import", False):
+            return await self.async_step_web_import()
+        name = user_input.pop("name").strip()
+        if not 1 <= len(name) <= 120:
+            return self.async_abort(reason="invalid_name")
+        data = {**entry.data, "name": name, "minutes": user_input.pop("minutes")}
+        data.pop("person", None)
+        if person := user_input.pop("person", None):
+            data["person"] = person
+        return self._update_account(data, user_input)
+
+    def _update_account(self, data, options=None):
+        entry = self.existing
+        self.hass.config_entries.async_update_entry(
+            entry,
+            title=data.get("name", entry.title),
+            data=data,
+            options={**entry.options, **(options or {})},
+        )
+        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return self.async_abort(reason="reconfigure_successful")

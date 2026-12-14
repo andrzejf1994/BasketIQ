@@ -45,9 +45,10 @@ PURPOSES = (
 SCOPES = ("item", "receipt", "product", "equivalent", "category", "account", "retailer")
 
 
-def line_source():
+def line_source(*, manual_only=False):
     item_map = s.assignments.alias("item_map")
     retailer_map = s.assignments.alias("retailer_map")
+    named = s.assignments.alias("named")
     global_map = s.assignments.alias("global_map")
     verified = (
         sa.select(s.identifiers.c.id)
@@ -82,11 +83,19 @@ def line_source():
                 verified,
             ),
         )
+        .outerjoin(s.classified, s.classified.c.id == s.items.c.id)
+        .outerjoin(
+            named,
+            sa.and_(named.c.scope == "name", named.c.target == s.classified.c.target),
+        )
         .outerjoin(
             s.canonical,
             s.canonical.c.id
             == sa.func.coalesce(
-                item_map.c.canonical, retailer_map.c.canonical, global_map.c.canonical
+                item_map.c.canonical,
+                retailer_map.c.canonical,
+                global_map.c.canonical,
+                None if manual_only else named.c.canonical,
             ),
         )
     )
@@ -194,6 +203,41 @@ LINE_FILTERS = frozenset(
 )
 
 
+def default_categories():
+    return {
+        "food": ("Żywność", None),
+        "dairy": ("Nabiał i jaja", "food"),
+        "meat": ("Mięso i wędliny", "food"),
+        "bakery": ("Pieczywo", "food"),
+        "vegetables": ("Warzywa", "food"),
+        "fruit": ("Owoce", "food"),
+        "dry_goods": ("Produkty sypkie", "food"),
+        "prepared": ("Produkty gotowe", "food"),
+        "snacks": ("Przekąski", "food"),
+        "sweets": ("Słodycze", "food"),
+        "beverages": ("Napoje", None),
+        "alcohol": ("Alkohol", "beverages"),
+        "hygiene": ("Higiena osobista", None),
+        "cosmetics": ("Kosmetyki", None),
+        "cleaning": ("Chemia gospodarcza", None),
+        "laundry": ("Pranie", None),
+        "paper": ("Artykuły papierowe", None),
+        "pets": ("Zwierzęta", None),
+        "other": ("Inne", None),
+        "fish": ("Ryby i owoce morza", "food"),
+        "frozen": ("Mrożonki", "food"),
+        "seasoning": ("Przyprawy i sosy", "food"),
+        "housekeeping": ("Sprzątanie", "cleaning"),
+        "dishes": ("Mycie naczyń", "cleaning"),
+        "care": ("Pielęgnacja", None),
+        "home": ("Dom i ogród", None),
+        "clothing": ("Odzież i obuwie", None),
+        "health": ("Zdrowie", None),
+        "electronics": ("Elektronika", None),
+        "unclassified": ("Niesklasyfikowane", None),
+    }
+
+
 class Catalog:
     def __init__(self, db):
         self.db = db
@@ -220,38 +264,7 @@ class Catalog:
             "pets": ("Pets", None),
             "other": ("Other", None),
         }
-        defaults = {
-            "food": ("Żywność", None),
-            "dairy": ("Nabiał i jaja", "food"),
-            "meat": ("Mięso i wędliny", "food"),
-            "bakery": ("Pieczywo", "food"),
-            "vegetables": ("Warzywa", "food"),
-            "fruit": ("Owoce", "food"),
-            "dry_goods": ("Produkty sypkie", "food"),
-            "prepared": ("Produkty gotowe", "food"),
-            "snacks": ("Przekąski", "food"),
-            "sweets": ("Słodycze", "food"),
-            "beverages": ("Napoje", None),
-            "alcohol": ("Alkohol", "beverages"),
-            "hygiene": ("Higiena osobista", None),
-            "cosmetics": ("Kosmetyki", None),
-            "cleaning": ("Chemia gospodarcza", None),
-            "laundry": ("Pranie", None),
-            "paper": ("Artykuły papierowe", None),
-            "pets": ("Zwierzęta", None),
-            "other": ("Inne", None),
-            "fish": ("Ryby i owoce morza", "food"),
-            "frozen": ("Mrożonki", "food"),
-            "seasoning": ("Przyprawy i sosy", "food"),
-            "housekeeping": ("Sprzątanie", "cleaning"),
-            "dishes": ("Mycie naczyń", "cleaning"),
-            "care": ("Pielęgnacja", None),
-            "home": ("Dom i ogród", None),
-            "clothing": ("Odzież i obuwie", None),
-            "health": ("Zdrowie", None),
-            "electronics": ("Elektronika", None),
-            "unclassified": ("Niesklasyfikowane", None),
-        }
+        defaults = default_categories()
         groups = dict(
             milk="Mleko",
             bread="Chleb",
@@ -263,6 +276,13 @@ class Catalog:
             washing_powder="Proszek do prania",
         )
         async with self.db.transaction() as conn:
+            if await conn.scalar(
+                sa.select(s.catalog_state.c.id).where(
+                    s.catalog_state.c.id.in_(("defaults", "seed-v1"))
+                )
+            ):
+                return
+            await put(conn, s.catalog_state, "defaults", payload=dump(defaults))
             from .imports import MANUAL
 
             for table, generated_id in ((s.accounts, MANUAL), (s.retailers, "manual")):
@@ -447,18 +467,33 @@ class Catalog:
                         s.categories,
                         s.category_options.c.parent,
                         s.category_options.c.archived,
+                        s.category_labels.c.english,
                     )
                     .select_from(
                         s.categories.outerjoin(
                             s.category_options,
                             s.categories.c.id == s.category_options.c.id,
+                        ).outerjoin(
+                            s.category_labels,
+                            s.categories.c.id == s.category_labels.c.id,
                         )
                     )
                     .order_by(s.categories.c.name),
                 ),
                 "groups": await rows(conn, s.groups.select().order_by(s.groups.c.name)),
                 "products": await rows(
-                    conn, s.canonical.select().order_by(s.canonical.c.name).limit(500)
+                    conn,
+                    s.canonical.select()
+                    .where(
+                        ~s.canonical.c.id.in_(
+                            sa.select(s.assignments.c.canonical).where(
+                                s.assignments.c.scope == "name",
+                                s.assignments.c.canonical.is_not(None),
+                            )
+                        )
+                    )
+                    .order_by(s.canonical.c.name)
+                    .limit(500),
                 ),
                 "freshness": await rows(conn, s.state.select()),
             }
@@ -484,6 +519,12 @@ class Catalog:
                 while ancestor:
                     if ancestor in seen:
                         raise ValueError("Category cycle")
+                    if not await conn.scalar(
+                        sa.select(s.categories.c.id).where(
+                            s.categories.c.id == ancestor
+                        )
+                    ):
+                        raise ValueError("Missing parent")
                     seen.add(ancestor)
                     ancestor = await conn.scalar(
                         sa.select(s.category_options.c.parent).where(
@@ -493,6 +534,15 @@ class Catalog:
             values = {"name": name}
             if kind == "product":
                 values.update(category=category, equivalent=equivalent)
+            if kind == "category":
+                if name != await conn.scalar(
+                    sa.select(s.categories.c.name).where(s.categories.c.id == key)
+                ):
+                    await conn.execute(
+                        s.category_labels.update()
+                        .where(s.category_labels.c.id == key)
+                        .values(english=None)
+                    )
             await put(conn, table, key, **values)
             if kind == "category":
                 await put(
@@ -508,6 +558,7 @@ class Catalog:
         changes = []
         for scope, target, canonical in assignments:
             resource, column = {
+                "name": (s.names, s.names.c.id),
                 "item": (s.items, s.items.c.id),
                 "retailer_product": (s.products, s.products.c.id),
                 "gtin": (s.identifiers, s.identifiers.c.value),
@@ -565,6 +616,14 @@ class Catalog:
         if latest != change:
             raise ValueError("A newer mapping supersedes this change")
         await put(conn, s.assignments, key, canonical=record["previous"])
+        if target := await conn.scalar(
+            sa.select(s.assignments.c.target).where(
+                s.assignments.c.id == key, s.assignments.c.scope == "name"
+            )
+        ):
+            from .classification import refresh_name
+
+            await refresh_name(conn, target)
         await put(
             conn,
             s.mapping_log,

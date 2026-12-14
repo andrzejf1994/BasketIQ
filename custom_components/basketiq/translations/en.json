@@ -96,6 +96,22 @@
           "start": "From date (Biedronka)",
           "remember_session": "Remember Lidl portal session"
         }
+      },
+      "phone": {
+        "title": "Żappka",
+        "data": {
+          "phone": "Phone number with country code"
+        }
+      },
+      "sms": {
+        "title": "Verify SMS",
+        "data": {
+          "code": "Verification code"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Continue to sign in to this account again."
       }
     },
     "abort": {
@@ -118,7 +134,7 @@
       "reconfigure_successful": "Settings updated.",
       "accounts_loaded": "Disable account entries before changing databases.",
       "web_started": "Check import progress in BasketIQ.",
-      "app_check": "Żabka connection is unavailable. Independent authorization with App Check has not been established."
+      "app_check": "Żabka must authorize a Super Account client, a Firebase app with an approved App Check provider and a receipt partner identity."
     },
     "error": {
       "invalid_cookie_names": "Enter cookie names only, without values.",
@@ -308,6 +324,70 @@
     "database": {
       "title": "Connection failed.",
       "description": "Check the BasketIQ database settings and connectivity."
+    },
+    "portal": {
+      "title": "Connect Lidl history for {name}",
+      "description": "Authorize the Polish portal to import older receipts. Mobile sync continues independently.",
+      "fix_flow": {
+        "step": {
+          "portal_connection": {
+            "title": "Connect Lidl portal history",
+            "menu_options": {
+              "portal_companion": "Connect with Browser Companion",
+              "portal_manual": "Enter an existing Lidl Cookie header"
+            }
+          },
+          "portal_companion": {
+            "title": "Connect with Browser Companion",
+            "description": "Enter the exact names of the cookies sent to the Lidl Poland receipt list. Separate names with commas or spaces. Sign in to the same Lidl account in the next step. BasketIQ will check the account and start importing history.",
+            "data": {
+              "cookie_names": "Lidl receipt cookie names"
+            }
+          },
+          "web_import": {
+            "title": "Portal history import",
+            "description": "Use a secure connection and the Cookie header from your own signed-in retailer portal. Confirm the same account. Lidl can save a matching session to resume imports while the portal accepts it.",
+            "data": {
+              "session": "Cookie",
+              "confirm_account": "I confirm this is the same account",
+              "start": "From date (Biedronka)",
+              "remember_session": "Remember Lidl portal session"
+            }
+          }
+        },
+        "abort": {
+          "cannot_connect": "Connection failed.",
+          "already_configured": "Already configured.",
+          "requires_supervisor": "Browser Companion sign-in requires a Home Assistant installation with Supervisor.",
+          "requires_companion": "Install Browser Companion and start it in Home Assistant Apps.",
+          "supervisor_unavailable": "Home Assistant could not list installed apps through Supervisor. Check that Supervisor is available and try again.",
+          "companion_stopped": "Browser Companion is installed but stopped. Start it in Home Assistant Apps and try again.",
+          "companion_unreachable": "Home Assistant could not reach the Browser Companion API. Check the app health, network and logs, then try again.",
+          "companion_timeout": "The Browser Companion session timed out. Start sign-in again and complete the browser steps before it expires.",
+          "companion_browser_unavailable": "Browser Companion could not start Chromium. Check the app logs and restart the app before retrying.",
+          "companion_session_failed": "Browser Companion could not create or complete the login session. Check the app logs and make sure it is up to date.",
+          "companion_session_lost": "Browser Companion no longer has this login session. Start sign-in again and finish it before starting another browser login.",
+          "companion_cancelled": "The browser sign-in was cancelled.",
+          "busy": "Finish the current browser login first.",
+          "invalid_auth": "Login failed.",
+          "wrong_account": "Account mismatch.",
+          "reauth_successful": "Signed in.",
+          "reconfigure_successful": "Settings updated.",
+          "accounts_loaded": "Disable account entries before changing databases.",
+          "web_started": "Check import progress in BasketIQ.",
+          "app_check": "Żabka must authorize a Super Account client, a Firebase app with an approved App Check provider and a receipt partner identity."
+        },
+        "error": {
+          "invalid_cookie_names": "Enter cookie names only, without values.",
+          "invalid_name": "Enter an account name of 1–120 characters.",
+          "cannot_connect": "Connection failed."
+        },
+        "progress": {
+          "portal_companion_wait": "Open [{companion_url}]({companion_href}) and sign in to Lidl Poland with the same account. Browser Companion will open the receipt list when the named cookies are available.",
+          "companion_starting": "Looking for Browser Companion and starting the browser.",
+          "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
+        }
+      }
     }
   },
   "services": {
@@ -538,6 +618,107 @@
           "name": "Offer ID"
         }
       }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "BasketIQ settings",
+        "data": {
+          "name": "Account name",
+          "person": "Person",
+          "minutes": "Interval (minutes)",
+          "login_again": "Sign in again",
+          "web_import": "Import from web portal",
+          "enabled": "Enable synchronization",
+          "auto": "Automatically activate eligible free offers",
+          "auto_gift": "Open eligible free gifts",
+          "auto_scratch": "Reveal eligible free scratch cards",
+          "auto_shakeomarka": "Enable Shakeomarka"
+        }
+      },
+      "credentials": {
+        "title": "Sign in",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "otp": {
+        "title": "Verification",
+        "data": {
+          "code": "One-time code"
+        }
+      },
+      "portal_connection": {
+        "title": "Connect Lidl portal history",
+        "menu_options": {
+          "portal_companion": "Connect with Browser Companion",
+          "portal_manual": "Enter an existing Lidl Cookie header"
+        }
+      },
+      "portal_companion": {
+        "title": "Connect with Browser Companion",
+        "description": "Enter the exact names of the cookies sent to the Lidl Poland receipt list. Separate names with commas or spaces. Sign in to the same Lidl account in the next step. BasketIQ will check the account and start importing history.",
+        "data": {
+          "cookie_names": "Lidl receipt cookie names"
+        }
+      },
+      "web_import": {
+        "title": "Portal history import",
+        "description": "Use a secure connection and the Cookie header from your own signed-in retailer portal. Confirm the same account. Lidl can save a matching session to resume imports while the portal accepts it.",
+        "data": {
+          "session": "Cookie",
+          "confirm_account": "I confirm this is the same account",
+          "start": "From date (Biedronka)",
+          "remember_session": "Remember Lidl portal session"
+        }
+      },
+      "phone": {
+        "title": "Żappka",
+        "data": {
+          "phone": "Phone number with country code"
+        }
+      },
+      "sms": {
+        "title": "Verify SMS",
+        "data": {
+          "code": "Verification code"
+        }
+      }
+    },
+    "error": {
+      "invalid_cookie_names": "Enter cookie names only, without values.",
+      "invalid_name": "Enter an account name of 1–120 characters.",
+      "cannot_connect": "Connection failed."
+    },
+    "abort": {
+      "cannot_connect": "Connection failed.",
+      "already_configured": "Already configured.",
+      "requires_supervisor": "Browser Companion sign-in requires a Home Assistant installation with Supervisor.",
+      "requires_companion": "Install Browser Companion and start it in Home Assistant Apps.",
+      "supervisor_unavailable": "Home Assistant could not list installed apps through Supervisor. Check that Supervisor is available and try again.",
+      "companion_stopped": "Browser Companion is installed but stopped. Start it in Home Assistant Apps and try again.",
+      "companion_unreachable": "Home Assistant could not reach the Browser Companion API. Check the app health, network and logs, then try again.",
+      "companion_timeout": "The Browser Companion session timed out. Start sign-in again and complete the browser steps before it expires.",
+      "companion_browser_unavailable": "Browser Companion could not start Chromium. Check the app logs and restart the app before retrying.",
+      "companion_session_failed": "Browser Companion could not create or complete the login session. Check the app logs and make sure it is up to date.",
+      "companion_session_lost": "Browser Companion no longer has this login session. Start sign-in again and finish it before starting another browser login.",
+      "companion_cancelled": "The browser sign-in was cancelled.",
+      "busy": "Finish the current browser login first.",
+      "invalid_auth": "Login failed.",
+      "wrong_account": "Account mismatch.",
+      "reauth_successful": "Signed in.",
+      "reconfigure_successful": "Settings updated.",
+      "accounts_loaded": "Disable account entries before changing databases.",
+      "web_started": "Check import progress in BasketIQ.",
+      "app_check": "Żabka must authorize a Super Account client, a Firebase app with an approved App Check provider and a receipt partner identity.",
+      "invalid_name": "Enter an account name of 1–120 characters."
+    },
+    "progress": {
+      "portal_companion_wait": "Open [{companion_url}]({companion_href}) and sign in to Lidl Poland with the same account. Browser Companion will open the receipt list when the named cookies are available.",
+      "companion_starting": "Looking for Browser Companion and starting the browser.",
+      "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
     }
   }
 }

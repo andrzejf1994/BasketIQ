@@ -27,6 +27,12 @@ _SAFE_CODES = {
     "missing_reward_identity",
     "unsupported_action",
     "graphql_error",
+    "invalid_cursor",
+    "graphql_bad_user_input",
+    "graphql_graphql_validation_failed",
+    "graphql_internal_server_error",
+    "graphql_forbidden",
+    "graphql_graphql_parse_failed",
     "operation_unavailable",
     "partial_graphql",
     "unsupported_authorization",
@@ -75,6 +81,8 @@ def describe_error(exc, stage, duration_ms):
         category = "database_failure"
     elif isinstance(exc, RateLimited):
         category = "rate_limited"
+    elif code in _SAFE_CODES and code.startswith("graphql_"):
+        category = "api_failure"
     elif status is None and isinstance(
         exc, (ValueError, KeyError, TypeError, AttributeError, DecimalException)
     ):

@@ -523,3 +523,16 @@ Object.assign(labels, {
   week_current:["This week","W tym tygodniu"],week_upcoming:["Next week","W przyszłym tygodniu"],
   catalog_price:["Current catalog","Bieżący katalog"],returning_period:["Return period","Okres zwrotu"],warranty_years:["Warranty (years)","Gwarancja (lata)"]
 });
+
+Object.assign(labels,{
+  name_mappings:["Retailer name mappings","Mapowania nazw sieci"],
+  reclassify:["Reclassify local purchases / resume","Klasyfikuj zakupy lokalne / wznów"],
+  save_mapping:["Save for this retailer","Zapisz dla tej sieci"],
+  delete_category:["Delete category","Usunąć kategorię"],
+  remove_record:["Delete","Usuń"],find_category:["Find a category","Szukaj kategorii"],
+  stat_same:["Same retailer","Ta sama sieć"],stat_cross:["Other retailers","Inne sieci"],
+  stat_other:["Other accepted","Pozostałe zatwierdzone"],stat_manual:["Preserved decisions","Zachowane decyzje"],
+  stat_conflicts:["Conflicts","Konflikty"],stat_errors:["Errors","Błędy"],stat_skipped:["Skipped","Pominięte"],
+  stat_unrecognized:["Unknown","Nieznane"],stat_processed:["Processed","Przetworzone"],
+  stat_suggestions:["Suggestions","Sugestie"],stat_status:["Status","Stan"]
+});

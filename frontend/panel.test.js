@@ -233,6 +233,10 @@ test("Responsive bilingual dashboard, filters, charts, receipt PDF, prices, budg
       for(const value of ["ml","mle","mleko"]){input.value=value;input.dispatchEvent(new Event("input"))}
       await new Promise(resolve=>setTimeout(resolve,400));
       checks.push(seen.filter(m=>m.view==="products"&&m.filters.search).length===1);
+      p.navigate("mapping");await tick();
+      checks.push(seen.some(m=>m.view==="name_mappings"),root.textContent.includes(p.t("reclassify")));
+      p.navigate("categories");await tick();
+      checks.push(root.textContent.includes(p.t("find_category")));
       p.navigate("suggestions");await tick();
       checks.push(root.querySelector(".shop span:last-of-type").getBoundingClientRect().width>100);
       root.querySelector(".shop .row button:last-child").click();await tick();

@@ -19,6 +19,7 @@ from .automation import LABELS
 from .const import DOMAIN
 from .core.receipt_document import extract, layout, pdf
 from .core.reconcile import reconcile
+from .database import classification
 from .database import schema as s
 from .database.catalog import PURPOSES, SCOPES, Catalog, line_source
 from .database.finance import Finance, rational, signed_amount
@@ -80,6 +81,7 @@ async def run_ai(hass, home, function, **data):
         vol.Required("type"): "basketiq/query",
         vol.Required("view"): vol.In(
             (
+                "name_mappings",
                 "split_items",
                 "split_history",
                 "ai_queue",
@@ -137,7 +139,9 @@ async def query(hass, connection, msg):
             and msg["sort"] in ("increase", "decrease")
         ):
             raise ValueError("Invalid sort for this view")
-        if view == "ai_queue":
+        if view == "name_mappings":
+            result = await classification.search(db, filters, limit, offset)
+        elif view == "ai_queue":
             async with db.transaction() as conn:
                 queue = await rows(
                     conn,
@@ -449,6 +453,10 @@ async def query(hass, connection, msg):
         vol.Required("type"): "basketiq/edit",
         vol.Required("operation"): vol.In(
             (
+                "name_mapping",
+                "category_delete",
+                "review",
+                "reclassify",
                 "split",
                 "confirm_shrinkflation",
                 "queue_ai",
@@ -503,7 +511,33 @@ async def edit(hass, connection, msg):
     catalog = Catalog(home.db)
     operation = msg["operation"]
     try:
-        if operation == "queue_ai":
+        if operation == "name_mapping":
+            data = vol.Schema(
+                {
+                    vol.Required("retailer"): KEY,
+                    vol.Required("name"): TEXT,
+                    vol.Required("category"): vol.Any(KEY, None),
+                }
+            )(msg["data"])
+            result = await classification.change(home.db, **data)
+        elif operation == "category_delete":
+            data = vol.Schema({vol.Required("key"): KEY})(msg["data"])
+            async with home.db.transaction() as conn:
+                result = await classification.remove_category(conn, data["key"])
+        elif operation == "review":
+            data = vol.Schema({vol.Required("item"): KEY})(msg["data"])
+            async with home.db.transaction() as conn:
+                result = await classification.review(conn, data["item"])
+        elif operation == "reclassify":
+            task = getattr(home, "classification_task", None)
+            if task is None or task.done():
+                home.classification_task = home.entry.async_create_background_task(
+                    hass,
+                    classification.run_history(home.db),
+                    "BasketIQ local classification",
+                )
+            result = True
+        elif operation == "queue_ai":
             data = vol.Schema(
                 {
                     vol.Required("entity"): vol.Match(r"^ai_task\.[a-z0-9_]+$"),

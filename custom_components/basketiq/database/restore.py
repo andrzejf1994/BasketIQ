@@ -13,7 +13,7 @@ async def restore(snapshot: Path, config: dict):
         lambda: json.loads(snapshot.read_text(encoding="utf-8"))
     )
     path = Path(config["path"]) if config["engine"] == "sqlite" else Path(".")
-    target = await Store.open(config, path)
+    target = await Store.open(config, path, seed=False)
     try:
         await target.restore(data)
     finally:

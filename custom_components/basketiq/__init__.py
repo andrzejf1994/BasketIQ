@@ -57,7 +57,16 @@ async def _setup_account(hass, entry, runtime):
         async def save(update):
             hass.config_entries.async_update_entry(entry, data={**entry.data, **update})
 
-        client = adapter(async_create_clientsession(hass), entry.data, save)
+        client = adapter(
+            async_create_clientsession(hass),
+            entry.data,
+            save,
+            **(
+                {"provider": hass.data.get("basketiq_zabka_provider")}
+                if entry.data["retailer"] == "zabka"
+                else {}
+            ),
+        )
         name = entry.data["retailer"]
         try:
             await db.account(
@@ -140,6 +149,8 @@ async def async_setup_entry(hass, entry: ConfigEntry[Coordinator]):
 
             @callback
             def expire(_now):
+                if coordinator.enabled:
+                    entry.async_start_reauth(hass)
                 coordinator.async_set_updated_data(
                     {
                         **coordinator.data,
@@ -175,6 +186,9 @@ async def async_unload_entry(hass, entry):
     else:
         panel.hide(hass)
         runtime.pop("home", None)
+        if task := getattr(coordinator, "classification_task", None):
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
         if task := getattr(coordinator, "ai_request", None):
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)

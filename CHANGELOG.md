@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.5 pre-release
+
+- Configure an existing account or the Household from Home Assistant's native options. Account reauthentication includes dm. Lidl portal authorization has its own repair and keeps mobile receipts available.
+- Action reports sanitized GraphQL failures and restarts rejected historical cursors once. Existing pacing and retry checkpoints remain in use.
+- Żabka adds SMS verification and renewable Firebase, App Check and partner sessions behind a retailer-authorized provider. Live sign-in requires Żabka to approve a Super Account client, a Firebase app and attestation provider, and an e-receipt partner. No provider registration or verified activation mutation was supplied. Coupon activation remains disabled.
+- Schema 15 adds shared retailer-name assignments, conflict evidence, searchable category trees, undo and resumable local history classification. AI suggestions remain opt-in.
+- The private seed is excluded. Back up the database, then place the authorized version 1 package at `/config/basketiq/basketiq_wydatkomierz_seed.zip` and restart Home Assistant. Remove the ZIP after successful import. In BasketIQ, open Mappings, expand product name mappings and run local reclassification. Refresh to see progress. Existing decisions and referenced legacy categories are retained.
+- No live retailer acceptance or coverage measurements were performed.
+
 ## v0.3.4 pre-release
 
 - Action records an entire page of summaries before reading details. Requests are paced, Retry-After survives restarts, and history resumes from the saved cursor without refetching unchanged details.

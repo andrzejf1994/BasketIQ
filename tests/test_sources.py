@@ -187,6 +187,8 @@ async def test_lidl_portal_resumes_after_session_expiry(db):
 async def test_lidl_existing_entry_companion_starts_portal_history(
     db, tmp_path, monkeypatch
 ):
+    cleared = MagicMock()
+    monkeypatch.setattr("custom_components.basketiq.repairs.portal_issue", cleared)
     parser = Lidl(SimpleNamespace(country="PL"))
     sync = await account(db, "lidl_plus", parser)
     recent = {"id": "known", "date": "2026-01-02", "totalAmount": "4.15"}
@@ -255,6 +257,7 @@ async def test_lidl_existing_entry_companion_starts_portal_history(
 
     update.assert_not_called()
     await entry.async_create_background_task.call_args.args[1]
+    cleared.assert_called_once_with(hass, entry, False)
     update.assert_called_once_with(
         entry, data={**entry.data, "portal_session": "portal-session=synthetic"}
     )

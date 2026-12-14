@@ -1029,3 +1029,15 @@ async def test_lidl_ticket_envelope_validation():
     assert await api.tickets() == []
     with pytest.raises(LidlPlusError, match="invalid_response"):
         await api.tickets()
+
+
+async def test_invalid_archive_checkpoint(db):
+    from custom_components.basketiq.retailers.graphql import InvalidCursor
+
+    api = action.Client(None, {"user_id": "test"})
+    api.page = AsyncMock(side_effect=[InvalidCursor("invalid_cursor"), ([], None)])
+    sync = await account(db, "action", Action(api))
+    await db.job(sync.key, "history", cursor="stale", count=12)
+    await sync.receipts("stale", True, True, None, set())
+    assert [a.args[0] for a in api.page.await_args_list] == ["stale", 0]
+    assert not (await db.job(sync.key, "history")).get("cursor")
