@@ -1,0 +1,38 @@
+{
+  "note": "Policy scenarios only; not a full provider response. Missing price requires verified cost evidence elsewhere; deny ambiguous cost.",
+  "cases": [
+    {
+      "Deal": {
+        "ployPrice": 0
+      },
+      "Coupon": {
+        "price": {
+          "pricePoints": 0
+        }
+      },
+      "expected": "eligible_if_all_other_checks_pass"
+    },
+    {
+      "Deal": {
+        "ployPrice": 100
+      },
+      "expected": "block"
+    },
+    {
+      "Deal": {
+        "ployPrice": 0
+      },
+      "Coupon": {
+        "price": {
+          "pricePoints": 100
+        }
+      },
+      "expected": "block"
+    },
+    {
+      "Deal": {},
+      "Coupon": {},
+      "expected": "block"
+    }
+  ]
+}

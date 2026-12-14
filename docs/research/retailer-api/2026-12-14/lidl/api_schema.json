@@ -1,0 +1,508 @@
+{
+  "GET accounts.lidl.com/connect/authorize": {
+    "count": 1,
+    "status_counts": {
+      "302": 1
+    },
+    "sources": [
+      "lidl"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "connection",
+      "cookie",
+      "host",
+      "priority",
+      "sec-fetch-dest",
+      "sec-fetch-mode",
+      "sec-fetch-site",
+      "user-agent"
+    ],
+    "query_parameter_names": [
+      "Country",
+      "client_id",
+      "code_challenge",
+      "code_challenge_method",
+      "force",
+      "language",
+      "nonce",
+      "redirect_uri",
+      "response_type",
+      "scope",
+      "state",
+      "track"
+    ],
+    "request_schema": {},
+    "response_schema": {},
+    "response_content_types": [
+      ""
+    ]
+  },
+  "POST accounts.lidl.com/connect/token": {
+    "count": 1,
+    "status_counts": {
+      "200": 1
+    },
+    "sources": [
+      "lidl"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "connection",
+      "content-length",
+      "content-type",
+      "host",
+      "traceparent",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {
+      "$": "object",
+      "code": "string",
+      "code_verifier": "string",
+      "grant_type": "string",
+      "redirect_uri": "string"
+    },
+    "response_schema": {
+      "$": "object",
+      "access_token": "string",
+      "expires_in": "integer",
+      "id_token": "string",
+      "refresh_token": "string",
+      "scope": "string",
+      "token_type": "string"
+    },
+    "response_content_types": [
+      "application/json"
+    ],
+    "observed_grant_types": [
+      "authorization_code"
+    ],
+    "observed_token_lifetimes": {
+      "expires_in": [
+        1200
+      ]
+    }
+  },
+  "GET opengift.lidlplus.com/api/v6/PL/users/{id}/opengift/current/detail": {
+    "count": 1,
+    "status_counts": {
+      "200": 1
+    },
+    "sources": [
+      "lidl"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "connection",
+      "cookie",
+      "host",
+      "segment-ids",
+      "traceparent",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {},
+    "response_schema": {
+      "$": "object",
+      "activeBoxId": "string",
+      "availableTime": "string",
+      "boxes": "array",
+      "boxes[]": "object",
+      "boxes[].availableDate": "string",
+      "boxes[].id": "string",
+      "boxes[].isOpened": "boolean",
+      "detailInformation": "object",
+      "detailInformation.backgroundImage": "string",
+      "detailInformation.giftBoxType": "string",
+      "detailInformation.isAiGenerated": "boolean",
+      "detailInformation.logo": "string",
+      "detailInformation.showCalendar": "boolean",
+      "id": "string",
+      "status": "string",
+      "translations": "object",
+      "translations.detail": "object",
+      "translations.detail.afterOpen": "string",
+      "translations.detail.howTo": "string",
+      "translations.lang": "string",
+      "translations.logo": "object",
+      "translations.logo.bottom": "string",
+      "translations.logo.highlightBottom": "boolean",
+      "translations.logo.top": "string",
+      "translations.title": "object",
+      "translations.title.beforeOpen": "string",
+      "translations.title.congrats": "string",
+      "type": "string"
+    },
+    "response_content_types": [
+      "application/json"
+    ]
+  },
+  "PATCH opengift.lidlplus.com/api/v6/PL/users/{id}/opengift/current/boxes/{id}/opened": {
+    "count": 1,
+    "status_counts": {
+      "202": 1
+    },
+    "sources": [
+      "lidl"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "connection",
+      "content-length",
+      "cookie",
+      "host",
+      "segment-ids",
+      "traceparent",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {},
+    "response_schema": {},
+    "response_content_types": [
+      ""
+    ]
+  },
+  "GET opengift.lidlplus.com/api/v6/PL/users/{id}/opengift/current/boxes/{id}/opened/status": {
+    "count": 5,
+    "status_counts": {
+      "202": 5
+    },
+    "sources": [
+      "lidl"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "connection",
+      "cookie",
+      "host",
+      "segment-ids",
+      "traceparent",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {},
+    "response_schema": {
+      "$": "string"
+    },
+    "response_content_types": [
+      "application/json"
+    ]
+  },
+  "GET purchaselottery.lidlplus.com/api/v2/PL/lotteries/{id}": {
+    "count": 1,
+    "status_counts": {
+      "200": 1
+    },
+    "sources": [
+      "lidl"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "cookie",
+      "priority",
+      "traceparent",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {},
+    "response_schema": {
+      "$": "object",
+      "creationDate": "string",
+      "expirationDate": "string",
+      "id": "string",
+      "legalTerms": "object",
+      "legalTerms.startDate": "string",
+      "legalTerms.termsAndConditions": "string",
+      "legalTerms.validityText": "string",
+      "prize": "object",
+      "prize.type": "string",
+      "promotion": "object",
+      "promotion.background": "string",
+      "promotion.code": "string",
+      "promotion.frequency": "integer",
+      "promotion.logo": "string",
+      "promotion.mode": "string",
+      "promotion.text": "string",
+      "promotion.translations": "object",
+      "promotion.translations.logo": "object",
+      "promotion.translations.logo.bottom": "string",
+      "promotion.translations.logo.highlightBottom": "boolean",
+      "promotion.translations.logo.top": "string",
+      "promotion.type": "string",
+      "type": "string"
+    },
+    "response_content_types": [
+      "application/json"
+    ]
+  },
+  "PATCH purchaselottery.lidlplus.com/api/v2/PL/lotteries/{id}/redeemed": {
+    "count": 1,
+    "status_counts": {
+      "202": 1
+    },
+    "sources": [
+      "lidl"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "content-length",
+      "cookie",
+      "priority",
+      "traceparent",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {},
+    "response_schema": {},
+    "response_content_types": [
+      ""
+    ]
+  },
+  "GET purchaselottery.lidlplus.com/api/v2/PL/lotteries/{id}/redeemed/status": {
+    "count": 4,
+    "status_counts": {
+      "202": 4
+    },
+    "sources": [
+      "lidl"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "cookie",
+      "priority",
+      "traceparent",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {},
+    "response_schema": {
+      "$": "string"
+    },
+    "response_content_types": [
+      "application/json"
+    ]
+  },
+  "GET coupons.lidlplus.com/app/api/v4/promotionslist": {
+    "count": 9,
+    "status_counts": {
+      "200": 9
+    },
+    "sources": [
+      "lidl"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "app-version",
+      "authorization",
+      "cookie",
+      "country",
+      "operating-system",
+      "priority",
+      "segment-ids",
+      "store-id",
+      "traceparent",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {},
+    "response_schema": {
+      "$": "object",
+      "sections": "array",
+      "sections[]": "object",
+      "sections[].name": "string",
+      "sections[].promotions": "array",
+      "sections[].promotions[]": "object",
+      "sections[].promotions[].articleIds": "array",
+      "sections[].promotions[].articleIds[]": "string",
+      "sections[].promotions[].availability": "object",
+      "sections[].promotions[].availability.apologizeStatus": "boolean",
+      "sections[].promotions[].brand": "string",
+      "sections[].promotions[].channel": "string",
+      "sections[].promotions[].channels": "array",
+      "sections[].promotions[].channels[]": "string",
+      "sections[].promotions[].discount": "object",
+      "sections[].promotions[].discount.description": "string",
+      "sections[].promotions[].discount.hasAsterisk": "boolean",
+      "sections[].promotions[].discount.scope": "string",
+      "sections[].promotions[].discount.title": "string",
+      "sections[].promotions[].ecommerceNav": "object",
+      "sections[].promotions[].ecommerceNav.feature": "string",
+      "sections[].promotions[].ecommerceNav.value": "string",
+      "sections[].promotions[].groups": "array",
+      "sections[].promotions[].id": "string",
+      "sections[].promotions[].image": "object",
+      "sections[].promotions[].image.altText": "string",
+      "sections[].promotions[].image.hasAIContent": "boolean",
+      "sections[].promotions[].image.url": "string",
+      "sections[].promotions[].isActivated": "boolean",
+      "sections[].promotions[].isHappyHour": "boolean",
+      "sections[].promotions[].isProcessing": "boolean",
+      "sections[].promotions[].isSpecial": "boolean",
+      "sections[].promotions[].isTest": "boolean",
+      "sections[].promotions[].navigationURL": "string",
+      "sections[].promotions[].promotionId": "string",
+      "sections[].promotions[].source": "string",
+      "sections[].promotions[].specialPromotion": "object",
+      "sections[].promotions[].specialPromotion.color": "string",
+      "sections[].promotions[].specialPromotion.fontColor": "string",
+      "sections[].promotions[].specialPromotion.tag": "string",
+      "sections[].promotions[].stores": "array",
+      "sections[].promotions[].stores[]": "string",
+      "sections[].promotions[].title": "string",
+      "sections[].promotions[].type": "string",
+      "sections[].promotions[].validity": "object",
+      "sections[].promotions[].validity.end": "string",
+      "sections[].promotions[].validity.start": "string",
+      "sections[].promotions[].zones": "array"
+    },
+    "response_content_types": [
+      "application/json"
+    ]
+  },
+  "POST coupons.lidlplus.com/app/api/v2/promotions/{id}/activation": {
+    "count": 8,
+    "status_counts": {
+      "200": 8
+    },
+    "sources": [
+      "lidl"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "action-location",
+      "app-version",
+      "authorization",
+      "content-length",
+      "content-type",
+      "cookie",
+      "country",
+      "operating-system",
+      "priority",
+      "traceparent",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {
+      "$": "object",
+      "articleSelection": "array"
+    },
+    "response_schema": {
+      "$": "object",
+      "userPromotionId": "string"
+    },
+    "response_content_types": [
+      "application/json"
+    ]
+  },
+  "GET coupons.lidlplus.com/app/api/v4/promotionsdetails/{id}": {
+    "count": 8,
+    "status_counts": {
+      "200": 8
+    },
+    "sources": [
+      "lidl"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "app-version",
+      "authorization",
+      "cookie",
+      "country",
+      "operating-system",
+      "priority",
+      "segment-ids",
+      "traceparent",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {},
+    "response_schema": {
+      "$": "object",
+      "articles": "array",
+      "articlesDiscounted": "array",
+      "articles[]": "object",
+      "articles[].channel": "string",
+      "articles[].description": "string",
+      "articles[].id": "integer",
+      "articles[].units": "string",
+      "availability": "object",
+      "availability.apologizeStatus": "boolean",
+      "brand": "string",
+      "channel": "string",
+      "channels": "array",
+      "channels[]": "string",
+      "characteristics": "object",
+      "characteristics.description": "string",
+      "characteristics.title": "string",
+      "conditions": "object",
+      "conditions.description": "string",
+      "conditions.title": "string",
+      "crossSelling": "string",
+      "description": "string",
+      "discount": "object",
+      "discount.description": "string",
+      "discount.hasAsterisk": "boolean",
+      "discount.scope": "string",
+      "discount.title": "string",
+      "id": "string",
+      "images": "array",
+      "images[]": "object",
+      "images[].altText": "string",
+      "images[].hasAIContent": "boolean",
+      "images[].url": "string",
+      "isActivated": "boolean",
+      "isHappyHour": "boolean",
+      "isProcessing": "boolean",
+      "isRedeemed": "boolean",
+      "isReturnable": "boolean",
+      "isSegmented": "boolean",
+      "isSpecial": "boolean",
+      "promotionId": "string",
+      "specialPromotion": "object",
+      "specialPromotion.color": "string",
+      "specialPromotion.fontColor": "string",
+      "specialPromotion.tag": "string",
+      "stores": "array",
+      "title": "string",
+      "type": "string",
+      "validity": "object",
+      "validity.end": "string",
+      "validity.start": "string",
+      "zones": "array",
+      "articles[].brand": "string"
+    },
+    "response_content_types": [
+      "application/json"
+    ]
+  }
+}

@@ -2,6 +2,8 @@
 
 Start with docs/HANDOFF.md. Use English for code and documentation. Update both en and pl translations with every user-facing change. Keep the integration self-contained under custom_components/basketiq. Preserve third-party attribution and inspect new upstream code before use.
 
+For retailer API development, read the [evidence README](docs/research/retailer-api/2026-12-14/README.md) and consult the relevant files it lists before starting new API research.
+
 Use Python 3.14.2+ and uv. Run from the repository root.
 
 ```sh

@@ -1,0 +1,14 @@
+{
+  "source": "owner-provided 2026-12-14",
+  "reference_only": true,
+  "counts": {
+    "biedronka": 43,
+    "lidl": 750,
+    "kaufland": 251,
+    "rossmann": 165,
+    "dm": 7,
+    "action": 34,
+    "zabka": 221
+  },
+  "total": 1471
+}

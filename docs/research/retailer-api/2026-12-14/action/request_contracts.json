@@ -1,0 +1,526 @@
+{
+  "GetProductsByCodes": {
+    "method": "GET",
+    "path": "/api/gateway",
+    "persistedQuery": {
+      "version": 1,
+      "sha256Hash": "b01f0324ce83ad96e48f47f934ba7eafc3e91815baf41da0be7d10514d074356"
+    },
+    "observations": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-client-app-type": "consumer",
+          "accept": "application/json",
+          "x-client-os": "iOS",
+          "x-client-version": "1.137.0",
+          "apollographql-client-version": "1.137.0",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS",
+          "apollo-require-preflight": "true"
+        },
+        "authorization_present": false,
+        "query_parameter_order": [
+          "extensions",
+          "operationName",
+          "variables"
+        ],
+        "variables_present": true,
+        "variables_schema": {
+          "$": "object",
+          "codes": "array",
+          "codes[]": "string"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ]
+      }
+    ]
+  },
+  "GetCurrentUser": {
+    "method": "GET",
+    "path": "/api/gateway",
+    "persistedQuery": {
+      "version": 1,
+      "sha256Hash": "f5bc7c5009174cd7301e1e2fab8bb88eb0e8870c6def6d08bb7716c89dae6c71"
+    },
+    "observations": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-client-app-type": "consumer",
+          "accept": "application/json",
+          "x-client-os": "iOS",
+          "x-client-version": "1.137.0",
+          "apollographql-client-version": "1.137.0",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS",
+          "apollo-require-preflight": "true"
+        },
+        "authorization_present": false,
+        "query_parameter_order": [
+          "extensions",
+          "operationName"
+        ],
+        "variables_present": false,
+        "variables_schema": {
+          "$": "object"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ]
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-client-app-type": "consumer",
+          "accept": "application/json",
+          "apollographql-client-version": "1.137.0",
+          "x-client-version": "1.137.0",
+          "x-client-os": "iOS",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS",
+          "apollo-require-preflight": "true"
+        },
+        "authorization_present": true,
+        "query_parameter_order": [
+          "extensions",
+          "operationName"
+        ],
+        "variables_present": false,
+        "variables_schema": {
+          "$": "object"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "authorization",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ]
+      }
+    ]
+  },
+  "Login": {
+    "method": "POST",
+    "path": "/api/gateway",
+    "persistedQuery": {
+      "version": 1,
+      "sha256Hash": "fdadbefb3f77b135686494bf30dff1b50448af10b51ef263b35641018ef044c1"
+    },
+    "observations": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-client-app-type": "consumer",
+          "accept": "application/json",
+          "x-client-os": "iOS",
+          "x-client-version": "1.137.0",
+          "apollographql-client-version": "1.137.0",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS"
+        },
+        "authorization_present": false,
+        "query_parameter_order": [],
+        "variables_present": true,
+        "variables_schema": {
+          "$": "object",
+          "input": "object",
+          "input.email": "string",
+          "input.password": "string"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "content-length",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ]
+      }
+    ]
+  },
+  "GetCmsWeekdealsOverviewPage": {
+    "method": "GET",
+    "path": "/api/gateway",
+    "persistedQuery": {
+      "version": 1,
+      "sha256Hash": "e6b3c055de18113245922093799968c662721658d05c96f799a5a26b15c12fc3"
+    },
+    "observations": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-client-app-type": "consumer",
+          "accept": "application/json",
+          "x-client-os": "iOS",
+          "x-client-version": "1.137.0",
+          "apollographql-client-version": "1.137.0",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS",
+          "apollo-require-preflight": "true"
+        },
+        "authorization_present": false,
+        "query_parameter_order": [
+          "extensions",
+          "operationName"
+        ],
+        "variables_present": false,
+        "variables_schema": {
+          "$": "object"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ]
+      }
+    ]
+  },
+  "SearchProducts": {
+    "method": "GET",
+    "path": "/api/gateway",
+    "persistedQuery": {
+      "version": 1,
+      "sha256Hash": "ec1229df59e829d74c4ad033aad0eb538454b04ded5ff6aaf42a5c111cfcf91d"
+    },
+    "observations": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-client-app-type": "consumer",
+          "accept": "application/json",
+          "x-client-os": "iOS",
+          "x-client-version": "1.137.0",
+          "apollographql-client-version": "1.137.0",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS",
+          "apollo-require-preflight": "true"
+        },
+        "authorization_present": false,
+        "query_parameter_order": [
+          "extensions",
+          "operationName",
+          "variables"
+        ],
+        "variables_present": true,
+        "variables_schema": {
+          "$": "object",
+          "input": "object",
+          "input.filters": "object",
+          "input.filters.brand": "array",
+          "input.filters.brandId": "array",
+          "input.filters.categories": "array",
+          "input.filters.isNew": "null",
+          "input.filters.isPromotion": "null",
+          "input.filters.priceRange": "array",
+          "input.filters.promotions": "array",
+          "input.filters.promotions[]": "string",
+          "input.filters.subCategories": "array",
+          "input.filters.subSubCategories": "array",
+          "input.filters.tags": "array",
+          "input.pagination": "object",
+          "input.pagination.limitPerPage": "integer",
+          "input.pagination.page": "integer",
+          "input.searchTerm": "string",
+          "input.sortBy": "string"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ]
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-client-app-type": "consumer",
+          "x-client-os": "iOS",
+          "accept": "application/json",
+          "x-client-version": "1.137.0",
+          "apollographql-client-version": "1.137.0",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS",
+          "apollo-require-preflight": "true"
+        },
+        "authorization_present": false,
+        "query_parameter_order": [
+          "extensions",
+          "operationName",
+          "variables"
+        ],
+        "variables_present": true,
+        "variables_schema": {
+          "$": "object",
+          "input": "object",
+          "input.filters": "object",
+          "input.filters.brand": "array",
+          "input.filters.brandId": "array",
+          "input.filters.categories": "array",
+          "input.filters.isNew": "null",
+          "input.filters.isPromotion": "null",
+          "input.filters.priceRange": "array",
+          "input.filters.promotions": "array",
+          "input.filters.promotions[]": "string",
+          "input.filters.subCategories": "array",
+          "input.filters.subSubCategories": "array",
+          "input.filters.tags": "array",
+          "input.pagination": "object",
+          "input.pagination.limitPerPage": "integer",
+          "input.pagination.page": "integer",
+          "input.productContext": "object",
+          "input.productContext.previewPromotions": "array",
+          "input.productContext.previewPromotions[]": "string",
+          "input.searchTerm": "string",
+          "input.sortBy": "string"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ]
+      }
+    ]
+  },
+  "GetCrmId": {
+    "method": "GET",
+    "path": "/api/gateway",
+    "persistedQuery": {
+      "version": 1,
+      "sha256Hash": "7c922d28e5adf030b98be471c446b7e09a37720de8bf726c82afc09b25a8d582"
+    },
+    "observations": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-client-app-type": "consumer",
+          "accept": "application/json",
+          "x-client-os": "iOS",
+          "x-client-version": "1.137.0",
+          "apollographql-client-version": "1.137.0",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS",
+          "apollo-require-preflight": "true"
+        },
+        "authorization_present": true,
+        "query_parameter_order": [
+          "extensions",
+          "operationName"
+        ],
+        "variables_present": false,
+        "variables_schema": {
+          "$": "object"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "authorization",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ]
+      }
+    ]
+  },
+  "GetReceiptList": {
+    "method": "GET",
+    "path": "/api/gateway",
+    "persistedQuery": {
+      "version": 1,
+      "sha256Hash": "efb535771187ba5f52dc8d69640bd6604c1d8f43e279de492bf6caf8fdf3c50b"
+    },
+    "observations": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-client-app-type": "consumer",
+          "accept": "application/json",
+          "x-client-os": "iOS",
+          "apollographql-client-version": "1.137.0",
+          "x-client-version": "1.137.0",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS",
+          "apollo-require-preflight": "true"
+        },
+        "authorization_present": true,
+        "query_parameter_order": [
+          "extensions",
+          "operationName",
+          "variables"
+        ],
+        "variables_present": true,
+        "variables_schema": {
+          "$": "object",
+          "limit": "integer"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "authorization",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ],
+        "limit": 14,
+        "offset_present": false,
+        "receipt_count": 14,
+        "next_offset_is_null": false
+      },
+      {
+        "status": 200,
+        "headers": {
+          "x-client-app-type": "consumer",
+          "content-type": "application/json",
+          "accept": "application/json",
+          "x-client-os": "iOS",
+          "x-client-version": "1.137.0",
+          "apollographql-client-version": "1.137.0",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS",
+          "apollo-require-preflight": "true"
+        },
+        "authorization_present": true,
+        "query_parameter_order": [
+          "extensions",
+          "operationName",
+          "variables"
+        ],
+        "variables_present": true,
+        "variables_schema": {
+          "$": "object",
+          "limit": "integer",
+          "offset": "string"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "authorization",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ],
+        "limit": 14,
+        "offset_present": true,
+        "receipt_count": 14,
+        "next_offset_is_null": false
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-client-app-type": "consumer",
+          "x-client-os": "iOS",
+          "apollographql-client-version": "1.137.0",
+          "accept": "application/json",
+          "x-client-version": "1.137.0",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS",
+          "apollo-require-preflight": "true"
+        },
+        "authorization_present": true,
+        "query_parameter_order": [
+          "extensions",
+          "operationName",
+          "variables"
+        ],
+        "variables_present": true,
+        "variables_schema": {
+          "$": "object",
+          "limit": "integer",
+          "offset": "string"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "authorization",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ],
+        "limit": 14,
+        "offset_present": true,
+        "receipt_count": 6,
+        "next_offset_is_null": true
+      }
+    ]
+  },
+  "GetReceiptDetails": {
+    "method": "GET",
+    "path": "/api/gateway",
+    "persistedQuery": {
+      "version": 1,
+      "sha256Hash": "52ab71f798d6f34d7e39d035a8bc17b657976657b18fc8055b02dca2128e0010"
+    },
+    "observations": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "x-client-app-type": "consumer",
+          "x-client-os": "iOS",
+          "accept": "application/json",
+          "x-client-version": "1.137.0",
+          "apollographql-client-version": "1.137.0",
+          "api-version": "1",
+          "accept-language": "pl-PL",
+          "x-client-type": "app",
+          "apollographql-client-name": "app-iOS",
+          "apollo-require-preflight": "true"
+        },
+        "authorization_present": true,
+        "query_parameter_order": [
+          "extensions",
+          "operationName",
+          "variables"
+        ],
+        "variables_present": true,
+        "variables_schema": {
+          "$": "object",
+          "receiptId": "string"
+        },
+        "other_header_names": [
+          "accept-encoding",
+          "authorization",
+          "priority",
+          "user-agent",
+          "x-feature-flags"
+        ]
+      }
+    ]
+  }
+}

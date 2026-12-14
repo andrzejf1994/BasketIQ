@@ -1,0 +1,66 @@
+{
+  "source": "Home Assistant log 2026-12-14T19-21-29.198Z",
+  "errors": [
+    {
+      "retailer": "rossmann",
+      "stage": "profile",
+      "category": "authentication_failure",
+      "exception": "RossmannAuthError",
+      "code": "invalid_auth",
+      "http_status": "400",
+      "duration_ms": "103"
+    },
+    {
+      "retailer": "action",
+      "stage": "receipts",
+      "category": "api_failure",
+      "exception": "ValueError",
+      "code": "http_400",
+      "http_status": "400",
+      "duration_ms": "145"
+    },
+    {
+      "retailer": "action",
+      "stage": "weekly",
+      "category": "api_failure",
+      "exception": "ValueError",
+      "code": "http_400",
+      "http_status": "400",
+      "duration_ms": "64"
+    }
+  ],
+  "successful_stage_counts": {
+    "biedronka.database": 13,
+    "biedronka.profile": 1,
+    "biedronka.receipt_details": 6,
+    "biedronka.receipts": 1,
+    "biedronka.loyalty": 1,
+    "biedronka.coupons": 1,
+    "lidl_plus.database": 149,
+    "lidl_plus.profile": 1,
+    "lidl_plus.receipt_details": 142,
+    "lidl_plus.receipts": 1,
+    "lidl_plus.loyalty": 1,
+    "lidl_plus.coupons": 1,
+    "rossmann.database": 182,
+    "rossmann.profile": 1,
+    "rossmann.receipt_details": 164,
+    "dm.database": 12,
+    "dm.profile": 1,
+    "dm.receipt_details": 7,
+    "dm.catalog": 1,
+    "dm.receipts": 1,
+    "rossmann.receipts": 1,
+    "rossmann.loyalty": 1,
+    "rossmann.coupons": 1,
+    "action.database": 3,
+    "action.profile": 1,
+    "kaufland.database": 254,
+    "kaufland.profile": 1,
+    "kaufland.receipt_details": 245,
+    "kaufland.receipts": 1
+  },
+  "shared_session_warning_observed": true,
+  "action_coordinator_reported_success_after_failure": true,
+  "notes": "Stage counts are operations, not unique receipts. No unrelated HA logs included."
+}

@@ -1,0 +1,41 @@
+{
+  "data": {
+    "receipt": {
+      "id": "synthetic-receipt-1",
+      "receiptNumber": "TEST-001",
+      "dateTime": "2026-01-01T12:00:00Z",
+      "store": {
+        "address": "Synthetic store"
+      },
+      "returningPeriod": {
+        "totalDays": 30,
+        "remainingDays": 15,
+        "lastReturnDate": "2026-01-31"
+      },
+      "price": {
+        "currency": "PLN",
+        "total": 12.5,
+        "subTotal": 12.5,
+        "employeeDiscount": 0,
+        "otherDiscounts": 0
+      },
+      "totalQuantity": 2,
+      "products": [
+        {
+          "code": "TEST-PRODUCT",
+          "description": "Synthetic product",
+          "totalPrice": 12.5,
+          "price": {
+            "adjustedSalesPrice": 6.25,
+            "regularSalesPrice": 6.25
+          },
+          "quantity": 2
+        }
+      ],
+      "paymentMethods": [
+        "TEST"
+      ],
+      "warrantyYears": 2
+    }
+  }
+}

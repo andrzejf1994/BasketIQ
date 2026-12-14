@@ -1,0 +1,332 @@
+{
+  "GET signin.dm.pl/dm-pl/oauth-token/cat": {
+    "count": 2,
+    "status_counts": {
+      "200": 2
+    },
+    "sources": [
+      "dm"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "baggage",
+      "cache-control",
+      "priority",
+      "sentry-trace",
+      "user-agent"
+    ],
+    "query_parameter_names": [
+      "client_id"
+    ],
+    "request_schema": {},
+    "response_schema": {
+      "$": "object",
+      "challenge": "string"
+    },
+    "response_content_types": [
+      "application/json"
+    ]
+  },
+  "POST signin.dm.pl/dm-pl/oauth-token/cat": {
+    "count": 2,
+    "status_counts": {
+      "200": 2
+    },
+    "sources": [
+      "dm"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "baggage",
+      "cache-control",
+      "content-length",
+      "content-type",
+      "priority",
+      "sentry-trace",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {
+      "$": "object",
+      "challenge": "string",
+      "challenge_response": "string"
+    },
+    "response_schema": {
+      "$": "object",
+      "cat": "string",
+      "state": "string"
+    },
+    "response_content_types": [
+      "application/json"
+    ]
+  },
+  "POST signin.dm.pl/dm-pl/oauth-token": {
+    "count": 3,
+    "status_counts": {
+      "200": 3
+    },
+    "sources": [
+      "dm"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "baggage",
+      "cache-control",
+      "content-length",
+      "content-type",
+      "cookie",
+      "dpop",
+      "priority",
+      "sentry-trace",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {
+      "$": "object",
+      "client_attestation": "string",
+      "client_id": "string",
+      "grant_type": "string",
+      "scope": "string",
+      "code": "string",
+      "redirect_uri": "string"
+    },
+    "response_schema": {
+      "$": "object",
+      "access_token": "string",
+      "expires_in": "integer",
+      "scope": "string",
+      "token_type": "string",
+      "id_token": "string",
+      "refresh_token": "string"
+    },
+    "response_content_types": [
+      "application/json"
+    ],
+    "observed_grant_types": [
+      "authorization_code",
+      "client_credentials"
+    ],
+    "observed_token_lifetimes": {
+      "expires_in": [
+        150,
+        600
+      ]
+    }
+  },
+  "GET signin.dm.pl/dm-pl/oauth-authorize": {
+    "count": 1,
+    "status_counts": {
+      "200": 1
+    },
+    "sources": [
+      "dm"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "baggage",
+      "cache-control",
+      "dpop",
+      "priority",
+      "sentry-trace",
+      "user-agent"
+    ],
+    "query_parameter_names": [
+      "acr_values",
+      "client_id",
+      "redirect_uri",
+      "response_type",
+      "scope"
+    ],
+    "request_schema": {},
+    "response_schema": {
+      "$": "object",
+      "actions": "array",
+      "actions[]": "object",
+      "actions[].kind": "string",
+      "actions[].model": "object",
+      "actions[].model.href": "string",
+      "actions[].model.method": "string",
+      "actions[].template": "string",
+      "metadata": "object",
+      "metadata.viewName": "string",
+      "type": "string"
+    },
+    "response_content_types": [
+      "application/vnd.auth+json"
+    ]
+  },
+  "POST signin.dm.pl/dm-pl/oauth-authorize": {
+    "count": 1,
+    "status_counts": {
+      "200": 1
+    },
+    "sources": [
+      "dm"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "baggage",
+      "cache-control",
+      "content-length",
+      "content-type",
+      "cookie",
+      "dpop",
+      "priority",
+      "sentry-trace",
+      "session-id",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {
+      "$": "object",
+      "state": "string",
+      "token": "string"
+    },
+    "response_schema": {
+      "$": "object",
+      "links": "array",
+      "links[]": "object",
+      "links[].href": "string",
+      "links[].rel": "string",
+      "metadata": "object",
+      "metadata.viewName": "string",
+      "properties": "object",
+      "properties.code": "string",
+      "properties.iss": "string",
+      "properties.session_state": "string",
+      "type": "string"
+    },
+    "response_content_types": [
+      "application/vnd.auth+json"
+    ]
+  },
+  "GET purchasehistory-prod.services.dmtech.com/v1/purchasehistory": {
+    "count": 1,
+    "status_counts": {
+      "200": 1
+    },
+    "sources": [
+      "dm"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "baggage",
+      "content-type",
+      "priority",
+      "sentry-trace",
+      "user-agent"
+    ],
+    "query_parameter_names": [
+      "size"
+    ],
+    "request_schema": {},
+    "response_schema": {
+      "$": "object",
+      "ebonFailed": "boolean",
+      "hasMoreElements": "boolean",
+      "orderHistoryFailed": "boolean",
+      "purchaseHistoryItems": "array",
+      "purchaseHistoryItems[]": "object",
+      "purchaseHistoryItems[].currency": "string",
+      "purchaseHistoryItems[].dateTimePlaced": "string",
+      "purchaseHistoryItems[].ebonData": "object",
+      "purchaseHistoryItems[].ebonData.followUpOrder": "boolean",
+      "purchaseHistoryItems[].id": "string",
+      "purchaseHistoryItems[].purchaseType": "string",
+      "purchaseHistoryItems[].totalAmount": "number"
+    },
+    "response_content_types": [
+      "application/json"
+    ]
+  },
+  "GET ebon-prod.services.dmtech.com/api/customer/ebons/{id}": {
+    "count": 4,
+    "status_counts": {
+      "200": 4
+    },
+    "sources": [
+      "dm"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "baggage",
+      "content-type",
+      "priority",
+      "sentry-trace",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {},
+    "response_schema": {
+      "$": "object",
+      "address": "object",
+      "address.city": "string",
+      "address.name": "string",
+      "address.street": "string",
+      "address.streetAdditional": "null",
+      "address.zip": "string",
+      "bonItems": "array",
+      "bonItems[]": "object",
+      "bonItems[].dan": "string",
+      "bonItems[].description": "string",
+      "cashRegisterId": "integer",
+      "currency": "string",
+      "date": "string",
+      "discount": "number",
+      "followUpOrder": "boolean",
+      "hasDownloadableReceipt": "boolean",
+      "id": "string",
+      "time": "string",
+      "totalAmount": "number",
+      "totalPaybackPoints": "integer"
+    },
+    "response_content_types": [
+      "application/json"
+    ]
+  },
+  "POST kcb-couponcenter.services.dmtech.com/dm_coupons/{id}/activation": {
+    "count": 2,
+    "status_counts": {
+      "201": 2
+    },
+    "sources": [
+      "dm"
+    ],
+    "request_header_names": [
+      "accept",
+      "accept-encoding",
+      "accept-language",
+      "authorization",
+      "baggage",
+      "content-length",
+      "priority",
+      "sentry-trace",
+      "user-agent"
+    ],
+    "query_parameter_names": [],
+    "request_schema": {},
+    "response_schema": {},
+    "response_content_types": [
+      ""
+    ]
+  }
+}

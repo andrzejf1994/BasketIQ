@@ -1,0 +1,1 @@
+query UserProfileStatus { userProfileStatus { __typename banStatus { __typename isSoftBanned } } }

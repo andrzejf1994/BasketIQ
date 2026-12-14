@@ -1,0 +1,1 @@
+query LoyaltyProgram { loyaltyProgram { __typename points } }

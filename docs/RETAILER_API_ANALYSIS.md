@@ -16,6 +16,8 @@ No documented source provides a universal receipt key or reliable dedicated depo
 
 ## 2026-12-14 Polish Local Lab evidence (supersedes earlier assumptions)
 
+Consult the [evidence directory](research/retailer-api/2026-12-14/) and its [README](research/retailer-api/2026-12-14/README.md) before repeating retailer API research. It includes schemas, GraphQL documents, synthetic fixtures, runtime diagnostics and reference receipt counts.
+
 These are owner observations, separate from offline regression results.
 
 * Rossmann direct login, JWT replacement and restart recovery worked. Offsets 15 and 30 added only three and zero orders. Increasing prefixes reached 165 unique orders. Exact orderDate anchors at positions 14 and 49 returned the next 15. Equal-time boundaries and complete lifetime coverage remain uncertain.

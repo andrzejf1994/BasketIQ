@@ -1,0 +1,42 @@
+{
+  "action": {
+    "parsed_flows": 46,
+    "recovery_attempts": 0,
+    "selected_flows": 19
+  },
+  "biedronka": {
+    "parsed_flows": 96,
+    "recovery_attempts": 0,
+    "selected_flows": 18
+  },
+  "dm": {
+    "parsed_flows": 53,
+    "recovery_attempts": 84,
+    "selected_flows": 16
+  },
+  "lidl": {
+    "parsed_flows": 326,
+    "recovery_attempts": 0,
+    "selected_flows": 40
+  },
+  "rossmann": {
+    "parsed_flows": 198,
+    "recovery_attempts": 0,
+    "selected_flows": 39
+  },
+  "zabka": {
+    "parsed_flows": 215,
+    "recovery_attempts": 0,
+    "selected_flows": 85
+  },
+  "zabka_points": {
+    "parsed_flows": 23,
+    "recovery_attempts": 0,
+    "selected_flows": 4
+  },
+  "zabka_reopen": {
+    "parsed_flows": 34,
+    "recovery_attempts": 0,
+    "selected_flows": 9
+  }
+}
