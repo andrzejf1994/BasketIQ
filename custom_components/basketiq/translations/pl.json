@@ -73,6 +73,20 @@
           "code": "Kod"
         }
       },
+      "portal_connection": {
+        "title": "Połącz historię z portalu Lidl",
+        "menu_options": {
+          "portal_companion": "Połącz przez Browser Companion",
+          "portal_manual": "Wprowadź istniejący nagłówek Cookie Lidl"
+        }
+      },
+      "portal_companion": {
+        "title": "Połącz przez Browser Companion",
+        "description": "Podaj dokładne nazwy ciasteczek wysyłanych do listy paragonów Lidl Polska, oddzielone przecinkami lub spacjami. W następnym kroku zaloguj się na to samo konto Lidl. BasketIQ sprawdzi zgodność konta i rozpocznie import historii.",
+        "data": {
+          "cookie_names": "Nazwy ciasteczek listy paragonów Lidl"
+        }
+      },
       "web_import": {
         "title": "Import z portalu",
         "description": "Użyj bezpiecznego połączenia i nagłówka Cookie z własnej sesji portalu tej sieci. Potwierdź zgodność konta. W Lidl możesz zapisać zweryfikowaną sesję i wznawiać import, dopóki portal ją akceptuje.",
@@ -107,10 +121,12 @@
       "app_check": "Połączenie z Żabką jest niedostępne. Brak niezależnej autoryzacji App Check."
     },
     "error": {
+      "invalid_cookie_names": "Podaj tylko nazwy ciasteczek, bez wartości.",
       "invalid_name": "Wprowadź nazwę konta o długości od 1 do 120 znaków.",
       "cannot_connect": "Błąd połączenia."
     },
     "progress": {
+      "portal_companion_wait": "Otwórz [{companion_url}]({companion_href}) i zaloguj się do Lidl Polska na to samo konto. Browser Companion otworzy listę paragonów, gdy podane ciasteczka będą dostępne.",
       "companion_starting": "Wyszukiwanie Browser Companion i uruchamianie przeglądarki.",
       "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
     }

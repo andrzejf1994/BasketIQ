@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from pathlib import Path
 
 import probatio as vol
@@ -67,6 +68,7 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
     _companion_failure = "companion_session_failed"
     existing = None
     _kaufland_session = None
+    _portal_cookie_names: tuple[str, ...] = ()
     login = None
 
     async def async_step_user(self, user_input=None):
@@ -229,6 +231,9 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
     async def authenticate(self):
         if ADAPTERS[self.data["retailer"]].caps.auth == "password":
             return await self.async_step_credentials()
+        return await self._start_companion()
+
+    async def _start_companion(self):
         if self.hass.data.get(_BROWSER_LOCK):
             return self.async_abort(reason="busy")
         self.hass.data[_BROWSER_LOCK] = self.flow_id
@@ -247,6 +252,11 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                     wait=spec.wait,
                     client_id=DOMAIN,
                     timeout_seconds=DEFAULT_TIMEOUT,
+                    **(
+                        {"navigate_after": spec.navigate_after}
+                        if spec.navigate_after
+                        else {}
+                    ),
                 )
             session_id = response.get("id")
             if not isinstance(session_id, str) or not session_id:
@@ -298,7 +308,7 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_companion(self, user_input=None):
         return await self._browser_progress(
             "companion",
-            "companion_wait",
+            "portal_companion_wait" if self._portal_cookie_names else "companion_wait",
             self._wait_browser,
             "companion_done",
             companion_placeholders(self.hass, self._companion_endpoint.slug),
@@ -339,6 +349,19 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                 self.hass.data.pop(_BROWSER_LOCK)
 
     async def async_companion_start(self):
+        if self._portal_cookie_names:
+            from .retailers.web import LIDL, LIDL_HISTORY_URL
+
+            names = list(self._portal_cookie_names)
+            return CompanionStart(
+                start_url=LIDL,
+                wait={
+                    "event": "navigation",
+                    "url_prefixes": [LIDL_HISTORY_URL],
+                    "cookies": names,
+                },
+                navigate_after={"url": LIDL_HISTORY_URL, "cookies": names},
+            )
         session = async_get_clientsession(self.hass)
         if self.data["retailer"] == "dm":
             self.login = dm.Login(session)
@@ -356,6 +379,8 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def async_companion_finish(self, captured):
+        if self._portal_cookie_names:
+            return await self._finish_portal_companion(captured)
         try:
             code = callback_value(captured, "code")
             state = callback_value(captured, "state")
@@ -503,10 +528,21 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_web_import(self, user_input=None):
+        lidl = self.existing.data["retailer"] == "lidl_plus"
+        if lidl and user_input is None:
+            return await self.async_step_portal_connection()
+        return await self.async_step_portal_manual(user_input)
+
+    async def async_step_portal_connection(self, user_input=None):
+        return self.async_show_menu(
+            step_id="portal_connection",
+            menu_options=["portal_companion", "portal_manual"],
+        )
+
+    async def async_step_portal_manual(self, user_input=None):
         from datetime import date
 
-        from .core.maintenance import maintain
-        from .retailers.web import Portal, backfill
+        from .retailers.web import Portal
 
         lidl = self.existing.data["retailer"] == "lidl_plus"
         if user_input is None:
@@ -541,8 +577,60 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
             )
         except ValueError:
             return self.async_abort(reason="invalid_auth")
+        return self._schedule_portal_import(
+            portal, bool(lidl and user_input.get("remember_session"))
+        )
+
+    async def async_step_portal_companion(self, user_input=None):
+        errors = {}
+        account = getattr(self.existing, "runtime_data", None)
+        if not account or not account.enabled:
+            return self.async_abort(reason="busy")
+        if user_input is not None:
+            names = tuple(
+                dict.fromkeys(re.split(r"[\s,]+", user_input["cookie_names"].strip()))
+            )
+            if 1 <= len(names) <= 16 and all(
+                re.fullmatch(r"[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}", name)
+                for name in names
+            ):
+                self._portal_cookie_names = names
+                return await self._start_companion()
+            errors["cookie_names"] = "invalid_cookie_names"
+        return self.async_show_form(
+            step_id="portal_companion",
+            data_schema=vol.Schema({required("cookie_names"): str}),
+            errors=errors,
+        )
+
+    async def _finish_portal_companion(self, captured):
+        from .retailers.web import LIDL_HISTORY_URL, Portal
+
+        cookies = captured.get("cookies")
+        if captured.get("url") != LIDL_HISTORY_URL or not isinstance(cookies, dict):
+            return self.async_abort(reason="invalid_auth")
+        parts = []
+        for name in self._portal_cookie_names:
+            value = cookies.get(name)
+            if not isinstance(value, str) or not re.fullmatch(
+                r"[\x21\x23-\x2b\x2d-\x3a\x3c-\x5b\x5d-\x7e]{1,4096}", value
+            ):
+                return self.async_abort(reason="invalid_auth")
+            parts.append(f"{name}={value}")
+        portal = Portal(
+            async_get_clientsession(self.hass), "; ".join(parts), "lidl_plus"
+        )
+        return self._schedule_portal_import(portal, True)
+
+    def _schedule_portal_import(self, portal, remember):
+        from .core.maintenance import maintain
+        from .retailers.web import backfill
+
         entry = self.existing
-        remember = lidl and user_input.get("remember_session", False)
+        account = getattr(entry, "runtime_data", None)
+        if not account or account.sync.lock.locked() or not account.enabled:
+            return self.async_abort(reason="busy")
+        sync = account.sync
 
         async def save_session():
             data = dict(entry.data)
@@ -561,8 +649,9 @@ class Flow(config_entries.ConfigFlow, domain=DOMAIN):
                     sync,
                     portal,
                     verify_lidl=remember,
-                    on_verified=save_session if lidl else None,
+                    on_verified=save_session if portal.lidl else None,
                 ),
+                resume_on_cancel=remember,
             ),
             "BasketIQ portal import",
         )

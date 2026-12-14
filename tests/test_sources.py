@@ -10,8 +10,11 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import pytest_asyncio
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.basketiq.core.maintenance import repair
+from custom_components.basketiq import config_flow
+from custom_components.basketiq.core.maintenance import repair, statuses
 from custom_components.basketiq.core.receipt_document import layout
 from custom_components.basketiq.core.reconcile import reconcile
 from custom_components.basketiq.core.sync import Sync
@@ -179,6 +182,95 @@ async def test_lidl_portal_resumes_after_session_expiry(db):
     assert (state["status"], state["count"]) == ("success", 2)
     assert (await db.detail(sync.key, "older"))["total"] == 250
     assert len(await db.receipts(sync.key)) == 2
+
+
+async def test_lidl_existing_entry_companion_starts_portal_history(
+    db, tmp_path, monkeypatch
+):
+    parser = Lidl(SimpleNamespace(country="PL"))
+    sync = await account(db, "lidl_plus", parser)
+    recent = {"id": "known", "date": "2026-01-02", "totalAmount": "4.15"}
+    older = {"id": "older", "date": "2026-01-01", "totalAmount": "2.50"}
+    await db.save(sync.key, sync.name, parser.parse(recent, {}), "mobile")
+    assert (await statuses(sync))["web"]["auth"] == "reauth_required"
+
+    hass = HomeAssistant(str(tmp_path))
+    flow = config_flow.Flow()
+    flow.hass = hass
+    entry = SimpleNamespace(
+        unique_id=sync.key,
+        data={
+            "retailer": "lidl_plus",
+            "country": "PL",
+            "access_token": "existing-mobile",
+        },
+        runtime_data=SimpleNamespace(sync=sync, enabled=True),
+        async_create_background_task=MagicMock(),
+    )
+    monkeypatch.setattr(flow, "_get_reconfigure_entry", lambda: entry)
+    monkeypatch.setattr(config_flow, "async_get_clientsession", lambda hass: object())
+    update = MagicMock()
+    monkeypatch.setattr(
+        hass, "config_entries", SimpleNamespace(async_update_entry=update)
+    )
+    client = SimpleNamespace(
+        create_session=AsyncMock(return_value={"id": "fixture"}),
+        wait_captured=AsyncMock(
+            return_value={
+                "url": web.LIDL_HISTORY_URL,
+                "cookies": {"portal-session": "synthetic", "other": "ignored"},
+            }
+        ),
+        delete_session=AsyncMock(),
+    )
+    endpoint = SimpleNamespace(
+        client=lambda session: client, slug="test_browser_companion"
+    )
+    monkeypatch.setattr(config_flow, "discover", AsyncMock(return_value=endpoint))
+    request = AsyncMock(
+        side_effect=[
+            {"page": 1, "size": 1, "totalCount": 2, "items": [recent]},
+            PermissionError("unauthorized"),
+            {"page": 2, "size": 1, "totalCount": 2, "items": [older]},
+            {},
+        ]
+    )
+    monkeypatch.setattr(web, "request", request)
+
+    menu = await flow.async_step_reconfigure({"web_import": True})
+    assert menu["type"] == FlowResultType.MENU
+    assert "portal_companion" in menu["menu_options"]
+    start = await flow.async_step_portal_companion({"cookie_names": "portal-session"})
+    await start["progress_task"]
+    assert (await flow.async_step_companion_starting())["step_id"] == "companion"
+    progress = await flow.async_step_companion()
+    assert progress["progress_action"] == "portal_companion_wait"
+    await progress["progress_task"]
+    assert (await flow.async_step_companion())["step_id"] == "companion_done"
+    assert (await flow.async_step_companion_done())["reason"] == "web_started"
+    client.delete_session.assert_awaited_once_with("fixture")
+    options = client.create_session.await_args.kwargs
+    assert options["wait"]["url_prefixes"] == [web.LIDL_HISTORY_URL]
+    assert options["navigate_after"]["cookies"] == ["portal-session"]
+
+    update.assert_not_called()
+    await entry.async_create_background_task.call_args.args[1]
+    update.assert_called_once_with(
+        entry, data={**entry.data, "portal_session": "portal-session=synthetic"}
+    )
+    assert (
+        request.await_args_list[0].kwargs["headers"]["Cookie"]
+        == "portal-session=synthetic"
+    )
+    assert len(await db.receipts(sync.key)) == 2
+    assert (await db.detail(sync.key, "older"))["total"] == 250
+    progress = (await statuses(sync, portal_configured=True))["web"]
+    assert (
+        progress["status"],
+        progress["auth"],
+        progress["count"],
+        progress["expected"],
+    ) == ("success", "connected", 2, 2)
 
 
 @pytest.mark.parametrize(

@@ -73,6 +73,20 @@
           "code": "Code"
         }
       },
+      "portal_connection": {
+        "title": "Connect Lidl portal history",
+        "menu_options": {
+          "portal_companion": "Connect with Browser Companion",
+          "portal_manual": "Enter an existing Lidl Cookie header"
+        }
+      },
+      "portal_companion": {
+        "title": "Connect with Browser Companion",
+        "description": "Enter the exact names of the cookies sent to the Lidl Poland receipt list. Separate names with commas or spaces. Sign in to the same Lidl account in the next step. BasketIQ will check the account and start importing history.",
+        "data": {
+          "cookie_names": "Lidl receipt cookie names"
+        }
+      },
       "web_import": {
         "title": "Portal history import",
         "description": "Use a secure connection and the Cookie header from your own signed-in retailer portal. Confirm the same account. Lidl can save a matching session to resume imports while the portal accepts it.",
@@ -107,10 +121,12 @@
       "app_check": "Żabka connection is unavailable. Independent authorization with App Check has not been established."
     },
     "error": {
+      "invalid_cookie_names": "Enter cookie names only, without values.",
       "invalid_name": "Enter an account name of 1–120 characters.",
       "cannot_connect": "Connection failed."
     },
     "progress": {
+      "portal_companion_wait": "Open [{companion_url}]({companion_href}) and sign in to Lidl Poland with the same account. Browser Companion will open the receipt list when the named cookies are available.",
       "companion_starting": "Looking for Browser Companion and starting the browser.",
       "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
     }

@@ -190,7 +190,12 @@ async def query(hass, connection, msg):
                     row["busy"] = account.sync.lock.locked()
                     from .core.maintenance import statuses
 
-                    row["jobs"] = await statuses(account.sync)
+                    row["jobs"] = await statuses(
+                        account.sync,
+                        portal_configured=bool(
+                            account.entry.data.get("portal_session")
+                        ),
+                    )
                     from .core.actions import overview
 
                     row.update(await overview(account.sync))

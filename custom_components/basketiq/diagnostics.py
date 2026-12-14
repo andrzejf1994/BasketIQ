@@ -6,7 +6,9 @@ async def async_get_config_entry_diagnostics(hass, entry):
     from .core.maintenance import statuses
 
     return {
-        "sources": await statuses(account.sync)
+        "sources": await statuses(
+            account.sync, portal_configured=bool(entry.data.get("portal_session"))
+        )
         if account and hasattr(account.sync, "db")
         else {},
         "authorization": {

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.4 pre-release
+
+- Action records an entire page of summaries before reading details. Requests are paced, Retry-After survives restarts, and history resumes from the saved cursor without refetching unchanged details.
+- Polish Lidl accounts can connect portal history through Browser Companion under Reconfigure → Import from web portal. Once verified against the existing account, the portal session is saved and older receipts import automatically.
+- Report portal authorization and receipt counts separately from mobile history. Live historical coverage remains unverified.
+
 ## v0.3.3 pre-release
 
 - Action follows receipt cursors on the first import and keeps catalog failures separate from receipt progress. Catalog and weekly promotions use the captured public request and response shapes.

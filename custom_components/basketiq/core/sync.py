@@ -95,6 +95,12 @@ class Sync:
             if self.report.get("retry_deadline"):
                 self.retry = datetime.fromisoformat(self.report["retry_deadline"])
                 self.retry_reason = self.report.get("retry_reason") or "backoff"
+        if self.name == "action":
+            history = await self.db.job(self.key, "history")
+            if deadline := history.get("retry_deadline"):
+                retry = datetime.fromisoformat(deadline)
+                if self.retry is None or self.retry < retry:
+                    self.retry, self.retry_reason = retry, "rate_limited"
 
     async def sync(self, *, historical=False, automatic=False, activate=None):
         self.check_available()
@@ -105,7 +111,7 @@ class Sync:
             successes = set()
             server_wait = 0
             started = perf_counter()
-            last = {}
+            last: dict = {}
             features = dict(self.report.get("features", {}))
             try:
                 async with self.step("database"):
@@ -281,12 +287,23 @@ class Sync:
                             {
                                 "status": "paused"
                                 if historical and self.cancel_history
+                                else "rate_limited"
+                                if self.name == "action" and historical and server_wait
                                 else "partial_history"
                                 if historical
                                 else result["status"]
                             }
                             if profile is None
                             or ("history" if historical else "receipts") in errors
+                            else {}
+                        ),
+                        **(
+                            {
+                                "retry_deadline": result["retry_deadline"]
+                                if server_wait
+                                else None
+                            }
+                            if self.name == "action" and historical
                             else {}
                         ),
                     )
@@ -556,6 +573,18 @@ class Sync:
             seen.add(page_ids)
             async with self.step("database"):
                 known = await self.db.fingerprints(self.key, keys)
+                if self.name == "action":
+                    from ..retailers import action
+
+                    # Preserve every receipt in the page even if a detail hits 429.
+                    for key, row in zip(keys, batch, strict=True):
+                        if key not in known:
+                            await self.db.save(
+                                self.key,
+                                self.name,
+                                action.parse(row, {}),
+                                uid(clean(row)),
+                            )
             dans: set[str] = set()
             for key, row in zip(keys, batch, strict=True):
                 if force and self.cancel_history:
@@ -568,7 +597,7 @@ class Sync:
                 old = known.get(key)
                 previous_complete = old and old["complete"] and old["total"] is not None
                 if (
-                    not force
+                    (not force or self.name == "action")
                     and previous_complete
                     and old["fingerprint"] == fingerprint
                 ):

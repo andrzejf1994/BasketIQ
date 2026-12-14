@@ -3,16 +3,19 @@
 import asyncio
 import io
 import json
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from time import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
+from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 import pytest
 import pytest_asyncio
 from pypdf import PdfWriter
 
+from custom_components.basketiq.coordinator import Coordinator
 from custom_components.basketiq.core.actions import manual, pending, rewards
 from custom_components.basketiq.core.models import Product, Receipt
 from custom_components.basketiq.core.policy import decision, reason
@@ -311,6 +314,95 @@ async def test_action_sync(db):
     with pytest.raises(ValueError, match="invalid_pagination"):
         await api.page("a")
     sync.emit.assert_not_called()
+
+
+async def test_action_history_resumes_after_retry_after_and_regular_success(db):
+    fixture = Path(
+        "docs/research/retailer-api/2026-12-14/fixtures/action_receipt.synthetic.json"
+    )
+    receipt = json.loads(fixture.read_text())["data"]["receipt"]
+    summaries = [
+        dict(id=str(n), dateTime=receipt["dateTime"], price=receipt["price"])
+        for n in range(34)
+    ]
+    session = MagicMock()
+    details = []
+    offsets = []
+
+    def request(method, url, **kwargs):
+        params = parse_qs(urlsplit(str(url)).query)
+        operation = params["operationName"][0]
+        variables = json.loads(params.get("variables", ["{}"])[0])
+        if operation == "GetReceiptList":
+            index = int(variables.get("offset", 0))
+            offsets.append(index)
+            data = {
+                "receiptList": {
+                    "receipts": summaries[index : index + 14],
+                    "offset": str(index + 14) if index < 28 else None,
+                }
+            }
+        elif operation == "GetReceiptDetails":
+            key = variables["receiptId"]
+            if key == "16" and key not in details:
+                details.append(key)
+                limited = response(b"", status=429)
+                limited.__aenter__.return_value.headers = {"Retry-After": "120"}
+                return limited
+            details.append(key)
+            data = {"receipt": {**receipt, "id": key}}
+        elif operation == "GetProductsByCodes":
+            data = {"products": []}
+        else:
+            data = {"cmsWeekdealsOverviewPage": {"current": {"content": []}}}
+        return response(json.dumps({"data": data}).encode())
+
+    session.request.side_effect = request
+    credentials = {"user_id": "test", "access_token": "fixture"}
+    sync = await account(db, "action", Action(action.Client(session, credentials)))
+    await db.job(sync.key, "current", head="0")
+
+    with patch.object(action.asyncio, "sleep", AsyncMock()) as sleep:
+        result = await sync.sync(historical=True)
+        state = await db.job(sync.key, "history")
+        assert result["errors"]["history"]["stage"] == "receipt_details"
+        assert state["status"] == "rate_limited" and state["cursor"] == "14"
+        deadline = datetime.fromisoformat(state["retry_deadline"])
+        assert 119 <= (deadline - datetime.now(UTC)).total_seconds() <= 120
+        assert len(await db.receipts(sync.key)) == 28
+        assert any(
+            0.5 < call.args[0] <= action.READ_INTERVAL for call in sleep.await_args_list
+        )
+
+        restarted = Sync(
+            db,
+            sync.key,
+            "action",
+            Action(action.Client(session, credentials)),
+            sync.emit,
+        )
+        with pytest.raises(SyncBlocked, match="rate limit"):
+            await restarted.sync()
+        restarted.retry = datetime.now(UTC) - timedelta(seconds=1)
+        assert (await restarted.sync())["status"] == "success"
+        assert (await db.job(sync.key, "history"))["cursor"] == "14"
+
+        coordinator = SimpleNamespace(
+            sync=restarted,
+            key=sync.key,
+            db=db,
+            enabled=True,
+            entry=SimpleNamespace(data={}),
+            _sync_account=AsyncMock(side_effect=restarted.sync),
+            read=AsyncMock(),
+        )
+        await Coordinator._async_update_data(coordinator)
+
+    assert coordinator._sync_account.await_args_list[0].kwargs == {"historical": True}
+    assert offsets == [0, 14, 0, 14, 28, 0]
+    assert details == [str(n) for n in range(17)] + [str(n) for n in range(16, 34)]
+    assert (await db.job(sync.key, "history"))["status"] == "success"
+    assert len(await db.receipts(sync.key)) == 34
 
 
 async def test_zabka_challenge_and_boundaries():

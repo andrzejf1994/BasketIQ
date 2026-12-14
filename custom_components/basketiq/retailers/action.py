@@ -1,7 +1,8 @@
 """Action mobile gateway. Persisted operation revision 2026-12-14."""
 
+import asyncio
 from decimal import Decimal
-from time import time
+from time import monotonic, time
 
 from ..core.models import Product, Receipt, clean, money
 from ..database.store import uid
@@ -18,6 +19,7 @@ QUERIES = {
     "GetCurrentUser": "f5bc7c5009174cd7301e1e2fab8bb88eb0e8870c6def6d08bb7716c89dae6c71",
 }
 PUBLIC = {"GetProductsByCodes", "SearchProducts", "GetCmsWeekdealsOverviewPage"}
+READ_INTERVAL = 1.0
 
 
 def operation(name, variables):
@@ -134,6 +136,7 @@ class Client:
         self.rejected = False
         self.cache: dict[str, dict] = {}
         self.observed: dict[str, float] = {}
+        self.next_read = 0.0
 
     def check(self):
         if self.rejected or self.data.get("expiry", time() + 60) <= time() + 5:
@@ -142,6 +145,12 @@ class Client:
     async def read(self, name, **variables):
         if name == "Login":
             raise ValueError("operation_unavailable")
+        if name not in PUBLIC:
+            self.check()
+        wait = self.next_read - monotonic()
+        if wait > 0:
+            await asyncio.sleep(wait)
+        self.next_read = monotonic() + READ_INTERVAL
         if name in PUBLIC:
             try:
                 return await execute(
@@ -149,7 +158,6 @@ class Client:
                 )
             except LoginRequired:
                 raise ValueError("operation_unavailable") from None
-        self.check()
         try:
             return await execute(
                 self.session,

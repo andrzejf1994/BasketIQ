@@ -59,7 +59,7 @@ async def repair(sync):
     )
 
 
-async def maintain(sync, job, work):
+async def maintain(sync, job, work, *, resume_on_cancel=False):
     if sync.stopped or sync.lock.locked():
         return
     async with sync.lock:
@@ -68,7 +68,9 @@ async def maintain(sync, job, work):
         try:
             await work()
         except asyncio.CancelledError:
-            await sync.db.job(sync.key, job, status="paused")
+            await sync.db.job(
+                sync.key, job, status="pending" if resume_on_cancel else "paused"
+            )
             raise
         except Exception as exc:
             await sync.db.job(
@@ -82,7 +84,7 @@ async def maintain(sync, job, work):
             sync.task = None
 
 
-async def statuses(sync):
+async def statuses(sync, *, portal_configured=False):
     result = {}
     for job in await sync.db.list_rows(s.jobs, sync.key):
         if job["source"] not in ("web", "web_offers", "history", "repair", "current"):
@@ -90,18 +92,36 @@ async def statuses(sync):
         data = json.loads(job["payload"])
         result[job["source"]] = {
             k: data[k]
-            for k in ("status", "auth", "count", "expected", "duplicates")
+            for k in (
+                "status",
+                "auth",
+                "count",
+                "expected",
+                "duplicates",
+                "retry_deadline",
+            )
             if k in data
         }
     for name, value in result.items():
         if value.get("status") == "running" and not sync.lock.locked():
-            value["status"] = "paused"
-            if name == "web":
+            value["status"] = (
+                "pending" if name == "web" and portal_configured else "paused"
+            )
+            if name == "web" and not portal_configured:
                 value["auth"] = "reauth_required"
     if sync.name == "biedronka" or (
         sync.name == "lidl_plus" and sync.client.api.country == "PL"
     ):
-        result.setdefault("web", {"auth": "reauth_required"})
+        result.setdefault(
+            "web", {"auth": "pending" if portal_configured else "reauth_required"}
+        )
+    if (
+        sync.name == "lidl_plus"
+        and "web" in result
+        and not portal_configured
+        and not sync.lock.locked()
+    ):
+        result["web"]["auth"] = "reauth_required"
     if sync.name == "dm":
         result.setdefault("current", {})["auth"] = (
             "reauth_required" if sync.client.api.reauth_required else "connected"

@@ -19,6 +19,8 @@ from .documents import pdf_document, request, segment
 from .transport import RateLimited
 
 LIDL = "https://www.lidl.pl"
+LIDL_TICKETS = "/mre/api/v1/tickets"
+LIDL_HISTORY_URL = LIDL + LIDL_TICKETS + "?country=PL&page=1"
 BIED = "https://moja.biedronka.pl"
 UNAVAILABLE = "Błąd pobrania pliku"
 
@@ -91,9 +93,14 @@ class Portal:
 
     async def page(self, number):
         if self.lidl:
-            data = await self.fetch(
-                "/mre/api/v1/tickets", params={"country": "PL", "page": number}
-            )
+            try:
+                data = await self.fetch(
+                    LIDL_TICKETS, params={"country": "PL", "page": number}
+                )
+            except json.JSONDecodeError as exc:
+                if exc.doc.lstrip().startswith("<"):
+                    raise PermissionError("unauthorized") from None
+                raise
             size, total = int(data["size"]), int(data["totalCount"])
             rows = data["items"]
             if (
@@ -154,7 +161,7 @@ class Portal:
         key = segment(r.external)
         if self.lidl:
             payload = await self.fetch(
-                "/mre/api/v1/tickets/" + key,
+                LIDL_TICKETS + "/" + key,
                 params={"country": "PL", "languageCode": "pl-PL"},
             )
             ticket = payload["ticket"]
@@ -307,6 +314,7 @@ async def backfill(sync, portal, *, verify_lidl=False, on_verified=None):
                 seen=sorted(seen),
                 expected=expected,
                 pages=state.get("pages"),
+                count=len(seen),
             )
         if on_verified is not None:
             await on_verified()

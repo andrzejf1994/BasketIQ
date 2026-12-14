@@ -1,11 +1,12 @@
 import asyncio
 import logging
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import sqlalchemy as sa
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -73,6 +74,9 @@ class Coordinator(DataUpdateCoordinator[dict]):
         self.key = entry.unique_id if sync else None
         self.events = {}
         self.refresh_lock = asyncio.Lock()
+        self._action_retry_cancel = None
+        if sync and sync.name == "action":
+            entry.async_on_unload(self._cancel_action_retry)
         self.data = {}
 
     @property
@@ -293,6 +297,8 @@ class Coordinator(DataUpdateCoordinator[dict]):
             automatic=target is None and self.automatic,
             activate=target,
         )
+        if self.sync.name == "action" and self.sync.retry_reason == "rate_limited":
+            await self._schedule_action_retry()
         if (
             self.entry.data.get("retailer") != "dm"
             and result
@@ -332,10 +338,15 @@ class Coordinator(DataUpdateCoordinator[dict]):
             and not (self.sync.name == "dm" and self.sync.client.api.reauth_required)
         ):
             try:
+                if self.sync.name == "action":
+                    history = await self.db.job(self.key, "history")
+                    if history.get("status") not in ("success", "paused"):
+                        await self._sync_account(historical=True)
+                    if self.entry.data.get("login_required"):
+                        return await self.read()
                 current = await self._sync_account()
                 if (
-                    self.sync.name
-                    in ("biedronka", "action", "kaufland", "rossmann", "lidl_plus")
+                    self.sync.name in ("biedronka", "kaufland", "rossmann", "lidl_plus")
                     and current
                     and current["features"].get("receipts", {}).get("status")
                     == "success"
@@ -344,18 +355,43 @@ class Coordinator(DataUpdateCoordinator[dict]):
                     history = await self.db.job(self.key, "history")
                     if history.get("status") not in ("success", "paused", "limited"):
                         await self._sync_account(historical=True)
-            except SyncBlocked:
+            except SyncBlocked as exc:
+                if self.sync.name == "action" and exc.reason == "rate_limited":
+                    await self._schedule_action_retry()
                 # The last completed synchronization and cached data remain visible.
                 pass
         if self.enabled and self.entry.data.get("portal_session"):
             web = await self.db.job(self.key, "web")
             if web.get("auth") != "reauth_required" and web.get("status") in (
+                None,
+                "pending",
                 "running",
                 "partial_history",
                 "rate_limited",
             ):
                 await self._portal_history()
         return await self.read()
+
+    def _cancel_action_retry(self):
+        if self._action_retry_cancel:
+            self._action_retry_cancel()
+            self._action_retry_cancel = None
+
+    async def _schedule_action_retry(self):
+        retry = self.sync.retry
+        if not retry or (delay := (retry - datetime.now(UTC)).total_seconds()) <= 0:
+            return
+        history = await self.db.job(self.key, "history")
+        if history.get("status") in ("success", "paused"):
+            return
+        self._cancel_action_retry()
+
+        async def resume(_now):
+            self._action_retry_cancel = None
+            if self.enabled and not self.sync.stopped:
+                await self.async_request_refresh()
+
+        self._action_retry_cancel = async_call_later(self.hass, delay, resume)
 
     async def _portal_history(self):
         from .core.maintenance import maintain
@@ -367,7 +403,10 @@ class Coordinator(DataUpdateCoordinator[dict]):
             self.sync.name,
         )
         await maintain(
-            self.sync, "web", lambda: backfill(self.sync, portal, verify_lidl=True)
+            self.sync,
+            "web",
+            lambda: backfill(self.sync, portal, verify_lidl=True),
+            resume_on_cancel=True,
         )
         return await self.db.job(self.key, "web")
 
