@@ -356,18 +356,52 @@ class AccountSteps:
         return self.async_show_progress_done(next_step_id=next_step)
 
     async def async_step_companion_starting(self, user_input=None):
+        next_step = (
+            "dm_capture"
+            if not self._portal_cookie_names and self.data.get("retailer") == "dm"
+            else "companion"
+        )
         return await self._browser_progress(
-            "companion_starting", "companion_starting", self._open_browser, "companion"
+            "companion_starting", "companion_starting", self._open_browser, next_step
+        )
+
+    async def async_step_dm_capture(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            try:
+                async with asyncio.timeout(10):
+                    captured = await self._companion_client.get_session(
+                        self._companion_session_id
+                    )
+            except Exception as exc:
+                self._companion_failure = session_failure(exc)
+                return await self.async_step_companion_failed()
+            status = captured.get("status")
+            if status == "captured":
+                self._companion_captured = captured
+                return await self.async_step_companion_done()
+            if status != "pending":
+                self._companion_failure = (
+                    "companion_timeout"
+                    if status == "expired"
+                    else "companion_session_failed"
+                )
+                return await self.async_step_companion_failed()
+            errors["base"] = "dm_capture_pending"
+        return self.async_show_form(
+            step_id="dm_capture",
+            data_schema=vol.Schema({}),
+            errors=errors,
+            description_placeholders={
+                "companion_href": f"/app/{self._companion_endpoint.slug}",
+                "capture_url": dm.CAPTURE,
+            },
         )
 
     async def async_step_companion(self, user_input=None):
         return await self._browser_progress(
             "companion",
-            "portal_companion_wait"
-            if self._portal_cookie_names
-            else "dm_companion_wait"
-            if self.data["retailer"] == "dm"
-            else "companion_wait",
+            "portal_companion_wait" if self._portal_cookie_names else "companion_wait",
             self._wait_browser,
             "companion_done",
             {

@@ -255,3 +255,62 @@ async def test_direct_login_does_not_discover_companion(
     monkeypatch.setattr(config_flow, "discover", discovery)
     assert (await flow.authenticate())["step_id"] == "credentials"
     discovery.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("flow_class", [config_flow.Flow, config_flow.Options])
+async def test_dm_capture_form_keeps_link_visible_until_capture(
+    tmp_path, monkeypatch, flow_class
+):
+    from custom_components.basketiq.retailers import dm
+
+    hass = HomeAssistant(str(tmp_path))
+    flow = flow_class()
+    flow.hass = hass
+    flow.data = {"retailer": "dm", "user_id": "42"}
+    flow.existing = SimpleNamespace(user_id="42")
+    captured = {
+        "status": "captured",
+        "url": dm.PURCHASES,
+        "cookies": dict.fromkeys(dm.COOKIE_NAMES, "fixture"),
+    }
+    client = SimpleNamespace(
+        create_session=AsyncMock(return_value={"id": "test-session"}),
+        get_session=AsyncMock(side_effect=[{"status": "pending"}, captured]),
+        delete_session=AsyncMock(),
+    )
+    endpoint = SimpleNamespace(slug="repo_browser_companion", client=lambda _: client)
+    monkeypatch.setattr(config_flow, "discover", AsyncMock(return_value=endpoint))
+    monkeypatch.setattr(config_flow, "async_get_clientsession", lambda _: object())
+    exchange = AsyncMock(return_value={"user_id": "42"})
+    monkeypatch.setattr(flow, "_account_exchange", exchange)
+    finish = AsyncMock(return_value={"reason": "reauth_successful"})
+    monkeypatch.setattr(flow, "finish", finish)
+
+    start = await flow.authenticate()
+    await start["progress_task"]
+    assert (await flow.async_step_companion_starting())["step_id"] == "dm_capture"
+    assert client.create_session.await_args.kwargs["wait"] == {
+        "event": "navigation",
+        "url_prefixes": [dm.PURCHASES],
+        "cookies": list(dm.COOKIE_NAMES),
+    }
+    assert "navigate_after" not in client.create_session.await_args.kwargs
+    form = await flow.async_step_dm_capture()
+    assert form["type"] == FlowResultType.FORM
+    assert form["description_placeholders"] == {
+        "companion_href": "/app/repo_browser_companion",
+        "capture_url": dm.CAPTURE,
+    }
+    client.get_session.assert_not_awaited()
+
+    pending = await flow.async_step_dm_capture({})
+    assert pending["errors"] == {"base": "dm_capture_pending"}
+    assert pending["description_placeholders"] == form["description_placeholders"]
+    client.delete_session.assert_not_awaited()
+    exchange.assert_not_awaited()
+
+    assert (await flow.async_step_dm_capture({}))["reason"] == "reauth_successful"
+    exchange.assert_awaited_once_with(dm.renew_sso, dm.capture_session(captured), "42")
+    client.delete_session.assert_awaited_once_with("test-session")
+    assert "basketiq_browser" not in hass.data

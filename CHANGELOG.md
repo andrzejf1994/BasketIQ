@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.7 pre-release
+
+- The dm sign-in form shows the Browser Companion link and capture instructions
+  during setup and reauthentication. It reports pending capture while keeping
+  the browser session open.
+- Browser Companion can capture the dm session when My Purchases loads. The
+  same-tab address fragment remains available as a fallback. Automatic capture
+  still needs a live dm test.
+
 ## v0.3.6 pre-release
 
 - Lidl Plus scans all six verified native Polish receipt windows and deduplicates

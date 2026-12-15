@@ -1,6 +1,10 @@
 {
   "config": {
     "step": {
+      "dm_capture": {
+        "title": "Dokończ logowanie do dm",
+        "description": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Po załadowaniu strony Moje zakupy wróć tutaj i zatwierdź. BasketIQ automatycznie sprawdzi sesję. Jeśli przechwytywanie nadal trwa, dopisz `#basketiq-sso-capture` w tej samej karcie Browser Companion, aby uzyskać adres `{capture_url}`. Naciśnij Enter bez odświeżania, wróć tutaj i zatwierdź ponownie."
+      },
       "database": {
         "title": "Ustawienia gospodarstwa",
         "data": {
@@ -137,6 +141,7 @@
       "app_check": "Żabka musi zatwierdzić klienta Super Account, aplikację Firebase z dostawcą App Check i tożsamość partnera e-paragonów."
     },
     "error": {
+      "dm_capture_pending": "Browser Companion nadal czeka na sesję dm. Jeśli strona Moje zakupy jest już załadowana, użyj fragmentu adresu podanego powyżej.",
       "invalid_cookie_names": "Podaj tylko nazwy ciasteczek, bez wartości.",
       "invalid_name": "Wprowadź nazwę konta o długości od 1 do 120 znaków.",
       "cannot_connect": "Błąd połączenia."
@@ -144,7 +149,6 @@
     "progress": {
       "portal_companion_wait": "Otwórz [{companion_url}]({companion_href}) i zaloguj się do Lidl Polska na to samo konto. Browser Companion otworzy listę paragonów, gdy podane ciasteczka będą dostępne.",
       "companion_starting": "Wyszukiwanie Browser Companion i uruchamianie przeglądarki.",
-      "dm_companion_wait": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Po załadowaniu strony Moje zakupy dopisz `#basketiq-sso-capture` do adresu w tej samej karcie i naciśnij Enter. Pozostaw stronę otwartą bez odświeżania.",
       "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
     }
   },
@@ -386,7 +390,6 @@
         "progress": {
           "portal_companion_wait": "Otwórz [{companion_url}]({companion_href}) i zaloguj się do Lidl Polska na to samo konto. Browser Companion otworzy listę paragonów, gdy podane ciasteczka będą dostępne.",
           "companion_starting": "Wyszukiwanie Browser Companion i uruchamianie przeglądarki.",
-          "dm_companion_wait": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Po załadowaniu strony Moje zakupy dopisz `#basketiq-sso-capture` do adresu w tej samej karcie i naciśnij Enter. Pozostaw stronę otwartą bez odświeżania.",
           "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
         }
       }
@@ -624,6 +627,10 @@
   },
   "options": {
     "step": {
+      "dm_capture": {
+        "title": "Dokończ logowanie do dm",
+        "description": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Po załadowaniu strony Moje zakupy wróć tutaj i zatwierdź. BasketIQ automatycznie sprawdzi sesję. Jeśli przechwytywanie nadal trwa, dopisz `#basketiq-sso-capture` w tej samej karcie Browser Companion, aby uzyskać adres `{capture_url}`. Naciśnij Enter bez odświeżania, wróć tutaj i zatwierdź ponownie."
+      },
       "init": {
         "title": "Ustawienia BasketIQ",
         "data": {
@@ -690,6 +697,7 @@
       }
     },
     "error": {
+      "dm_capture_pending": "Browser Companion nadal czeka na sesję dm. Jeśli strona Moje zakupy jest już załadowana, użyj fragmentu adresu podanego powyżej.",
       "invalid_cookie_names": "Podaj tylko nazwy ciasteczek, bez wartości.",
       "invalid_name": "Wprowadź nazwę konta o długości od 1 do 120 znaków.",
       "cannot_connect": "Błąd połączenia."
@@ -720,7 +728,6 @@
     "progress": {
       "portal_companion_wait": "Otwórz [{companion_url}]({companion_href}) i zaloguj się do Lidl Polska na to samo konto. Browser Companion otworzy listę paragonów, gdy podane ciasteczka będą dostępne.",
       "companion_starting": "Wyszukiwanie Browser Companion i uruchamianie przeglądarki.",
-      "dm_companion_wait": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Po załadowaniu strony Moje zakupy dopisz `#basketiq-sso-capture` do adresu w tej samej karcie i naciśnij Enter. Pozostaw stronę otwartą bez odświeżania.",
       "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
     }
   }

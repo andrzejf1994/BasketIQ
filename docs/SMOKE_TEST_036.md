@@ -1,4 +1,4 @@
-# BasketIQ v0.3.6 owner smoke test
+# BasketIQ v0.3.6 and v0.3.7 owner smoke test
 
 Use an isolated Home Assistant Core 2026.12.2 test instance with a backup or copy
 of the v0.3.5 database. Start with automatic coupon activation disabled. After
@@ -14,7 +14,7 @@ purchases can increase the on-screen totals.
 | Retailer | Reference / minimum | What to check |
 | --- | ---: | --- |
 | Lidl Plus | 750 / 713 | Run native history and open old summary-only receipts. Check weighted lines, a repeated real product, the item discount, both signs of packaging balance and a return. Re-run history and repair and compare IDs, mappings and event counts. |
-| dm | 7 / 7 | Use login or reauthentication, wait for My Purchases to load in Companion, then append `#basketiq-sso-capture` to the URL in the same tab. Refresh after three minutes and again after restarting HA. Check that the same receipt IDs load without a new prompt. |
+| dm | 7 / 7 | In v0.3.7, sign in, wait for My Purchases to load in Companion, then return to BasketIQ and submit. For v0.3.6 or if capture is still pending, append `#basketiq-sso-capture` to the URL in the same Companion tab and submit again. Refresh after three minutes and again after restarting HA. Check that the same receipt IDs load without a new prompt. |
 | Action | 34 / 33 | Run history, check 34 unique IDs across the three observed pages and open a receipt detail. Check catalog search and weekly offers. During a transient outage, verify cached totals and the failed stage/status. Once recovered, verify resume. Genuine auth denial should start reauthentication. |
 | Biedronka | 43 / 41 | Refresh recent and archived history. Open a receipt and check its saved document, loyalty status and coupon listing. |
 | Kaufland | 251 / 239 | Refresh history, open an older receipt and verify item totals and account isolation. |
@@ -31,8 +31,8 @@ points-based or uncertain offer untouched.
   have summary data. If a repair would remove a separately mapped or excluded
   item, it preserves that receipt and reports a source conflict.
 - Browser Companion returns cookie values without expiry metadata. The dm SSO
-  proof resumed after roughly one hour. Longer sessions and transfer to the
-  owner's HA environment still need testing.
+  proof resumed after roughly one hour. Automatic capture on the My Purchases
+  page and longer SSO sessions still need testing on the owner's HA environment.
 - Action has no verified refresh mechanism. The original sanitized HA log lacks
   the gateway error envelope, so the upstream cause of those responses remains
   unconfirmed. The revised diagnostics capture the status and a safe category

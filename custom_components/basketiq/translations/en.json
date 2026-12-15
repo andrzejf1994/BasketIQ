@@ -1,6 +1,10 @@
 {
   "config": {
     "step": {
+      "dm_capture": {
+        "title": "Finish signing in to dm",
+        "description": "Open [Browser Companion]({companion_href}) and sign in to dm. Once My Purchases loads, return here and submit. BasketIQ checks for the session automatically. If capture is still pending, append `#basketiq-sso-capture` in the same Browser Companion tab so the address reads `{capture_url}`. Press Enter without reloading, then return here and submit again."
+      },
       "database": {
         "title": "Household settings",
         "data": {
@@ -137,6 +141,7 @@
       "app_check": "Żabka must authorize a Super Account client, a Firebase app with an approved App Check provider and a receipt partner identity."
     },
     "error": {
+      "dm_capture_pending": "Browser Companion is still waiting for the dm session. Try the address fragment shown above if My Purchases has already loaded.",
       "invalid_cookie_names": "Enter cookie names only, without values.",
       "invalid_name": "Enter an account name of 1–120 characters.",
       "cannot_connect": "Connection failed."
@@ -144,7 +149,6 @@
     "progress": {
       "portal_companion_wait": "Open [{companion_url}]({companion_href}) and sign in to Lidl Poland with the same account. Browser Companion will open the receipt list when the named cookies are available.",
       "companion_starting": "Looking for Browser Companion and starting the browser.",
-      "dm_companion_wait": "Open [Browser Companion]({companion_href}) and sign in to dm. Once My Purchases loads, append `#basketiq-sso-capture` to the address in the same tab and press Enter. Keep the page open without reloading.",
       "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
     }
   },
@@ -386,7 +390,6 @@
         "progress": {
           "portal_companion_wait": "Open [{companion_url}]({companion_href}) and sign in to Lidl Poland with the same account. Browser Companion will open the receipt list when the named cookies are available.",
           "companion_starting": "Looking for Browser Companion and starting the browser.",
-          "dm_companion_wait": "Open [Browser Companion]({companion_href}) and sign in to dm. Once My Purchases loads, append `#basketiq-sso-capture` to the address in the same tab and press Enter. Keep the page open without reloading.",
           "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
         }
       }
@@ -624,6 +627,10 @@
   },
   "options": {
     "step": {
+      "dm_capture": {
+        "title": "Finish signing in to dm",
+        "description": "Open [Browser Companion]({companion_href}) and sign in to dm. Once My Purchases loads, return here and submit. BasketIQ checks for the session automatically. If capture is still pending, append `#basketiq-sso-capture` in the same Browser Companion tab so the address reads `{capture_url}`. Press Enter without reloading, then return here and submit again."
+      },
       "init": {
         "title": "BasketIQ settings",
         "data": {
@@ -690,6 +697,7 @@
       }
     },
     "error": {
+      "dm_capture_pending": "Browser Companion is still waiting for the dm session. Try the address fragment shown above if My Purchases has already loaded.",
       "invalid_cookie_names": "Enter cookie names only, without values.",
       "invalid_name": "Enter an account name of 1–120 characters.",
       "cannot_connect": "Connection failed."
@@ -720,7 +728,6 @@
     "progress": {
       "portal_companion_wait": "Open [{companion_url}]({companion_href}) and sign in to Lidl Poland with the same account. Browser Companion will open the receipt list when the named cookies are available.",
       "companion_starting": "Looking for Browser Companion and starting the browser.",
-      "dm_companion_wait": "Open [Browser Companion]({companion_href}) and sign in to dm. Once My Purchases loads, append `#basketiq-sso-capture` to the address in the same tab and press Enter. Keep the page open without reloading.",
       "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
     }
   }

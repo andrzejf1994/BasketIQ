@@ -150,7 +150,8 @@ def capture():
     }
 
 
-async def test_dm_verified_flow_session_rotation_and_restart(monkeypatch):
+@pytest.mark.parametrize("purchase_url", [dm.PURCHASES, dm.CAPTURE])
+async def test_dm_verified_flow_session_rotation_and_restart(monkeypatch, purchase_url):
     requests = []
     state = None
 
@@ -191,7 +192,9 @@ async def test_dm_verified_flow_session_rotation_and_restart(monkeypatch):
     claims = base64.urlsafe_b64encode(b'{"customerId":"fixture"}').decode()
     token = AsyncMock(return_value={"access_token": f"x.{claims}.x", "expires_in": 150})
     monkeypatch.setattr(dm, "request", token)
-    first = await dm.renew_sso(None, dm.capture_session(capture()))
+    first = await dm.renew_sso(
+        None, dm.capture_session({**capture(), "url": purchase_url})
+    )
     assert first["user_id"] == "fixture"
     assert first["sso_cookies"]["ssm"]["value"] == "rotated"
     assert first["sso_cookies"]["ssm"]["expiry"] > time()
@@ -206,7 +209,11 @@ async def test_dm_verified_flow_session_rotation_and_restart(monkeypatch):
 
 
 async def test_dm_capture_and_silent_reauth_errors():
-    for url in (dm.PURCHASES, dm.CAPTURE + "-fake"):
+    for url in (
+        dm.PURCHASES + "/other",
+        dm.CAPTURE + "-fake",
+        "https://evil.invalid/purchases",
+    ):
         with pytest.raises(dm.Expired, match="invalid_auth"):
             dm.capture_session({**capture(), "url": url})
     with pytest.raises(dm.Expired, match="invalid_auth"):
