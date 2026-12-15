@@ -6,7 +6,7 @@ from time import monotonic, time
 
 from ..core.models import Product, Receipt, clean, money
 from ..database.store import uid
-from .graphql import ACTION, LoginRequired, execute
+from .graphql import ACTION, ActionResponseError, LoginRequired, execute
 from .lidl_plus.auth import jwt_payload
 
 QUERIES = {
@@ -133,7 +133,7 @@ class Client:
     def __init__(self, session, data):
         self.session = session
         self.data = data
-        self.rejected = False
+        self.rejected = bool(data.get("login_required"))
         self.cache: dict[str, dict] = {}
         self.observed: dict[str, float] = {}
         self.next_read = 0.0
@@ -156,8 +156,10 @@ class Client:
                 return await execute(
                     self.session, ACTION, operation(name, variables), read=True
                 )
-            except LoginRequired:
-                raise ValueError("operation_unavailable") from None
+            except LoginRequired as exc:
+                failure = ActionResponseError("operation_unavailable")
+                failure.status = getattr(exc, "status", None)
+                raise failure from None
         try:
             return await execute(
                 self.session,
@@ -196,7 +198,12 @@ class Client:
 
     async def detail(self, row):
         detail = (await self.read("GetReceiptDetails", receiptId=row["id"]))["receipt"]
-        return parse(row, detail or {})
+        if not isinstance(detail, dict) or not isinstance(detail.get("products"), list):
+            raise ValueError("invalid_response")
+        receipt = parse(row, detail)
+        if receipt.conflict:
+            raise ValueError("source_conflict")
+        return receipt
 
     async def enrich(self, codes):
         pending = sorted(

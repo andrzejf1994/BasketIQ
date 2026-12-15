@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from ..database import schema as s
 from ..database.offers import Offers
 from ..database.store import Store, dump, put, stamp, uid
-from ..retailers.adapters import Adapter
+from ..retailers.adapters import LIDL_HISTORY_REVISION, Adapter
 from ..retailers.graphql import InvalidCursor
 from ..retailers.transport import RateLimited
 from .models import clean
@@ -193,10 +193,23 @@ class Sync:
                                     success=features["receipts"]["last_success"],
                                     cursor=0,
                                 )
-                        if action_codes and self._can_continue(errors):
-                            await run_feature(
-                                "catalog", lambda: self.catalog(action_codes)
-                            )
+                        if self.name == "action":
+                            pending = await self.db.job(self.key, "action_catalog")
+                            action_codes.update(pending.get("codes", []))
+                            if action_codes:
+                                await self.db.job(
+                                    self.key,
+                                    "action_catalog",
+                                    codes=sorted(action_codes),
+                                )
+                                if self._can_continue(errors):
+                                    await run_feature(
+                                        "catalog", lambda: self.catalog(action_codes)
+                                    )
+                                    if "catalog" in successes:
+                                        await self.db.job(
+                                            self.key, "action_catalog", codes=[]
+                                        )
                     if (
                         self.name == "action"
                         and not historical
@@ -280,6 +293,15 @@ class Sync:
                         if self._problem(errors) == "auth"
                         else ("connected" if profile is not None else "pending")
                     )
+                    if (
+                        self.name == "action"
+                        and auth == "connected"
+                        and ("history" if historical else "receipts") in errors
+                        and not features.get(
+                            "history" if historical else "receipts", {}
+                        ).get("last_success")
+                    ):
+                        auth = "pending"
                     await self.db.job(
                         self.key,
                         job_name,
@@ -296,6 +318,9 @@ class Sync:
                             }
                             if profile is None
                             or ("history" if historical else "receipts") in errors
+                            or self.name == "action"
+                            and not historical
+                            and errors
                             else {}
                         ),
                         **(
@@ -546,6 +571,17 @@ class Sync:
         duplicates = saved_duplicates = 0
         job = "history" if force else "current"
         saved = await self.db.job(self.key, job)
+        native_lidl = force and self.name == "lidl_plus"
+        if native_lidl and saved.get("revision") != LIDL_HISTORY_REVISION:
+            cursor = 0
+            saved = await self.db.job(
+                self.key,
+                job,
+                revision=LIDL_HISTORY_REVISION,
+                cursor=None,
+                count=0,
+                duplicates=0,
+            )
         head = None
         count = saved.get("count", 0) if cursor else 0
         if cursor:
@@ -591,7 +627,11 @@ class Sync:
                 raise ValueError("invalid_pagination")
             seen.add(page_ids)
             async with self.step("database"):
-                known = await self.db.fingerprints(self.key, keys)
+                known = await self.db.fingerprints(
+                    self.key,
+                    keys,
+                    **({"with_parser": True} if self.name == "lidl_plus" else {}),
+                )
                 if self.name == "action":
                     from ..retailers import action
 
@@ -616,9 +656,10 @@ class Sync:
                 old = known.get(key)
                 previous_complete = old and old["complete"] and old["total"] is not None
                 if (
-                    (not force or self.name == "action")
+                    (not force or self.name in ("action", "lidl_plus"))
                     and previous_complete
                     and old["fingerprint"] == fingerprint
+                    and (not native_lidl or old["parser"] >= self.client.parser_version)
                 ):
                     continue
                 async with self.step("receipt_details"), asyncio.timeout(60):
@@ -644,15 +685,17 @@ class Sync:
                                     self.key, self.name, receipt, fingerprint
                                 )
                             raise
-                    elif self.name in ("action", "zabka"):
-                        from ..retailers import action, zabka
+                    elif self.name == "action":
+                        # Summary is already committed. Keep the checkpoint at
+                        # this page until all required detail reads succeed.
+                        receipt = await self.client.detail(row)
+                    elif self.name == "zabka":
+                        from ..retailers import zabka
 
                         try:
                             receipt = await self.client.detail(row)
                         except Exception as exc:
-                            receipt = (
-                                action if self.name == "action" else zabka
-                            ).parse(row, {})
+                            receipt = zabka.parse(row, {})
                             if detail_failure is None:
                                 detail_failure = describe_error(
                                     exc, "receipt_details", 0
@@ -689,11 +732,35 @@ class Sync:
                 ) or receipt.total is None
                 # Summary-only upstream records are valid checkpoints. Per-source
                 # parser=0 keeps them individually retryable without blocking older pages.
+                if detail_missing and self.name == "action":
+                    async with self.step("receipt_details"):
+                        raise ValueError("incomplete_receipt")
                 incomplete |= detail_missing and self.name not in ("action", "zabka")
                 if detail_missing and previous_complete:
                     continue
                 async with self.step("database"):
-                    new = await self.db.save(self.key, self.name, receipt, fingerprint)
+                    if (
+                        native_lidl
+                        and previous_complete
+                        and receipt.items
+                        and old["parser"] < self.client.parser_version
+                        and receipt.total == old["total"]
+                    ):
+                        from ..retailers.web import original
+                        from .maintenance import reconciles
+
+                        raw = await original(self.db, self.key, key)
+                        if not raw.get("detail") and reconciles(receipt):
+                            receipt.source = "repair"
+                    try:
+                        new = await self.db.save(
+                            self.key, self.name, receipt, fingerprint
+                        )
+                    except ValueError as exc:
+                        if receipt.source != "repair" or str(exc) != "source_conflict":
+                            raise
+                        await self.db.job(self.key, "repair", status="source_conflict")
+                        continue
                     if self.name in ("dm", "action") and not receipt.conflict:
                         dans.update(p.external for p in receipt.items if p.external)
                 if force:

@@ -8,6 +8,24 @@ import sqlalchemy as sa
 from ..database import schema as s
 from ..database.store import rows
 from ..retailers.lidl_plus.models import PARSER_VERSION
+from .reconcile import reconcile
+
+
+def reconciles(receipt):
+    return (
+        reconcile(
+            {
+                "items": [vars(item) for item in receipt.items],
+                "adjustments": [
+                    {"kind": kind, "amount": amount}
+                    for kind, _, amount in receipt.adjustments
+                ],
+                "complete": bool(receipt.items),
+                "total": receipt.total,
+            }
+        )["status"]
+        == "reconciled"
+    )
 
 
 async def repair(sync):
@@ -15,7 +33,12 @@ async def repair(sync):
         raise ValueError("invalid_response")
     db, key = sync.db, sync.key
     job = await db.job(key, "repair")
+    if job.get("revision") != PARSER_VERSION:
+        job = await db.job(
+            key, "repair", revision=PARSER_VERSION, cursor=None, count=0, conflicts=0
+        )
     cursor = job.get("cursor") or ""
+    conflicts = job.get("conflicts", 0) if cursor else 0
     count = job.get("count", 0) if cursor else 0
     await db.job(key, "repair", status="running", count=count)
     while not sync.cancel_history:
@@ -43,20 +66,43 @@ async def repair(sync):
             if r.external != row["external"]:
                 raise ValueError("source_conflict")
             if r.items:
-                r.source = "repair"
-                r.total = row["total"]
+                if row["total"] is not None:
+                    r.total = row["total"]
                 r.purchased = row["purchased"]
                 r.currency = row["currency"]
-                await db.save(key, sync.name, r, row["fingerprint"])
-                count += 1
-        await db.job(key, "repair", cursor=cursor, count=count)
+                if reconciles(r):
+                    r.source = "repair"
+                try:
+                    await db.save(key, sync.name, r, row["fingerprint"])
+                except ValueError as exc:
+                    if str(exc) != "source_conflict":
+                        raise
+                    # A duplicate may have its own manual mapping or exclusion.
+                    # Keep this receipt intact and continue repairing others.
+                    conflicts += 1
+                else:
+                    count += 1
+        await db.job(key, "repair", cursor=cursor, count=count, conflicts=conflicts)
         await asyncio.sleep(0.01)
     await db.job(
         key,
         "repair",
-        status="paused" if sync.cancel_history else "success",
+        status="paused"
+        if sync.cancel_history
+        else "source_conflict"
+        if conflicts
+        else "success",
         cursor=cursor if sync.cancel_history else None,
     )
+
+
+async def ensure_lidl_repaired(sync):
+    job = await sync.db.job(sync.key, "repair")
+    if job.get("revision") != PARSER_VERSION or job.get("status") in (
+        "pending",
+        "running",
+    ):
+        await maintain(sync, "repair", lambda: repair(sync), resume_on_cancel=True)
 
 
 async def maintain(sync, job, work, *, resume_on_cancel=False):
@@ -109,19 +155,10 @@ async def statuses(sync, *, portal_configured=False):
             )
             if name == "web" and not portal_configured:
                 value["auth"] = "reauth_required"
-    if sync.name == "biedronka" or (
-        sync.name == "lidl_plus" and sync.client.api.country == "PL"
-    ):
+    if sync.name == "biedronka":
         result.setdefault(
             "web", {"auth": "pending" if portal_configured else "reauth_required"}
         )
-    if (
-        sync.name == "lidl_plus"
-        and "web" in result
-        and not portal_configured
-        and not sync.lock.locked()
-    ):
-        result["web"]["auth"] = "reauth_required"
     if sync.name == "dm":
         result.setdefault("current", {})["auth"] = (
             "reauth_required" if sync.client.api.reauth_required else "connected"

@@ -336,7 +336,11 @@ class Rossmann(Adapter):
         await self.api.activate_coupon(int(offer.external))
 
 
+LIDL_HISTORY_REVISION = 1
+
+
 class Lidl(Adapter):
+    parser_version = lm.PARSER_VERSION
     caps = Capabilities("companion", "year", True, True, card=True)
 
     def __init__(self, api):
@@ -353,7 +357,8 @@ class Lidl(Adapter):
         rows = await self.api.tickets(cursor)
         if cursor == 0:
             self.store_id = lm.store_id_from_payloads(rows)
-        return rows, 1 if self.historical and cursor == 0 else None
+        last_window = 5 if self.api.country == "PL" else 1
+        return rows, cursor + 1 if self.historical and cursor < last_window else None
 
     async def detail(self, row):
         try:
@@ -367,36 +372,65 @@ class Lidl(Adapter):
     def parse(self, row, data):
         ticket = data.get("ticket") or data
         lines = lm.slim_ticket_lines(ticket)
+        printed_discount, packaging = lm.printed_adjustments(data)
         discount = money(ticket.get("totalDiscount"))
-        if discount is None:
-            discount = lm.printed_discount(data)
-        if (
-            discount is None
-            and lines
-            and all(p.get("totalDiscount") is not None for p in lines)
-        ):
-            discount = sum(money(p["totalDiscount"]) for p in lines)
-        # Native totals can be post-discount. Use a single monetary representation.
-        use_net = (
-            bool(lines)
-            and any(p.get("originalAmount") is None for p in lines)
-            and all(p.get("totalAmount") is not None for p in lines)
-        )
-        currency = ticket.get("currency")
+        discount = abs(discount) if discount is not None else printed_discount
+        currency = ticket.get("currency") or row.get("currency")
         if isinstance(currency, dict):
             currency = currency.get("code")
-        items = [
-            Product(
-                p.get("name"),
-                string(p.get("quantity")),
-                "kg" if p.get("isWeight") is True else None,
-                money(p.get("currentUnitPrice")),
-                money(p.get("originalAmount")),
-                net=money(p.get("totalAmount")) if use_net else None,
-                external=string(p.get("codeInput")),
+        items = []
+        applied = 0
+        has_item_discount = False
+        for line in lines:
+            gross = money(line.get("originalAmount"))
+            net = money(line.get("totalAmount"))
+            reduction = lm.line_discount(line)
+            if reduction is not None or (
+                gross is not None and net is not None and gross > net >= 0
+            ):
+                has_item_discount = True
+                if net is None and gross is not None and 0 <= reduction <= gross:
+                    net = gross - reduction
+                applied += (
+                    gross - net
+                    if gross is not None and net is not None and gross >= net >= 0
+                    else 0
+                )
+            elif gross is not None:
+                net = None
+            quantity = string(line.get("quantity"))
+            items.append(
+                Product(
+                    line.get("name"),
+                    quantity,
+                    "kg" if lm._as_bool(line.get("isWeight")) else None,
+                    money(line.get("currentUnitPrice")),
+                    gross,
+                    net=net,
+                    external=string(line.get("codeInput")),
+                    refund=any(
+                        amount is not None and amount < 0 for amount in (gross, net)
+                    )
+                    or bool(quantity and quantity.startswith("-")),
+                )
             )
-            for p in lines
-        ]
+        if discount is None and has_item_discount:
+            discount = applied
+        adjustments = []
+        if (
+            discount is not None
+            and discount > applied
+            and all(p.total is not None for p in items)
+        ):
+            adjustments.append(("discount", None, discount - applied))
+        if packaging is not None:
+            adjustments.append(("packaging_balance", None, packaging))
+        total = money(row.get("totalAmount"))
+        if total is None:
+            total = money(row.get("total_price"))
+        detail_total = money(ticket.get("totalAmount"))
+        if total is None:
+            total = detail_total if lines or detail_total != 0 else None
         date = next(
             (
                 row[k]
@@ -409,7 +443,7 @@ class Lidl(Adapter):
             self.key(row),
             date,
             currency or self.country.currency,
-            money(row.get("totalAmount", row.get("total_price"))),
+            total,
             items,
             dict(summary=row, **({"detail": data} if data else {})),
             store=(row.get("vendor") or {}).get("name")
@@ -417,9 +451,7 @@ class Lidl(Adapter):
             else None,
             parser=lm.PARSER_VERSION,
             savings=discount,
-            adjustments=[("discount", None, discount)]
-            if discount is not None and not use_net
-            else [],
+            adjustments=adjustments,
         )
 
     async def offers(self):

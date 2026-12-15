@@ -31,7 +31,7 @@ async def async_get_config_entry_diagnostics(hass, entry):
         if account and hasattr(account.sync, "db")
         else {},
         "authorization": {
-            "dm": "on_demand_attestation_unavailable",
+            "dm": "web_sso" if entry.data.get("sso_cookies") else "web_login",
             "action": "login_only_refresh_unverified",
             "zabka": authorization,
             "rossmann": "primary_jwt_only",

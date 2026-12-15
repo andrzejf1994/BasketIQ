@@ -144,6 +144,7 @@
     "progress": {
       "portal_companion_wait": "Open [{companion_url}]({companion_href}) and sign in to Lidl Poland with the same account. Browser Companion will open the receipt list when the named cookies are available.",
       "companion_starting": "Looking for Browser Companion and starting the browser.",
+      "dm_companion_wait": "Open [Browser Companion]({companion_href}) and sign in to dm. Once My Purchases loads, append `#basketiq-sso-capture` to the address in the same tab and press Enter. Keep the page open without reloading.",
       "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
     }
   },
@@ -385,6 +386,7 @@
         "progress": {
           "portal_companion_wait": "Open [{companion_url}]({companion_href}) and sign in to Lidl Poland with the same account. Browser Companion will open the receipt list when the named cookies are available.",
           "companion_starting": "Looking for Browser Companion and starting the browser.",
+          "dm_companion_wait": "Open [Browser Companion]({companion_href}) and sign in to dm. Once My Purchases loads, append `#basketiq-sso-capture` to the address in the same tab and press Enter. Keep the page open without reloading.",
           "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
         }
       }
@@ -718,6 +720,7 @@
     "progress": {
       "portal_companion_wait": "Open [{companion_url}]({companion_href}) and sign in to Lidl Poland with the same account. Browser Companion will open the receipt list when the named cookies are available.",
       "companion_starting": "Looking for Browser Companion and starting the browser.",
+      "dm_companion_wait": "Open [Browser Companion]({companion_href}) and sign in to dm. Once My Purchases loads, append `#basketiq-sso-capture` to the address in the same tab and press Enter. Keep the page open without reloading.",
       "companion_wait": "Open [{companion_url}]({companion_href}) and complete login, CAPTCHA and MFA."
     }
   }

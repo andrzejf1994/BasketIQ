@@ -639,21 +639,31 @@ class Store:
         async with self.transaction() as conn:
             return await rows(conn, query)
 
-    async def fingerprints(self, account, keys):
+    async def fingerprints(self, account, keys, *, with_parser=False):
         if not keys:
             return {}
         receipt = s.receipts.c
+        columns = [
+            receipt.external,
+            receipt.complete,
+            receipt.fingerprint,
+            receipt.total,
+        ]
+        if with_parser:
+            columns.append(
+                sa.select(sa.func.coalesce(sa.func.max(s.sources.c.parser), 0))
+                .where(s.sources.c.receipt == receipt.id)
+                .scalar_subquery()
+                .label("parser")
+            )
         async with self.transaction() as conn:
             return {
                 row["external"]: row
                 for row in await rows(
                     conn,
-                    sa.select(
-                        receipt.external,
-                        receipt.complete,
-                        receipt.fingerprint,
-                        receipt.total,
-                    ).where(receipt.account == account, receipt.external.in_(keys)),
+                    sa.select(*columns).where(
+                        receipt.account == account, receipt.external.in_(keys)
+                    ),
                 )
             }
 

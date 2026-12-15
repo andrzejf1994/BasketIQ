@@ -212,12 +212,12 @@ def _find_html_printed_receipt(
     return None
 
 
-_MONEY_TEXT = re.compile("^\\d+(?:[.,]\\d+)?$")
+_MONEY_TEXT = re.compile("^[-+]?\\d+(?:[.,]\\d+)?$")
 _TAX_LETTER = re.compile("^[A-Z]\\d{0,2}$")
 _OPEN_TAG = re.compile("<([a-zA-Z][\\w:-]*)(\\s[^<>]*?)?/?>", re.DOTALL)
 _SPAN_ATTR = re.compile("([\\w-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'<>/]+))")
 _PRE_LINE = re.compile(
-    "^(?P<name>.+?)\\s{2,}(?P<amount>\\d+[.,]\\d{2})(?:\\s+(?P<tax>[A-Z]\\d{0,2}))?\\s*$"
+    "^(?P<name>.+?)\\s{2,}(?P<amount>[-+]?\\d+[.,]\\d{2})(?:\\s+(?P<tax>[A-Z]\\d{0,2}))?\\s*$"
 )
 _SKIP_PRE_NAME = re.compile(
     "^(suma|razem|gotówka|gotowka|karta|reszta|ptu|sprzedaż|sprzedaz|nip|paragon|lidl|operator|kasa|nr\\b|total|summe|cash|card|zwrot|rabat|dziękujemy|dziekujemy)",
@@ -234,20 +234,33 @@ class _ArticleSpanParser(HTMLParser):
         self.order: list[str] = []
         self._anon = 0
         self._current: str | None = None
-        self._span_is_article: list[bool] = []
+        self._parents: list[tuple[str | None, bool]] = []
+        self._summary = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        del tag
+        if tag in {"br", "img", "hr", "meta", "link", "input", "wbr"}:
+            return
         parsed = {key.lower(): value or "" for key, value in attrs}
         classes = parsed.get("class", "").lower().split()
         html_id = parsed.get("id", "")
+        summary_root = (
+            html_id.lower() == "purchase_summary" or "purchase_summary" in classes
+        )
+        self._parents.append((self._current, self._summary))
+        in_summary = self._summary
+        self._summary |= summary_root
         is_article = (
             "article" in classes
             or bool(parsed.get("data-art-id"))
             or "discount" in classes
-            or html_id.lower().startswith("purchase_list_line_")
+            or html_id.lower().startswith(
+                ("purchase_list_line_", "purchase_summary_line_")
+            )
+            or any(c.startswith("purchase_summary_line") for c in classes)
+            or in_summary
+            and self._current is None
+            and tag in ("span", "div", "p", "tr", "li")
         )
-        self._span_is_article.append(is_article)
         if not is_article:
             return
         key = str(self._anon)
@@ -261,17 +274,21 @@ class _ArticleSpanParser(HTMLParser):
         for name, value in parsed.items():
             if value:
                 stored[name] = value
+        if (
+            self._summary
+            or "purchase_summary_line" in (html_id + " " + " ".join(classes)).lower()
+        ):
+            group["summary"] = True
         self._current = key
 
     def handle_endtag(self, tag: str) -> None:
-        if not self._span_is_article:
-            return
-        if self._span_is_article.pop() and self._current is not None:
-            self._current = None
+        if self._parents:
+            self._current, self._summary = self._parents.pop()
 
     def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         self.handle_starttag(tag, attrs)
-        self.handle_endtag(tag)
+        if tag not in {"br", "img", "hr", "meta", "link", "input", "wbr"}:
+            self.handle_endtag(tag)
 
     def handle_data(self, data: str) -> None:
         if self._current is None:
@@ -378,60 +395,80 @@ def _article_groups_from_regex(markup: str) -> list[dict[str, Any]]:
 
 def _rows_from_article_groups(groups: list[dict[str, Any]]) -> list[dict[str, Any]]:
     lines: list[dict[str, Any]] = []
-    pending = None
+    pending: tuple[dict[str, Any], bool] | None = None
+    discount_line = None
     for group in groups:
-        attrs: dict[str, str] = group["attrs"]
-        texts: list[str] = group["text"]
+        attrs = group["attrs"]
+        texts = group["text"]
         text = " ".join(texts)
+        classes = attrs.get("class", "").lower().split()
         code = attrs.get("data-art-id")
-        if not text and not attrs.get("data-art-description"):
+        if group.get("summary"):
+            pending = discount_line = None
             continue
-        if "discount" in attrs.get("class", "").lower() or not (
-            code or "article" in attrs.get("class", "").split()
-        ):
+        if "discount" in classes:
             pending = None
+            amount = _discount_amount(text)
+            if (
+                discount_line
+                and amount is not None
+                and (not code or code == discount_line.get("codeInput"))
+            ):
+                line = discount_line
+                gross = _as_float_text(line.get("originalAmount") or "")
+                prior = line.get("htmlDiscountMinor", 0)
+                if gross is not None and gross * 100 >= prior + amount:
+                    line["htmlDiscountMinor"] = prior + amount
             continue
-        if re.fullmatch(r"(?:\d{4}-\d{2}-\d{2}.*|PLN|zł|EUR)", text, re.I):
-            pending = None
+        if not (code or "article" in classes):
+            pending = discount_line = None
             continue
         match = AMOUNT.fullmatch(text)
-        if match and pending and code and pending.get("codeInput") == code:
+        quantity = (attrs.get("data-art-quantity") or "").strip()
+        unit = (attrs.get("data-unit-price") or "").strip()
+        row: dict[str, Any] = {"codeInput": code}
+        if match:
             qty, kg, price, total, vat = match.groups()
-            pending.update(
+            row.update(
                 quantity=qty.replace(",", "."),
                 isWeight=bool(kg),
                 currentUnitPrice=price.replace(",", "."),
                 originalAmount=total.replace(",", "."),
                 vat=vat,
             )
-            pending = None
-            continue
-        if match:
-            pending = None
-            continue
-        name = (attrs.get("data-art-description") or "").strip()
-        if not name:
-            name = _name_from_article_texts(texts)
-        quantity = (attrs.get("data-art-quantity") or "").strip()
-        unit = (attrs.get("data-unit-price") or "").strip()
-        code = (attrs.get("data-art-id") or "").strip()
-        qty_num = _as_float_text(quantity)
-        is_weight = qty_num is not None and qty_num != int(qty_num)
-        original = _html_line_total(texts, quantity, unit)
-        row: dict[str, Any] = {}
-        if name:
-            row["name"] = name
-        if code:
-            row["codeInput"] = code
-        row["quantity"] = quantity or None
-        if unit:
-            row["currentUnitPrice"] = unit
-        if original:
-            row["originalAmount"] = original
-        row["isWeight"] = is_weight
-        if name or code:
+        else:
+            name = (attrs.get("data-art-description") or "").strip()
+            row["name"] = name or _name_from_article_texts(texts)
+            qty_num = _as_float_text(quantity)
+            row.update(
+                quantity=quantity.replace(",", ".") or None,
+                currentUnitPrice=unit or None,
+                originalAmount=_html_line_total(texts),
+                isWeight=qty_num is not None and qty_num != int(qty_num),
+            )
+        numeric = match is not None
+        if (
+            pending
+            and pending[1] != numeric
+            and code
+            and pending[0]["codeInput"] == code
+        ):
+            before = pending[0]
+            amounts, named = (row, before) if numeric else (before, row)
+            if all(
+                not named.get(key)
+                or _as_float_text(named[key]) == _as_float_text(amounts[key])
+                for key in ("quantity", "currentUnitPrice", "originalAmount")
+            ):
+                before.update(named | amounts | {"name": named["name"]})
+                # The completed pair can receive a following discount.
+                pending = None
+                discount_line = before
+                continue
+        if row.get("name") or code:
             lines.append(row)
-            pending = row
+            pending = (row, numeric)
+            discount_line = row
     return lines
 
 
@@ -444,16 +481,12 @@ def _name_from_article_texts(texts: list[str]) -> str:
     return ""
 
 
-def _html_line_total(texts: list[str], quantity: str, unit: str) -> str | None:
-    qty = _as_float_text(quantity)
-    price = _as_float_text(unit)
-    for text in reversed(texts):
-        parsed = _as_float_text(text) if _MONEY_TEXT.fullmatch(text) else None
-        if parsed is not None:
-            return f"{parsed:.2f}"
-    if qty is not None and price is not None:
-        return f"{qty * price:.2f}"
-    return None
+def _html_line_total(texts: list[str]) -> str | None:
+    match = re.search(
+        r"(?:^|\s)([-+]?\d+[.,]\d{1,2})(?:\s+[A-Z]\d{0,2})?$",
+        " ".join(texts),
+    )
+    return match[1] if match else None
 
 
 def _lines_from_preformatted_receipt(markup: str) -> list[dict[str, Any]]:
@@ -486,7 +519,8 @@ def _lines_from_preformatted_receipt(markup: str) -> list[dict[str, Any]]:
 def _as_float_text(value: str) -> Decimal | None:
     text = value.strip().replace(" ", "").replace(",", ".")
     try:
-        return Decimal(text)
+        number = Decimal(text)
+        return number if number.is_finite() else None
     except ValueError, InvalidOperation:
         return None
 
@@ -745,25 +779,68 @@ class Coupon:
         )
 
 
-PARSER_VERSION = 2
+PARSER_VERSION = 3
 AMOUNT = re.compile(
-    r"([-+]?\d+(?:[.,]\d+)?)\s*(kg)?\s*[*x×]\s*(\d+(?:[.,]\d+)?)\s+([-+]?\d+[.,]\d{1,2})\s*([A-Z])?",
+    r"([-+]?\d+(?:[.,]\d+)?)\s*(kg)?\s*[*x×]\s*([-+]?\d+(?:[.,]\d+)?)\s+([-+]?\d+[.,]\d{1,2})\s*([A-Z]\d{0,2})?",
     re.I,
 )
 
 
-def printed_discount(data):
+def _discount_amount(text):
+    from ...core.models import money
+
+    match = re.search(r"[-−]\s*(\d+[.,]\d{2})\s*(?:PLN|zł)?$", text)
+    return money(match[1]) if match else None
+
+
+def printed_adjustments(data):
     from ...core.models import money
 
     blob = _find_html_printed_receipt(data)
     if not blob:
-        return None
-    amounts = []
+        return None, None
+    discounts = []
+    packaging = []
     for group in _article_groups_from_parser(_decode_html_blob(blob)):
-        if "discount" in group["attrs"].get("class", "").lower():
-            match = re.search(
-                r"-\s*(\d+[.,]\d{2})\s*(?:PLN|zł)?$", " ".join(group["text"])
-            )
+        attrs = group["attrs"]
+        text = " ".join(group["text"])
+        if (
+            not group.get("summary")
+            and "discount" in attrs.get("class", "").lower().split()
+        ):
+            if (amount := _discount_amount(text)) is not None:
+                discounts.append(amount)
+        if not group.get("summary"):
+            continue
+        label = text.casefold()
+        if (
+            re.search(r"opakowa|packaging", label)
+            and re.search(r"zwrot|return", label)
+            and re.search(r"razem|suma|łącznie|total|saldo", label)
+        ):
+            match = re.search(r"([+−-]?\s*\d+[.,]\d{2})\s*(?:PLN|zł)?$", text)
             if match:
-                amounts.append(money(match[1]))
-    return sum(amounts) if amounts else None
+                packaging.append(money(match[1].replace("−", "-")))
+    return sum(discounts) if discounts else None, packaging[0] if len(
+        packaging
+    ) == 1 else None
+
+
+def line_discount(line):
+    from ...core.models import money
+
+    if "htmlDiscountMinor" in line:
+        return line["htmlDiscountMinor"]
+    amount = money(line.get("totalDiscount"))
+    if amount is not None:
+        return abs(amount)
+    discounts = line.get("discounts")
+    if isinstance(discounts, list) and discounts:
+        amounts = [
+            money(item.get("amount")) for item in discounts if isinstance(item, dict)
+        ]
+        if len(amounts) == len(discounts) and all(
+            value is not None for value in amounts
+        ):
+            return sum(abs(value) for value in amounts)
+    return None

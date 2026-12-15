@@ -16,6 +16,7 @@ from .database import schema as s
 from .database.catalog import line_source
 from .database.finance import Finance
 from .repairs import database_issue, portal_issue
+from .retailers.adapters import LIDL_HISTORY_REVISION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -147,6 +148,8 @@ class Coordinator(DataUpdateCoordinator[dict]):
                     data["status"] == "partial"
                     and features.get("receipts", {}).get("status") == "success"
                 )
+            if self.sync.name == "action" and self.enabled and data["last_sync"]:
+                data["connected"] = True
             if (
                 self.entry.data.get("login_required")
                 or self.sync.name == "dm"
@@ -155,6 +158,7 @@ class Coordinator(DataUpdateCoordinator[dict]):
                 data.update(
                     connected=False,
                     status="authentication_failure" if self.enabled else "paused",
+                    problems=self.enabled,
                 )
         if not self.sync:
             today = dt_util.now().date()
@@ -341,8 +345,8 @@ class Coordinator(DataUpdateCoordinator[dict]):
                 portal_issue(
                     self.hass,
                     self.entry,
-                    not self.entry.data.get("portal_session")
-                    or web.get("auth") == "reauth_required",
+                    bool(self.entry.data.get("portal_session"))
+                    and web.get("auth") == "reauth_required",
                 )
 
         if (
@@ -352,6 +356,10 @@ class Coordinator(DataUpdateCoordinator[dict]):
             and not (self.sync.name == "dm" and self.sync.client.api.reauth_required)
         ):
             try:
+                if self.sync.name == "lidl_plus":
+                    from .core.maintenance import ensure_lidl_repaired
+
+                    await ensure_lidl_repaired(self.sync)
                 if self.sync.name in ("action", "zabka"):
                     history = await self.db.job(self.key, "history")
                     if history.get("status") not in ("success", "paused"):
@@ -367,7 +375,11 @@ class Coordinator(DataUpdateCoordinator[dict]):
                     and not self.entry.data.get("login_required")
                 ):
                     history = await self.db.job(self.key, "history")
-                    if history.get("status") not in ("success", "paused", "limited"):
+                    if history.get("status") != "paused" and (
+                        history.get("status") not in ("success", "limited")
+                        or self.sync.name == "lidl_plus"
+                        and history.get("revision") != LIDL_HISTORY_REVISION
+                    ):
                         await self._sync_account(historical=True)
             except SyncBlocked as exc:
                 if self.sync.name == "action" and exc.reason == "rate_limited":
@@ -476,7 +488,15 @@ class Coordinator(DataUpdateCoordinator[dict]):
             raise blocked_message(SyncBlocked("busy"))
         async with self.refresh_lock:
             try:
-                if historical and self.entry.data.get("portal_session"):
+                if self.sync.name == "lidl_plus":
+                    from .core.maintenance import ensure_lidl_repaired
+
+                    await ensure_lidl_repaired(self.sync)
+                if (
+                    historical
+                    and self.entry.data.get("portal_session")
+                    and self.sync.name != "lidl_plus"
+                ):
                     if self.sync.lock.locked():
                         raise SyncBlocked("busy")
                     web = await self._portal_history()

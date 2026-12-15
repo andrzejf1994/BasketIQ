@@ -1,6 +1,7 @@
 import asyncio
 from pathlib import Path
 
+from aiohttp import DummyCookieJar
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import CoreState, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
@@ -57,8 +58,14 @@ async def _setup_account(hass, entry, runtime):
         async def save(update):
             hass.config_entries.async_update_entry(entry, data={**entry.data, **update})
 
+        name = entry.data["retailer"]
         client = adapter(
-            async_create_clientsession(hass),
+            async_create_clientsession(
+                hass,
+                **(
+                    {"cookie_jar": DummyCookieJar()} if name in ("action", "dm") else {}
+                ),
+            ),
             entry.data,
             save,
             **(
@@ -67,7 +74,6 @@ async def _setup_account(hass, entry, runtime):
                 else {}
             ),
         )
-        name = entry.data["retailer"]
         try:
             await db.account(
                 entry.unique_id, name, entry.title, entry.data.get("person")

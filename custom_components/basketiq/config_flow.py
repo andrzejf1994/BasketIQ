@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 import probatio as vol
+from aiohttp import DummyCookieJar
 from ha_browser_companion import CompanionStart
 from ha_browser_companion.client import DEFAULT_TIMEOUT
 from homeassistant import config_entries
@@ -362,7 +363,11 @@ class AccountSteps:
     async def async_step_companion(self, user_input=None):
         return await self._browser_progress(
             "companion",
-            "portal_companion_wait" if self._portal_cookie_names else "companion_wait",
+            "portal_companion_wait"
+            if self._portal_cookie_names
+            else "dm_companion_wait"
+            if self.data["retailer"] == "dm"
+            else "companion_wait",
             self._wait_browser,
             "companion_done",
             {
@@ -421,8 +426,7 @@ class AccountSteps:
             )
         session = async_get_clientsession(self.hass)
         if self.data["retailer"] == "dm":
-            self.login = dm.Login(session)
-            return CompanionStart(start_url=self.login.prepare(), wait=dm.WAIT)
+            return CompanionStart(start_url=dm.PURCHASES, wait=dm.WAIT)
         lidl = self.data["retailer"] == "lidl_plus"
         self.login = (
             OAuthLogin(
@@ -435,15 +439,43 @@ class AccountSteps:
             start_url=self.login.prepare(), wait=L_WAIT if lidl else B_WAIT
         )
 
+    async def _account_exchange(self, exchange, *args):
+        session = async_create_clientsession(
+            self.hass,
+            auto_cleanup=False,
+            connector_owner=False,
+            cookie_jar=DummyCookieJar(),
+        )
+        try:
+            return await exchange(session, *args)
+        finally:
+            session.detach()
+
     async def async_companion_finish(self, captured):
         if self._portal_cookie_names:
             return await self._finish_portal_companion(captured)
+        if self.data["retailer"] == "dm":
+            try:
+                credentials = await self._account_exchange(
+                    dm.renew_sso,
+                    dm.capture_session(captured),
+                    self.data.get("user_id") if self.existing else None,
+                )
+            except dm.Expired as exc:
+                return self.async_abort(
+                    reason="wrong_account"
+                    if str(exc) == "account_mismatch"
+                    else "invalid_auth"
+                )
+            except Exception:
+                return self.async_abort(reason="cannot_connect")
+            self.data.update(credentials)
+            return await self.finish(credentials["user_id"])
         try:
             code = callback_value(captured, "code")
             state = callback_value(captured, "state")
             if not code or (
-                isinstance(self.login, (OAuthLogin, dm.Login))
-                and state != self.login.state
+                isinstance(self.login, OAuthLogin) and state != self.login.state
             ):
                 return self.async_abort(reason="invalid_auth")
             self.data.update(await self.login.exchange_code(code, self.login.verifier))
@@ -474,8 +506,8 @@ class AccountSteps:
             )
         try:
             if self.data["retailer"] == "action":
-                tokens = await action.login(
-                    async_get_clientsession(self.hass),
+                tokens = await self._account_exchange(
+                    action.login,
                     user_input["username"],
                     user_input["password"],
                 )

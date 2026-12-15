@@ -17,9 +17,35 @@ ZAPPKA = "https://api.spapp.zabka.pl/"
 class LoginRequired(Exception):
     """No supported renewal is available."""
 
+    status: int | None = None
+
 
 class InvalidCursor(ValueError):
     """The provider rejected the supplied pagination checkpoint."""
+
+    status: int | None = None
+
+
+class ActionResponseError(ValueError):
+    """Sanitized Action HTTP or GraphQL failure."""
+
+    status: int | None = None
+
+
+def extract_action(data):
+    # A partial response still fails the required stage. Authentication codes
+    # take priority when an envelope contains multiple errors.
+    errors = data.get("errors") if isinstance(data, dict) else None
+    if isinstance(errors, list):
+        for error in errors:
+            extensions = error.get("extensions") if isinstance(error, dict) else None
+            if isinstance(extensions, dict) and extensions.get("code") in (
+                "UNAUTHENTICATED",
+                "TOKEN_EXPIRED",
+                "INVALID_TOKEN",
+            ):
+                raise LoginRequired("unauthorized")
+    return extract(data)
 
 
 def extract(response):
@@ -74,6 +100,7 @@ async def execute(
 ):
     if endpoint not in (ACTION, SUPER, ZAPPKA):
         raise ValueError("unsupported_authorization")
+    action = endpoint == ACTION
     headers = {"Accept": "application/graphql-response+json, application/json"}
     if extra_headers and endpoint == ZAPPKA:
         headers.update(extra_headers)
@@ -121,22 +148,37 @@ async def execute(
             **options,
         ) as response,
     ):
-        check_rate(response)
-        if response.status in (401, 403):
-            raise LoginRequired("unauthorized")
-        if response.status not in (200, 400):
-            raise ValueError(f"http_{response.status}")
-        if response.content_type not in (
-            "application/json",
-            "application/graphql-response+json",
-        ):
-            raise ValueError("invalid_response")
         try:
-            data = json.loads(await bounded(response), parse_float=str)
-        except ValueError:
-            raise ValueError("invalid_response") from None
-        if response.status == 400 and not (
-            isinstance(data, dict) and data.get("errors")
-        ):
-            raise ValueError("http_400")
-        return extract(data)
+            return await decode(response, action)
+        except (LoginRequired, InvalidCursor, RateLimited) as exc:
+            if action:
+                exc.status = response.status
+            raise
+        except ValueError as exc:
+            if not action:
+                raise
+            failure = ActionResponseError(str(exc))
+            failure.status = response.status
+            raise failure from None
+
+
+async def decode(response, action):
+    check_rate(response)
+    if response.status == 401 or response.status == 403 and not action:
+        raise LoginRequired("unauthorized")
+    if response.status not in ((200, 400, 403) if action else (200, 400)):
+        raise ValueError(f"http_{response.status}")
+    if response.content_type not in (
+        "application/json",
+        "application/graphql-response+json",
+    ):
+        raise ValueError("invalid_response")
+    try:
+        data = json.loads(await bounded(response), parse_float=str)
+    except ValueError:
+        raise ValueError("invalid_response") from None
+    if response.status in (400, 403) and not (
+        isinstance(data, dict) and data.get("errors")
+    ):
+        raise ValueError(f"http_{response.status}")
+    return extract_action(data) if action else extract(data)

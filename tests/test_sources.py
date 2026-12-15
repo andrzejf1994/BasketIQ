@@ -194,7 +194,7 @@ async def test_lidl_existing_entry_companion_starts_portal_history(
     recent = {"id": "known", "date": "2026-01-02", "totalAmount": "4.15"}
     older = {"id": "older", "date": "2026-01-01", "totalAmount": "2.50"}
     await db.save(sync.key, sync.name, parser.parse(recent, {}), "mobile")
-    assert (await statuses(sync))["web"]["auth"] == "reauth_required"
+    assert "web" not in await statuses(sync)
 
     hass = HomeAssistant(str(tmp_path))
     flow = config_flow.Flow()
@@ -644,7 +644,8 @@ async def test_lidl_structured_and_html(db):
         totalDiscount="4.20",
     )
     receipt = client.parse(dict(id="one", totalAmount="41.35"), data)
-    assert len(receipt.items) == 1 and receipt.adjustments == [("discount", None, 420)]
+    assert len(receipt.items) == 1 and receipt.adjustments == []
+    assert receipt.items[0].net == 4135 and receipt.savings == 420
     assert receipt.items[0].quantity is None
     sync = await account(db, "lidl_plus", client)
     await db.save(sync.key, sync.name, receipt, "test")

@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.3.6 pre-release
+
+- Lidl Plus scans all six verified native Polish receipt windows and deduplicates
+  overlapping IDs. The receipt parser pairs adjacent HTML rows in either order,
+  preserves printed weighted totals, and accounts for explicit item discounts,
+  signed packaging balances and returns.
+- BasketIQ reparses stored Lidl receipt detail once per parser revision. It uses
+  the existing database schema and keeps receipt IDs and protected item
+  mappings. Repairs and history imports are silent. Summary-only purchases
+  still count toward spending.
+- dm renews web access with the verified Browser Companion session. Sign in
+  once on My Purchases, then append `#basketiq-sso-capture` in the same tab.
+  Home Assistant requests reauthentication when the saved SSO session expires.
+- Action reports the actual HTTP status and separates authorization failures
+  from application and transport errors. History resumes from the failed page,
+  and cached spending remains available.
+
+See the [owner smoke test](docs/SMOKE_TEST_036.md) for live acceptance and remaining limits.
+
 ## v0.3.5 pre-release
 
 - Configure an existing account or the Household from Home Assistant's native options. Account reauthentication includes dm. Lidl portal authorization has its own repair and keeps mobile receipts available.

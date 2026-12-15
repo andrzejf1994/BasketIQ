@@ -144,6 +144,7 @@
     "progress": {
       "portal_companion_wait": "Otwórz [{companion_url}]({companion_href}) i zaloguj się do Lidl Polska na to samo konto. Browser Companion otworzy listę paragonów, gdy podane ciasteczka będą dostępne.",
       "companion_starting": "Wyszukiwanie Browser Companion i uruchamianie przeglądarki.",
+      "dm_companion_wait": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Po załadowaniu strony Moje zakupy dopisz `#basketiq-sso-capture` do adresu w tej samej karcie i naciśnij Enter. Pozostaw stronę otwartą bez odświeżania.",
       "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
     }
   },
@@ -385,6 +386,7 @@
         "progress": {
           "portal_companion_wait": "Otwórz [{companion_url}]({companion_href}) i zaloguj się do Lidl Polska na to samo konto. Browser Companion otworzy listę paragonów, gdy podane ciasteczka będą dostępne.",
           "companion_starting": "Wyszukiwanie Browser Companion i uruchamianie przeglądarki.",
+          "dm_companion_wait": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Po załadowaniu strony Moje zakupy dopisz `#basketiq-sso-capture` do adresu w tej samej karcie i naciśnij Enter. Pozostaw stronę otwartą bez odświeżania.",
           "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
         }
       }
@@ -718,6 +720,7 @@
     "progress": {
       "portal_companion_wait": "Otwórz [{companion_url}]({companion_href}) i zaloguj się do Lidl Polska na to samo konto. Browser Companion otworzy listę paragonów, gdy podane ciasteczka będą dostępne.",
       "companion_starting": "Wyszukiwanie Browser Companion i uruchamianie przeglądarki.",
+      "dm_companion_wait": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Po załadowaniu strony Moje zakupy dopisz `#basketiq-sso-capture` do adresu w tej samej karcie i naciśnij Enter. Pozostaw stronę otwartą bez odświeżania.",
       "companion_wait": "Otwórz [{companion_url}]({companion_href}) i zakończ logowanie, CAPTCHA i MFA."
     }
   }
