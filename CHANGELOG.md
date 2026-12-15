@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.7.1 pre-release
+
+- dm sign-in now uses standard Home Assistant forms to show the Browser
+  Companion link, capture instructions and pending status.
+- Browser Companion waits for the verified same-tab capture fragment after
+  dm sign-in. This avoids starting cookie capture during the initial My
+  Purchases load. Saved dm sessions still renew access tokens silently.
+
 ## v0.3.7 pre-release
 
 - The dm sign-in form shows the Browser Companion link and capture instructions

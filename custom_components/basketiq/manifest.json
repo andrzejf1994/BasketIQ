@@ -20,5 +20,5 @@
     "asyncmy==0.3.0",
     "ha-browser-companion==0.1.1"
   ],
-  "version": "0.3.7"
+  "version": "0.3.7.1"
 }

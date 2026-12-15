@@ -1,9 +1,13 @@
 {
   "config": {
     "step": {
+      "dm_start": {
+        "title": "Otwórz logowanie do dm",
+        "description": "Wybierz Dalej, aby uruchomić Browser Companion. BasketIQ pokaże link do przeglądarki i instrukcję przechwytywania sesji dm."
+      },
       "dm_capture": {
         "title": "Dokończ logowanie do dm",
-        "description": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Po załadowaniu strony Moje zakupy wróć tutaj i zatwierdź. BasketIQ automatycznie sprawdzi sesję. Jeśli przechwytywanie nadal trwa, dopisz `#basketiq-sso-capture` w tej samej karcie Browser Companion, aby uzyskać adres `{capture_url}`. Naciśnij Enter bez odświeżania, wróć tutaj i zatwierdź ponownie."
+        "description": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Strona Moje zakupy może się pojawić przed przekierowaniem do logowania. Po ponownym otwarciu strony Moje zakupy dopisz `#basketiq-sso-capture` w tej samej karcie Browser Companion, aby uzyskać adres `{capture_url}`. Naciśnij Enter bez odświeżania. Wróć tutaj i zatwierdź."
       },
       "database": {
         "title": "Ustawienia gospodarstwa",
@@ -141,7 +145,7 @@
       "app_check": "Żabka musi zatwierdzić klienta Super Account, aplikację Firebase z dostawcą App Check i tożsamość partnera e-paragonów."
     },
     "error": {
-      "dm_capture_pending": "Browser Companion nadal czeka na sesję dm. Jeśli strona Moje zakupy jest już załadowana, użyj fragmentu adresu podanego powyżej.",
+      "dm_capture_pending": "Browser Companion nadal czeka na sesję dm. Sprawdź fragment adresu w zalogowanej karcie dm i zatwierdź ponownie.",
       "invalid_cookie_names": "Podaj tylko nazwy ciasteczek, bez wartości.",
       "invalid_name": "Wprowadź nazwę konta o długości od 1 do 120 znaków.",
       "cannot_connect": "Błąd połączenia."
@@ -627,9 +631,13 @@
   },
   "options": {
     "step": {
+      "dm_start": {
+        "title": "Otwórz logowanie do dm",
+        "description": "Wybierz Dalej, aby uruchomić Browser Companion. BasketIQ pokaże link do przeglądarki i instrukcję przechwytywania sesji dm."
+      },
       "dm_capture": {
         "title": "Dokończ logowanie do dm",
-        "description": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Po załadowaniu strony Moje zakupy wróć tutaj i zatwierdź. BasketIQ automatycznie sprawdzi sesję. Jeśli przechwytywanie nadal trwa, dopisz `#basketiq-sso-capture` w tej samej karcie Browser Companion, aby uzyskać adres `{capture_url}`. Naciśnij Enter bez odświeżania, wróć tutaj i zatwierdź ponownie."
+        "description": "Otwórz [Browser Companion]({companion_href}) i zaloguj się do dm. Strona Moje zakupy może się pojawić przed przekierowaniem do logowania. Po ponownym otwarciu strony Moje zakupy dopisz `#basketiq-sso-capture` w tej samej karcie Browser Companion, aby uzyskać adres `{capture_url}`. Naciśnij Enter bez odświeżania. Wróć tutaj i zatwierdź."
       },
       "init": {
         "title": "Ustawienia BasketIQ",
@@ -697,7 +705,7 @@
       }
     },
     "error": {
-      "dm_capture_pending": "Browser Companion nadal czeka na sesję dm. Jeśli strona Moje zakupy jest już załadowana, użyj fragmentu adresu podanego powyżej.",
+      "dm_capture_pending": "Browser Companion nadal czeka na sesję dm. Sprawdź fragment adresu w zalogowanej karcie dm i zatwierdź ponownie.",
       "invalid_cookie_names": "Podaj tylko nazwy ciasteczek, bez wartości.",
       "invalid_name": "Wprowadź nazwę konta o długości od 1 do 120 znaków.",
       "cannot_connect": "Błąd połączenia."

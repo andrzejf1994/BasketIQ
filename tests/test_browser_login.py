@@ -271,7 +271,7 @@ async def test_dm_capture_form_keeps_link_visible_until_capture(
     flow.existing = SimpleNamespace(user_id="42")
     captured = {
         "status": "captured",
-        "url": dm.PURCHASES,
+        "url": dm.CAPTURE,
         "cookies": dict.fromkeys(dm.COOKIE_NAMES, "fixture"),
     }
     client = SimpleNamespace(
@@ -288,15 +288,19 @@ async def test_dm_capture_form_keeps_link_visible_until_capture(
     monkeypatch.setattr(flow, "finish", finish)
 
     start = await flow.authenticate()
-    await start["progress_task"]
-    assert (await flow.async_step_companion_starting())["step_id"] == "dm_capture"
+    assert start["type"] == FlowResultType.FORM
+    assert start["step_id"] == "dm_start"
+    client.create_session.assert_not_awaited()
+
+    form = await flow.async_step_dm_start({})
+    assert form["step_id"] == "dm_capture"
+    assert client.create_session.await_args.kwargs["start_url"] == dm.PURCHASES
     assert client.create_session.await_args.kwargs["wait"] == {
         "event": "navigation",
-        "url_prefixes": [dm.PURCHASES],
+        "url_prefixes": [dm.CAPTURE],
         "cookies": list(dm.COOKIE_NAMES),
     }
     assert "navigate_after" not in client.create_session.await_args.kwargs
-    form = await flow.async_step_dm_capture()
     assert form["type"] == FlowResultType.FORM
     assert form["description_placeholders"] == {
         "companion_href": "/app/repo_browser_companion",

@@ -29,11 +29,11 @@ COOKIE_NAMES = (
     "browserState",
     "ssm",
 )
-# Wait for the official website to complete its login without forcing navigation.
-# The same rule also matches the manual fragment if the normal load was missed.
+# Matching the initial purchases navigation can stall the Companion cookie
+# lookup before dm redirects. Match the verified same-document trigger only.
 WAIT = {
     "event": "navigation",
-    "url_prefixes": [PURCHASES],
+    "url_prefixes": [CAPTURE],
     "cookies": list(COOKIE_NAMES),
 }
 AUTHORIZE = ISSUER + "/oauth-authorize"
@@ -151,7 +151,7 @@ class Login:
 
 def capture_session(captured):
     values = captured.get("cookies")
-    if captured.get("url") not in (PURCHASES, CAPTURE) or not isinstance(values, dict):
+    if captured.get("url") != CAPTURE or not isinstance(values, dict):
         raise Expired("invalid_auth")
     if any(not valid_cookie(values.get(name)) for name in COOKIE_NAMES):
         raise Expired("invalid_auth")

@@ -1,9 +1,13 @@
 {
   "config": {
     "step": {
+      "dm_start": {
+        "title": "Open dm sign-in",
+        "description": "Select Next to start Browser Companion. BasketIQ will show the browser link and the steps to capture your dm session."
+      },
       "dm_capture": {
         "title": "Finish signing in to dm",
-        "description": "Open [Browser Companion]({companion_href}) and sign in to dm. Once My Purchases loads, return here and submit. BasketIQ checks for the session automatically. If capture is still pending, append `#basketiq-sso-capture` in the same Browser Companion tab so the address reads `{capture_url}`. Press Enter without reloading, then return here and submit again."
+        "description": "Open [Browser Companion]({companion_href}) and sign in to dm. My Purchases may appear before dm redirects to sign-in. When My Purchases reopens after sign-in, append `#basketiq-sso-capture` in the same Browser Companion tab so the address reads `{capture_url}`. Press Enter without reloading. Return here and submit."
       },
       "database": {
         "title": "Household settings",
@@ -141,7 +145,7 @@
       "app_check": "Żabka must authorize a Super Account client, a Firebase app with an approved App Check provider and a receipt partner identity."
     },
     "error": {
-      "dm_capture_pending": "Browser Companion is still waiting for the dm session. Try the address fragment shown above if My Purchases has already loaded.",
+      "dm_capture_pending": "Browser Companion is still waiting for the dm session. Check the address fragment in the signed-in dm tab and submit again.",
       "invalid_cookie_names": "Enter cookie names only, without values.",
       "invalid_name": "Enter an account name of 1–120 characters.",
       "cannot_connect": "Connection failed."
@@ -627,9 +631,13 @@
   },
   "options": {
     "step": {
+      "dm_start": {
+        "title": "Open dm sign-in",
+        "description": "Select Next to start Browser Companion. BasketIQ will show the browser link and the steps to capture your dm session."
+      },
       "dm_capture": {
         "title": "Finish signing in to dm",
-        "description": "Open [Browser Companion]({companion_href}) and sign in to dm. Once My Purchases loads, return here and submit. BasketIQ checks for the session automatically. If capture is still pending, append `#basketiq-sso-capture` in the same Browser Companion tab so the address reads `{capture_url}`. Press Enter without reloading, then return here and submit again."
+        "description": "Open [Browser Companion]({companion_href}) and sign in to dm. My Purchases may appear before dm redirects to sign-in. When My Purchases reopens after sign-in, append `#basketiq-sso-capture` in the same Browser Companion tab so the address reads `{capture_url}`. Press Enter without reloading. Return here and submit."
       },
       "init": {
         "title": "BasketIQ settings",
@@ -697,7 +705,7 @@
       }
     },
     "error": {
-      "dm_capture_pending": "Browser Companion is still waiting for the dm session. Try the address fragment shown above if My Purchases has already loaded.",
+      "dm_capture_pending": "Browser Companion is still waiting for the dm session. Check the address fragment in the signed-in dm tab and submit again.",
       "invalid_cookie_names": "Enter cookie names only, without values.",
       "invalid_name": "Enter an account name of 1–120 characters.",
       "cannot_connect": "Connection failed."

@@ -286,6 +286,8 @@ class AccountSteps:
             return await self.async_step_phone()
         if ADAPTERS[self.data["retailer"]].caps.auth == "password":
             return await self.async_step_credentials()
+        if self.data["retailer"] == "dm":
+            return await self.async_step_dm_start()
         return await self._start_companion()
 
     async def _start_companion(self):
@@ -356,14 +358,30 @@ class AccountSteps:
         return self.async_show_progress_done(next_step_id=next_step)
 
     async def async_step_companion_starting(self, user_input=None):
-        next_step = (
-            "dm_capture"
-            if not self._portal_cookie_names and self.data.get("retailer") == "dm"
-            else "companion"
-        )
         return await self._browser_progress(
-            "companion_starting", "companion_starting", self._open_browser, next_step
+            "companion_starting", "companion_starting", self._open_browser, "companion"
         )
+
+    async def async_step_dm_start(self, user_input=None):
+        if user_input is None:
+            return self.async_show_form(
+                step_id="dm_start", data_schema=vol.Schema({}), last_step=False
+            )
+        if self.hass.data.get(_BROWSER_LOCK):
+            return self.async_abort(reason="busy")
+        self.hass.data[_BROWSER_LOCK] = self.flow_id
+        self._companion_task = self.hass.async_create_task(self._open_browser())
+        try:
+            await self._companion_task
+        except asyncio.CancelledError:
+            await self._close_login()
+            raise
+        except Exception as exc:
+            self._companion_failure = session_failure(exc)
+            return await self.async_step_companion_failed()
+        finally:
+            self._companion_task = None
+        return await self.async_step_dm_capture()
 
     async def async_step_dm_capture(self, user_input=None):
         errors = {}
@@ -391,6 +409,7 @@ class AccountSteps:
         return self.async_show_form(
             step_id="dm_capture",
             data_schema=vol.Schema({}),
+            last_step=True,
             errors=errors,
             description_placeholders={
                 "companion_href": f"/app/{self._companion_endpoint.slug}",
