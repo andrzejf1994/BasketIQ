@@ -385,18 +385,16 @@ class Lidl(Adapter):
             gross = money(line.get("originalAmount"))
             net = money(line.get("totalAmount"))
             reduction = lm.line_discount(line)
-            if reduction is not None or (
-                gross is not None and net is not None and gross > net >= 0
-            ):
+            if reduction is not None:
                 has_item_discount = True
                 if net is None and gross is not None and 0 <= reduction <= gross:
                     net = gross - reduction
-                applied += (
-                    gross - net
-                    if gross is not None and net is not None and gross >= net >= 0
-                    else 0
-                )
-            elif gross is not None:
+                elif gross is None and net is not None:
+                    applied += reduction
+            if gross is not None and net is not None and gross > net >= 0:
+                has_item_discount = True
+                applied += gross - net
+            if gross == net:
                 net = None
             quantity = string(line.get("quantity"))
             items.append(
@@ -420,7 +418,7 @@ class Lidl(Adapter):
         if (
             discount is not None
             and discount > applied
-            and all(p.total is not None for p in items)
+            and all(p.total is not None or p.net is not None for p in items)
         ):
             adjustments.append(("discount", None, discount - applied))
         if packaging is not None:

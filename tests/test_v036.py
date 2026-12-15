@@ -96,6 +96,26 @@ async def test_lidl_printed_weight_return_and_legacy_summary():
     assert client.parse({"id": "zero", "totalAmount": 0}, {}).total == 0
     assert client.parse({"id": "missing"}, {"totalAmount": 0}).total is None
 
+    net_only = client.parse(
+        {"id": "net", "totalAmount": "3.20"},
+        {
+            "itemsLine": [
+                {"name": "Fixture", "totalAmount": "3.20", "totalDiscount": "0.80"}
+            ]
+        },
+    )
+    assert net_only.savings == 80 and not net_only.adjustments
+    assert (net_only.items[0].total, net_only.items[0].net) == (None, 320)
+    returned = client.parse(
+        {"id": "return", "totalAmount": "-3.20"},
+        {
+            "itemsLine": [
+                {"name": "Fixture", "originalAmount": "-4.00", "totalAmount": "-3.20"}
+            ]
+        },
+    )
+    assert returned.items[0].net == -320 and returned.items[0].refund
+
 
 async def test_lidl_legacy_checkpoint_six_windows_overlap_and_http_400(db, monkeypatch):
     api = AsyncMock(country="PL")
